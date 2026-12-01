@@ -1,7 +1,7 @@
 ---
 name: start-task
 description: Pick a work item (GitHub Issue), create a branch, and inject task context. Use when a dev is ready to start implementing an item.
-allowed-tools: Bash(git branch *) Bash(git config *) Bash(git status *) Bash(git checkout *) Bash(git fetch *) Bash(git stash *) Bash(git rev-parse *) Bash(git worktree *) Bash(gh *) Bash(awk *) Bash(test *) Bash(printenv *) Bash(which *) Bash(orca repo *) Bash(orca worktree *) Bash(jq *) Read Write Edit EnterWorktree AskUserQuestion
+allowed-tools: Bash(git branch *) Bash(git config *) Bash(git status *) Bash(git checkout *) Bash(git fetch *) Bash(git stash *) Bash(git rev-parse *) Bash(git worktree *) Bash(git merge *) Bash(git diff *) Bash(git log *) Bash(mkdir *) Bash(gh *) Bash(awk *) Bash(test *) Bash(printenv *) Bash(which *) Bash(orca repo *) Bash(orca worktree *) Bash(jq *) Read Write Edit EnterWorktree AskUserQuestion
 ---
 
 # Start Task
@@ -70,7 +70,7 @@ If "Working tree" is non-empty: offer **1) stash** (`git stash push -m "auto-sta
 
 ### Resume check
 
-Before proposing a name, read the issue's linked branches: recipe and name rules in `../../reference/github-operations.md` § Linked branches. A chosen branch makes this pickup a **resume**: `{branch}` is that name from here on (task-context included), CONFIRM names it, the checkout comes from `origin/{branch}` per that section, and § Link to the issue is skipped. A failed read prints one line and the pickup continues fresh.
+Before proposing a name, read the issue's linked branches: recipe and name rules in `../../reference/github-operations.md` § Linked branches. A chosen branch makes this pickup a **resume**: `{branch}` is that name from here on (task-context included), CONFIRM names it, the checkout and `feature_slug` come from `origin/{branch}` per that section, and § Link to the issue is skipped. A failed read prints one line and the pickup continues fresh.
 
 ### Branch / worktree
 
