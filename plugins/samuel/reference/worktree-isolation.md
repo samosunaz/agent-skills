@@ -42,6 +42,7 @@ orca worktree create --repo id:{ORCA_REPO_ID} --name {type}/{N}-slug --base-bran
 
 - `--issue {N}` links the Issue in Orca's metadata, and makes `issue:{N}` a valid worktree selector for the rest of the run. The traceability triangle stops depending on a naming convention: the card carries the link whatever the branch ends up called.
 - `--base-branch origin/{default}` is explicit on purpose. Omitting it falls back to the repo's recorded `worktreeBaseRef`, and a stale one produces a checkout hundreds of commits behind with nothing in the output saying so.
+- On a resume (`github-operations.md` § Linked branches), run `git fetch origin {branch}` first and pass `--base-branch origin/{branch}` instead; step 4's rename then restores the linked name, and § Resume sets its upstream.
 - Orca records the new worktree as a child of the calling context when it can infer one. Pass `--no-parent` only for work genuinely unrelated to the current worktree. (`/samuel:waves` passes it always — each wave worktree is top-level by design.)
 
 ### 4. Normalize the branch — this step is not optional

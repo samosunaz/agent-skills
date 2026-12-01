@@ -223,6 +223,77 @@ Declare edges at planning time (`/samuel:plan`, `/samuel:roadmap` when committin
 
 > **Guards.** GraphQL emits real JSON `null`s, so `--jq` over these results doesn't hit the `gh --jq` empty-list trap directly — but the moment a recipe post-processes with `.[0]` or string interpolation, the repo rule applies unchanged: `.[0]//empty`, never a bare `.[0].x` (see CLAUDE.md § Critical Patterns). An issue with no blockers returns `nodes: []` — iterate it; don't index it.
 
+## Linked branches — the issue knows its branch before the PR
+
+`Issue.linkedBranches` is GitHub's Development-panel relation. `gh issue develop --list` reads it. A PR's `Closes #N` does not fill it (that relation is `closedByPullRequestsReferences`), so a branch pushed unlinked stays invisible to this read. `/samuel:start-task` reads it before creating a branch and writes it after.
+
+### Read: the resume check
+
+Run:
+
+```bash
+gh issue develop --list {N} -R {repo}
+```
+
+Piped, the rows are `name<TAB>url` with no header. With no linked branch it prints nothing and exits 0. Keep a row only when `name` is non-empty and `url` ends with `/{repo}/tree/{name}`, comparing the `owner/name` part with the stored `repo` case-insensitively (GitHub returns the canonical casing). An empty name means the ref is gone (`ref` is nullable), so treat that row as stale. Use this read, because the conductor deny lists block `gh api *` (`plugins/samuel/skills/conductor/references/autonomous-run.md` § 2). A non-zero exit prints one line, `Linked-branch check failed: {first stderr line}. Continuing as a fresh pickup.`, and the pickup continues fresh.
+
+### Choose: name rules
+
+- Zero kept rows: a fresh pickup.
+- A row with the derived name: resume that branch.
+- Otherwise, exactly one row: resume it under its own name and announce that. The issue's record wins over a re-derived slug.
+- Two or more rows, none with the derived name:
+  - Interactive and `attended-auto`: list them at CONFIRM and ask, offering each row or fresh.
+  - Autonomous: stop the pickup and report the list.
+- Then run `git fetch origin {branch}`. If it fails, the branch is stale: print one line and pick up fresh.
+- If the read itself fails, print one line and pick up fresh.
+
+After a failed fetch, print `Linked branch {branch} has no remote ref. Starting fresh.`
+
+### Resume: check out the linked branch
+
+| Environment | Commands |
+|---|---|
+| CI and branch mode | `git checkout -b {branch} --track origin/{branch}` |
+| Local worktree | `git worktree add --track -b {branch} ../{repo}-{item} origin/{branch}`, then `EnterWorktree(path: ../{repo}-{item})` where the harness exposes it. |
+| Orca | worktree-isolation.md § 3 with `--base-branch origin/{branch}`, then § 4's two-argument rename. |
+
+A local `{branch}` that already exists is reused:
+
+- Checked out in a worktree (`git worktree list`): enter or point at that path.
+- Otherwise, branch mode: `git checkout {branch}`.
+- Otherwise, local worktree mode: `git worktree add ../{repo}-{item} {branch}`.
+- In Orca: stop and report (worktree-isolation § 5).
+
+A resume skips § Link and still sets the upstream when `git rev-parse --abbrev-ref {branch}@{u}` fails.
+
+After reusing a local branch and setting its upstream, compare it with `origin/{branch}` (`git status -sb` in the checkout that holds it, after the fetch in § Choose):
+
+- Behind: `git merge --ff-only origin/{branch}` in that checkout.
+- Diverged: stop and report. Never reset.
+- Ahead or equal: keep it.
+
+`feature_slug` and `feature_dir` come from the `docs/features/<slug>/` directory the branch already adds: the first path segment after `docs/features/` in `git diff --name-only origin/{default}...origin/{branch} -- docs/features/`. Only when it adds none is the slug derived from the title.
+
+### Link: create the remote branch through the issue
+
+Run this from the calling checkout:
+
+```bash
+gh issue view {N} -R {repo} --json id --jq .id
+git rev-parse {branch}
+gh api graphql -f query='mutation($issue:ID!,$oid:GitObjectID!,$name:String!){createLinkedBranch(input:{issueId:$issue,oid:$oid,name:$name}){linkedBranch{ref{name}}}}' \
+  -f issue={issue id} -f oid={sha} -f name={branch} --jq '.data.createLinkedBranch.linkedBranch.ref.name'
+git fetch origin {branch}
+git branch --set-upstream-to=origin/{branch} {branch}
+```
+
+Success is exit 0 with stdout equal to `{branch}`; anything else is a failure — a GraphQL error under `--jq` exits 1 and prints the raw error body on stdout. The `oid` must already exist on the remote. That is why the link is exempt from the outward-action stop (`autonomy.md` § Hard stops). Do not use `gh issue develop --name … --base …`: it bases the remote branch on the remote tip, not on the local commit.
+
+### When the link fails
+
+Any mutation failure, including an empty or `null` result, prints exactly one line, `Not linked to #{N}: {first error line}. Continuing local-only; /samuel:done pushes the branch unlinked.`, and skips the fetch and the upstream step. The failures this covers: no write access, a commit that exists only locally, a deny list on `gh api` (always under the conductor), and a ref that already exists. A fetch or upstream failure after a successful link prints one line and continues. The pickup never stops for a link failure.
+
 ## Issue operations
 
 ### List the autopilot inbox (pickable work)
