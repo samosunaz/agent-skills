@@ -1,5 +1,13 @@
 # Changelog
 
+## [5.3.0](https://github.com/samosunaz/agent-skills/compare/v5.2.1...v5.3.0) (2026-12-01)
+
+
+### 🚀 Features
+
+* **samuel:** link the start-task branch to its issue and resume it ([#122](https://github.com/samosunaz/agent-skills/issues/122)) ([115222d](https://github.com/samosunaz/agent-skills/commit/115222de13210dadd5b0ed0a4af8219be1422b9f)), closes [#115](https://github.com/samosunaz/agent-skills/issues/115)
+* **samuel:** stamp agent metadata on issue bodies and delegated workers ([#119](https://github.com/samosunaz/agent-skills/issues/119)) ([d3f2edb](https://github.com/samosunaz/agent-skills/commit/d3f2edbe52209e1cd29713f6d691a30ba07e75bd)), closes [#118](https://github.com/samosunaz/agent-skills/issues/118)
+
 ## [5.2.1](https://github.com/samosunaz/agent-skills/compare/v5.2.0...v5.2.1) (2026-11-24)
 
 
