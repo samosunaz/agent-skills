@@ -72,7 +72,7 @@ Close with at most one line naming what you cut: "Cut the opener and 2 closers."
 
 If the source was already precise, say so in one line and do not invent a rewrite.
 
-Printing the rewrite is the whole job. Never post it, send it, commit it, or edit the source file, unless the user asks for that in the same turn.
+Printing the rewrite is the whole job. Never post it, send it, commit it, or edit the source file, unless the user asks for that in the same turn. When the user asks to post it, append a `samuel:run` block with `phase: tldr` to the posted body per [Run metadata](../../reference/github-operations.md#run-metadata--who-produced-this-artifact).
 
 ## Surfaces
 

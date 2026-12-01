@@ -161,7 +161,7 @@ One rolling loop. Windows of **at most nine minutes**, in the foreground (the Ba
 orca orchestration check --wait --types worker_done,escalation,question --timeout-ms 540000 --json
 ```
 
-- **`worker_done`** → read the six-line body (C5). Then decide the terminal's next owner *before* acknowledging: `worker-start --task <next> --terminal <handle>` for an immediate follow-up by the same agent, else `worker-release --dispatch <id>`. Acknowledge with `check --ack <delivery_id> --wait …` and keep waiting for the rest.
+- **`worker_done`** → read the seven-line body (C5). Then decide the terminal's next owner *before* acknowledging: `worker-start --task <next> --terminal <handle>` for an immediate follow-up by the same agent, else `worker-release --dispatch <id>`. Acknowledge with `check --ack <delivery_id> --wait …` and keep waiting for the rest.
 - **`question`** → answer from your context with `reply --id <msg_id> --body "…"`; anything about scope, schema, or another worker's files goes to the human first, in one `AskUserQuestion`. A question the human has not answered before the worker gives up becomes a follow-up dispatch, not a late reply.
 - **`escalation`** → park it in the final report, free the slot, continue.
 - **Timeout / `{count:0}`** → a liveness checkpoint, in this order:
@@ -170,7 +170,7 @@ orca orchestration check --wait --types worker_done,escalation,question --timeou
   3. `git log --oneline -3 {branch}` from your checkout — commits are evidence even when the socket is silent.
   4. Terminal gone, or dirty tree + no commits + a spend/usage-limit line in the tail ⇒ **quota death**: `orca account list --json`, one status line naming the dead account, then re-route — `worker-start --task <same> --retry-of <dispatch_id>` on the other engine or under another registered account allowed by the owner's account policy. Never sit on the window hoping for a reset unless the human said to wait.
   Each checkpoint updates the card: `orca worktree set --worktree name:{name} --comment "{state}" --json`.
-- **Codex sandbox** → a Codex worker's `worker_done` may fail to reach Orca. Per window, also read `git log --oneline -3 {branch}` from your checkout and the terminal tail; a worker whose last message is the six report lines is done even if no message arrived. Settle its task with `task-update --status completed`.
+- **Codex sandbox** → a Codex worker's `worker_done` may fail to reach Orca. Per window, also read `git log --oneline -3 {branch}` from your checkout and the terminal tail; a worker whose last message is the seven report lines is done even if no message arrived. Settle its task with `task-update --status completed`.
 - **GitHub state** → if the task involves a PR or a merge gate, `gh pr view <n> --json state,mergedAt,isDraft` per window. Never take "merged" from a message as news.
 - **The turn does not end while a Codex dispatch is open.** Orca types `You have 1 orchestration message` into the coordinator's input box once per message that arrives — acked or not (measured, #63) — and without Enter, so the copies pile up unseen and land on the human's next submit; it appeared 124 times in one session set. If the human interrupts, settle or retain every open worker before stopping.
 

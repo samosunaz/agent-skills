@@ -54,7 +54,7 @@ Before the gate, run `/samuel:interrogate` on the diff — surplus that ships pa
 
 1. **Run the project gate** — the `Validation → Automated` command from the plan (e.g. `bun run gate`: typecheck+lint+build+guardrails). Capture real output **and the `HEAD SHA` it ran against** (Context). **This is the local merge gate** — a red gate blocks PASS. The SHA goes in the report: it is what `/samuel:done` compares against before emitting a `signoff` status, so a commit added after this step can never inherit this gate's verdict (adapter § Signed-off checks).
 2. **Run the security scan** — `Security scan` in Context (from `.claude/samuel.md`, `../../reference/tracker.md`). A command → run it **exactly as written**; **non-zero exit = FAIL**, weighted like a red gate. `NO_SCAN` → skip **explicitly** ("no security scan configured — skipping"), the same degradable pattern as REVIEW.md below; never invent a command. Courtesy check on `NO_SCAN` only: if `.gitleaks.toml` / `.semgrep*` exists at the repo root, add an **informational** note — "scan config detected but not wired — add `security_scan:` to `.claude/samuel.md`" — and never gate on it.
-3. **Verify each Brief Acceptance Criterion** and the plan's DoD: run the check, record pass/fail with actual output. Flip satisfied AC `- [ ]`→`- [x]` in the Brief (fetch body → splice → `gh issue edit --body-file`). If the plan declares an **e2e tier**: verify it was honored — the declared journey exists, runs green, and matches the tier (green/yellow/manual-only).
+3. **Verify each Brief Acceptance Criterion** and the plan's DoD: run the check, record pass/fail with actual output. Flip satisfied AC `- [ ]`→`- [x]` in the Brief (fetch body → splice → `gh issue edit --body-file`; the splice replaces only the body's `validate` run block, `../../reference/github-operations.md` § Run metadata). If the plan declares an **e2e tier**: verify it was honored — the declared journey exists, runs green, and matches the tier (green/yellow/manual-only).
 4. **Manual criteria**: list what needs human testing, with steps.
 5. **Edge cases & mismatch**: error paths, regressions; cross-check deviations against recorded decisions. Unrecorded deviation → record retroactively + `WORKFLOW NOTE`.
 
@@ -66,6 +66,7 @@ The maker grades its own homework too kindly. After a green gate, spawn an **ind
 
 Spawn ONE `implementation-reviewer` (single message) and **wait** for it. Pass these objective inputs in the prompt (never the maker's narrative):
 
+- the instruction to start the report with `Run: {claude | codex} {exact runtime model ID}`;
 - the **base ref** so the reviewer runs `git diff {base}...HEAD` itself (it has `Bash(git diff *)`) — avoid pasting a large diff into the prompt;
 - the Brief's Acceptance Criteria (+ `spec.md` FR/SC if present);
 - the Executor Plan (the Steps the work was built from);
@@ -76,6 +77,8 @@ Spawn ONE `implementation-reviewer` (single message) and **wait** for it. Pass t
 The reviewer returns `APPROVE | REQUEST CHANGES` + findings (`severity · category · file:line · impact · fix`). Carry it into Step 3 verbatim — **you do not edit or soften the verdict**; it is the independent record. Any **Blocker** makes the overall result FAIL.
 
 ## Step 3: Validation report
+
+Use the reviewer's opening `Run:` line for the agent and model in `worker: review {agent} {model} {effort}`. Take effort from the agent definition's `effort:` under Claude Code or the `reasoning_effort` passed to `spawn_agent` under Codex.
 
 ```markdown
 ## Validation Report: {item} — {title}
@@ -115,7 +118,7 @@ Check whether behavior changed in ways docs must follow: API/endpoints, env/conf
 
 ## Step 5: Present, persist, seal
 
-1. **Persist the report** as a committed file `{feature_dir}/validation.md` (`Write`). Also surface it: `gh issue comment {item} -R {repo}` with the PASS/FAIL summary + the independent-review verdict + manual checklist (so the Issue timeline tells the story). Code refs in the comment follow the adapter § Linking: SHA permalinks if the branch is pushed, plain `path:line` otherwise (the usual case pre-`done` — don't push just to mint links). Append a `samuel:run` block (`phase: validate`, `agent`/`model`/`effort` from an injected launcher line or `unknown`, `sha` = the Gated SHA) as its own trailing block — `../../reference/github-operations.md` § Run metadata.
+1. **Persist the report** as a committed file `{feature_dir}/validation.md` (`Write`). Also surface it: `gh issue comment {item} -R {repo}` with the PASS/FAIL summary + the independent-review verdict + manual checklist (so the Issue timeline tells the story). Code refs in the comment follow the adapter § Linking: SHA permalinks if the branch is pushed, plain `path:line` otherwise (the usual case pre-`done` — don't push just to mint links). Append a `samuel:run` block (`phase: validate`, `agent`/`model`/`effort` from an injected launcher line or `unknown`, `sha` = the Gated SHA, and `worker: review {agent} {model} {effort}` for the Step 2.5 reviewer: use the values from Step 3) as its own trailing block — `../../reference/github-operations.md` § Run metadata.
 2. **Present** the report (+ doc updates).
 3. **Seal the journal** (only on PASS / PASS WITH NOTES, no `Blocking: yes` open questions, **and no unresolved reviewer Blocker**): `Read`+`Edit` the file → `Status: sealed`, drop `status:living`/`has-open-questions` from its body callout, keep `has-deviations` if applicable.
 4. **Set phase**: `.claude/task-context/{item}.md` → `phase: validate`, `last_updated: {today}`.
