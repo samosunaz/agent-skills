@@ -1,7 +1,7 @@
 ---
 name: start-task
 description: Pick a work item (GitHub Issue), create a branch, and inject task context. Use when a dev is ready to start implementing an item.
-allowed-tools: Bash(git branch *) Bash(git config *) Bash(git status *) Bash(git checkout *) Bash(git stash *) Bash(git rev-parse *) Bash(git worktree *) Bash(gh *) Bash(awk *) Bash(test *) Bash(printenv *) Bash(which *) Bash(orca repo *) Bash(orca worktree *) Bash(jq *) Read Write Edit AskUserQuestion
+allowed-tools: Bash(git branch *) Bash(git config *) Bash(git status *) Bash(git checkout *) Bash(git fetch *) Bash(git stash *) Bash(git rev-parse *) Bash(git worktree *) Bash(gh *) Bash(awk *) Bash(test *) Bash(printenv *) Bash(which *) Bash(orca repo *) Bash(orca worktree *) Bash(jq *) Read Write Edit EnterWorktree AskUserQuestion
 ---
 
 # Start Task
@@ -68,6 +68,10 @@ Load the Issue (`gh issue view {item} -R {repo} --json title,body,labels,comment
 
 If "Working tree" is non-empty: offer **1) stash** (`git stash push -m "auto-stash before {item}"`) or **2) abort to commit first**. **WAIT.** (Autonomous bootstrap: stash automatically and record it.)
 
+### Resume check
+
+Before proposing a name, read the issue's linked branches: recipe and name rules in `../../reference/github-operations.md` § Linked branches. A chosen branch makes this pickup a **resume**: `{branch}` is that name from here on (task-context included), CONFIRM names it, the checkout comes from `origin/{branch}` per that section, and § Link to the issue is skipped. A failed read prints one line and the pickup continues fresh.
+
 ### Branch / worktree
 
 Determine type from the item's `type:*` label or title (`feat`/`fix`/`refactor`/`perf`/`chore`/`docs`/`test`; default `feat`).
@@ -77,10 +81,11 @@ Proposed branch: **`{type}/{item}-{slug}`** (e.g. `feat/42-menu-import`).
 ```
 Proposed branch: {branch}
 Mode: 1) branch (git checkout -b)   2) worktree (isolated — required for autonomous runs)
-Create it? (Y / Rename / choose mode)
+Create it and link it to #{item} on origin? (Y / Rename / choose mode)
+(resume) Resume linked branch {branch} from origin/{branch}? (Y / choose mode)
 ```
 
-**WAIT for confirmation.** (Autonomous bootstrap: default to **worktree** — the conductor's safety gate requires isolation.) (attended-auto: take the mode the context recommends and announce it with its reason — **branch** when the repo needs no dependency install and no session is live in a worktree, **worktree** otherwise. Not a fixed worktree: that is the conductor's SAFETY GATE talking, and an attended run that lands in a worktree costs a new session in another path — more friction, not less. The user can still rename by replying; the skill announces the name and does not ask.)
+**WAIT for confirmation.** (Autonomous bootstrap: default to **worktree** — the conductor's safety gate requires isolation.) (attended-auto: take the mode the context recommends and announce it with its reason — **branch** when the repo needs no dependency install and no session is live in a worktree, **worktree** otherwise. Not a fixed worktree: that is the conductor's SAFETY GATE talking, and an attended run that lands in a worktree costs a new session in another path — more friction, not less. The user can still rename by replying; the skill announces the name and does not ask. It links the branch without asking and names the link in the same announcement.)
 
 **Isolation is per environment.** The Context block detects which one hosts the session; the mechanism follows from it. Recipe and rationale: `../../reference/worktree-isolation.md`.
 
@@ -102,9 +107,15 @@ CI is evaluated first — a runner is a runner even when an environment leaks `O
 # branch mode (and CI):
 git checkout -b {branch}
 # worktree mode, local:
-git worktree add ../{repo}-{item} {branch}
+git worktree add -b {branch} ../{repo}-{item}
 # worktree mode, Orca: see reference/worktree-isolation.md
 ```
+
+After `EnterWorktree(name: …)`, compare `git branch --show-current` with `{branch}`; if they differ, rename with the two-argument `git branch -m {current} {branch}`.
+
+### Link to the issue
+
+Once the branch exists under its final name (after Orca's rename, after the `EnterWorktree` check) and this is not a resume, link it: `../../reference/github-operations.md` § Linked branches → Link, run from the calling checkout. Any failure (no write access, a base commit that is only local, a deny list on `gh api` such as the conductor's) prints the one line that section defines, and the pickup continues local-only.
 
 ## Step 3: LABEL SETUP (first item of a new repo)
 
@@ -158,7 +169,7 @@ Create `.claude/` first if missing. The frontmatter MUST be at the very top — 
 
 ```
 Item ready: #{item} — {title}
-Branch: {branch}   ·   Feature: {slug}   ·   Phase: setup   ·   spec_required: {bool}
+Branch: {branch}   ·   Feature: {slug}   ·   Phase: setup   ·   spec_required: {bool}   ·   Linked: {yes | resumed | no — reason}
 Context: .claude/task-context/{item}.md
 
 Next:
