@@ -146,6 +146,7 @@ model: {model, or unknown}
 effort: {effort, or unknown}
 sha: {head_sha}
 run: {run/job id, omit the line if none}
+worker: {review <agent> <model> <effort>, one line per review agent whose findings this body posts}
 -->
 ```
 

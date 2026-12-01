@@ -518,13 +518,13 @@ worker: audit codex gpt-6.2-astra xhigh
 -->
 ```
 
-- **`phase`** (required): one of `plan | implement | audit | address | simplify | validate | done | conductor | waves | coordinate | cascade | kickoff | next | roadmap | api-contract | api-request | create-review-md | find-unknowns | session-handoff`. Extend only when a posting skill needs another value.
+- **`phase`** (required): one of `plan | implement | audit | address | simplify | validate | done | conductor | waves | coordinate | cascade | kickoff | next | roadmap | premise | repo-audit | api-contract | api-request | create-review-md | find-unknowns | session-handoff`. Extend only when a posting skill needs another value.
 - **`agent`** (required): `claude | codex | opencode` — the engine, not the harness.
 - **`model`** and **`effort`** (required) follow the field resolution below.
 - **`sha`** (required): the short HEAD SHA at the moment of posting.
 - **`round`** (required only for `audit` / `address`): the pass number `P` — the same count as that surface's own `review-pass` / `address-pass` marker.
 - **`run`** (optional): the run/job id when one exists — a conductor run, an Orca run, an iaas job.
-- **`worker`** (one line per worker, omitted when there is none): `worker: <role> <agent> <model> <effort>` for each delegated worker whose output this artifact carries — the code a PR ships, the findings a comment relays, the verdict a report quotes, the plan a body holds. `<role>` is what the worker did (`plan`, `implement`, `audit`, `review`, `research`); `<agent>` uses the `agent` values. Work the poster did itself, in its own process, is not a worker.
+- **`worker`** (one line per worker, omitted when there is none): `worker: <role> <agent> <model> <effort>` for each delegated worker whose output this artifact carries — the code a PR ships, the findings a comment relays, the verdict a report quotes, the plan a body holds. `<role>` is what the worker did (`plan`, `implement`, `audit`, `review`, `research`); `<agent>` uses the `agent` values. Work the poster did itself, in its own process, is not a worker, and neither is a retriever whose facts the poster checked and rewrote in its own words.
 
 **Field resolution.** Resolve `model` and `effort` independently, including when a skill or template says to use the launcher or `unknown`.
 
@@ -537,14 +537,17 @@ worker: audit codex gpt-6.2-astra xhigh
 
 **Rewritten bodies.** An issue or PR body that several phases write holds one block per phase, at the end of the body, in the order the phases first wrote it. A writer replaces the block whose `phase` matches its own and re-emits every other block byte-identical, the same splice discipline as the marker sections (§ Gotchas). A rewrite that drops another phase's block erases that record from the body; only the body's edit history (`userContentEdits` in GraphQL) still holds it.
 
-**Reading it back** — filter comments (or reviews, or an issue or PR body: same `body` field) whose text contains the marker, split the body into its blocks, then pull individual fields out of each block's line list rather than a fragile multi-line regex:
+**Reading it back** — filter comments (or reviews, or an issue or PR body: same `body` field) whose text contains the marker, keep only the run of blocks that ends the body (an example block inside a code fence is not a record), then pull individual fields out of each block's line list rather than a fragile multi-line regex:
 
 ```jq
 gh api repos/{owner}/{repo}/issues/{n}/comments --paginate --jq '
 def field(lines; key): (lines | map(select(startswith(key))) | .[0]) as $l
   | if $l == null then "unknown" else ($l | sub("^" + key + "[ \t]*"; "")) end;
+def trailing_blocks: split("<!-- samuel:run")[1:] | reverse
+  | [foreach .[] as $s (true; . and ($s | split("-->") | length == 2 and (.[1] | test("^\\s*$")));
+      if . then $s else empty end)] | reverse[] | split("-->")[0];
 .[] | select(.body // "" | contains("<!-- samuel:run")) | .id as $id
-  | .body | split("<!-- samuel:run")[1:][] | split("-->")[0] | split("\n") as $lines
+  | .body | trailing_blocks | split("\n") as $lines
   | { id: $id, phase: field($lines; "phase:"), model: field($lines; "model:"),
       workers: ($lines | map(select(startswith("worker:")) | sub("^worker:[ \t]*"; ""))) }'
 ```

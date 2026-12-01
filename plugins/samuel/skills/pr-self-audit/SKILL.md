@@ -125,6 +125,7 @@ Spawn review agents in a **single message** for maximum coverage:
 - The full PR diff
 - Changed file list
 - CLAUDE.md/REVIEW.md content (if found)
+- The order to end the report with `Run: {claude | codex} {exact runtime model ID}`; the review's `samuel:run` block carries one `worker: review …` line per agent whose findings it posts, effort from that agent's launch
 
 **Wait for ALL agents** before proceeding.
 

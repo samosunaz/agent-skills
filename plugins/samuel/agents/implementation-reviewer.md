@@ -38,7 +38,7 @@ Read the diff, then open the changed files and their call sites (`Read`/`Grep`/`
 ## Output Format
 
 ```
-Run: claude {your exact runtime model ID, from your system prompt}
+Run: {claude | codex} {your exact runtime model ID, from your system prompt or session rollout}
 
 ### Verdict: APPROVE | REQUEST CHANGES
 

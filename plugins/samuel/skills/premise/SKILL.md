@@ -53,7 +53,7 @@ Measured over thirty days of one owner's sessions: a single premise was re-argue
    - **{The sentence, falsifiable.}** Therefore {what no plan, test, guardrail or doc may do}. {Reason, one line.} {Expires when … | Permanent.}
    ```
 
-7. **FOLLOW-UPS AND REPORT** — contradictions become work, not prose: one issue per independent fix, or a checklist appended to one existing issue when they belong to a single piece of work — whichever the repo's tracker convention says (`../../reference/tracker.md`). **Cross-posting to an issue this session does not own is an outward action and waits**, as does opening issues in bulk. Close with four lines: the premise, its home, the contradiction count by kind, and what was filed.
+7. **FOLLOW-UPS AND REPORT** — contradictions become work, not prose: one issue per independent fix, or a checklist appended to one existing issue when they belong to a single piece of work — whichever the repo's tracker convention says (`../../reference/tracker.md`). **Cross-posting to an issue this session does not own is an outward action and waits**, as does opening issues in bulk. Every issue body or comment this step writes carries a `samuel:run` block, `phase: premise`, per [Run metadata](../../reference/github-operations.md#run-metadata--who-produced-this-artifact). Close with four lines: the premise, its home, the contradiction count by kind, and what was filed.
 
 ## Gotchas
 

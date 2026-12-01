@@ -8,7 +8,9 @@ from pathlib import Path
 
 posting_command = re.compile(
     rb"\bgh[ \t]+(?:issue[ \t]+(?:comment|create)\b"
-    rb"|issue[ \t]+edit\b[^\n]*--body"
+    rb"|issue[ \t]+edit\b[^\n]*(?:--body|[ \t]-[bF]\b)"
+    rb"|(?:issue|pr)[ \t]+close\b[^\n]*(?:--comment|[ \t]-c\b)"
+    rb"|api[ \t]+[^\n]*(?:-X|--method)[ \t]*PATCH\b[^\n]*\bbody="
     rb"|pr[ \t]+(?:create|review|comment|edit)\b"
     rb"|api[ \t]+[^\n]*\b(?:comments|reviews)\b)"
 )

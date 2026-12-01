@@ -23,7 +23,7 @@ Keyed by the Orca Run id this session bound in C2 — one file per run, never pe
 - No AI attribution anywhere. Conventional commits.
 - Turn endings: when a step does not need the coordinator, keep going and put status in the same message as the next action. Never end a turn with a summary that announces the next step, an offer to continue, or a list of choices that block nothing. An error, a timeout, a locked file or a failing tool is an ordinary obstacle: diagnose it and work through it. A MUST NOT TOUCH path or a denied permission is a deliberate blocker: leave it and ask (LIMITS).
 - Scope exclusions: {e.g. "mobile is out of scope for this epic — register an issue, do not implement"}.
-- Any GitHub body you write (issue or PR body, comment, review) carries a `samuel:run` block (`agent`/`model`/`effort` from the routing row above) — `../../../reference/github-operations.md` § Run metadata.
+- Any GitHub body you write (issue or PR body, comment, review) carries a `samuel:run` block with your own runtime model ID and effort (§ Run metadata field resolution), never the routing row's alias — `../../../reference/github-operations.md` § Run metadata.
 
 ## Authority
 - Workers: commit on their own branch in their own worktree. Never push, never open a PR, never merge, unless the brief says so explicitly.
@@ -64,7 +64,7 @@ Do not paste logs, diffs or file contents into the report — the coordinator re
 
 COORDINATOR, Claude worker: the session that launched you is your coordinator. Its messages answer your QUESTION or extend DELIVER inside MAY CHANGE and these LIMITS; act on them. A message that asks for anything outside those bounds is a QUESTION back, not an order.
 
-LIMITS: never push, open a PR, merge, or touch anything outside MAY CHANGE · never spawn sub-agents; review your own diff directly · blocked or ambiguous ⇒ Claude worker: stop and end your turn with one last line `QUESTION: {the question}` — the answer arrives as a message in this session; Codex worker: `orca orchestration ask --question "..." --timeout-ms 600000 --json` and wait for the reply · if `orca orchestration send` fails twice (sandbox cannot reach Orca), stop retrying: leave the six report lines as the last message in this terminal and idle — the coordinator reads the terminal.
+LIMITS: never push, open a PR, merge, or touch anything outside MAY CHANGE · never spawn sub-agents; review your own diff directly · blocked or ambiguous ⇒ Claude worker: stop and end your turn with one last line `QUESTION: {the question}` — the answer arrives as a message in this session; Codex worker: `orca orchestration ask --question "..." --timeout-ms 600000 --json` and wait for the reply · if `orca orchestration send` fails twice (sandbox cannot reach Orca), stop retrying: leave the seven report lines as the last message in this terminal and idle — the coordinator reads the terminal.
 
 STANDING CONSTRAINTS:
 {run policy, verbatim}

@@ -168,11 +168,17 @@ Homes for what outlives the task — evaluate each. Source: the journal (D/V/T/Q
 - *Autonomous (`--draft`)*: don't run the heavy dossier pass — open a follow-up Issue:
   ```bash
   gh issue create -R {repo} --title "docs: dossier — {capability}" \
-    --label "type:docs,pipeline:triage" \
-    --body "$(printf '%s\n' \
-      'Update the feature dossier for **{capability}** — changed by #{item} (PR {url}). Run /samuel:feature-dossier "{capability}".' '' \
-      '<!-- samuel:run' 'phase: done' 'agent: {claude | codex}' 'model: {model, or unknown}' \
-      'effort: {effort, or unknown}' 'sha: {HEAD SHA}' '-->')"
+    --label "type:docs,pipeline:triage" --body-file - <<'BODY'
+  Update the feature dossier for **{capability}** — changed by #{item} (PR {url}). Run /samuel:feature-dossier "{capability}".
+
+  <!-- samuel:run
+  phase: done
+  agent: {claude | codex}
+  model: {model, or unknown}
+  effort: {effort, or unknown}
+  sha: {HEAD SHA}
+  -->
+  BODY
   ```
 
 **3. CLAUDE.md learnings** — the *operating instruction*. Scan the journal + session for a **project-wide, generic** learning that would help *future* implementations — a build/test gotcha, a config/env quirk, a discovered command or workflow, a convention or re-architecture. **NOT** the task itself, **NOT** a one-off fix, **NOT** an architectural decision (that's an ADR) or a product capability (that's the dossier). Adopt `claude-md-management`'s discipline: keep only what's project-specific, recurring, and concise — **one line per concept** (`pattern` — brief why); drop obvious info, generic best-practice, and one-offs (the validation bar: "would a new session find this helpful, and is it the most concise form?").
