@@ -139,13 +139,14 @@ directory when a claim depends on how a library orders, parses or visits somethi
 Blocker or Important by citing the lines that prove it and the concrete input that breaks it.
 
 Report: `VERDICT:` line, `COUNTS: B= I= N=` line, then each finding as
-`ID · path:line · what breaks · the lines that prove it`. Under 3000 characters.
+`ID · path:line · what breaks · the lines that prove it`. Under 3000 characters. End with `Run: {agent} {exact runtime model ID} {effort}`
 ```
 
 The coordinator **executes every Blocker and Important it returns** before anyone acts on it (a
-read-only claim is a hypothesis), posts the confirmed ones as one PR comment headed
-`## Second audit — confirmed findings`, whose `samuel:run` block carries `worker: audit {agent} {model} {effort}`
-from the second auditor's launch receipt or exact launch values, and names that comment in the round's ADDRESS contract.
+read-only claim is a hypothesis). It posts the confirmed ones as one PR comment headed
+`## Second audit — confirmed findings`, whose `samuel:run` block carries `worker: audit {agent} {model} {effort}`.
+Name that comment in the round's ADDRESS contract. Resolve each worker field from the second auditor's launch receipt,
+then its reported `Run:` line, then its exact launch values.
 Convergence needs both lists empty of Blockers and Importants. Engine out of quota or unable to
 start ⇒ skip 2b, write `second audit: skipped ({reason})` in the run report, and never substitute a
 lower tier of the primary family for it.

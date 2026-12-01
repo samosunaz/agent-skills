@@ -61,7 +61,7 @@ Sentence-level rules (one idea per sentence, active voice, no filler, no ambiguo
 - **Answer in the user's language.** These instructions are English; the retelling is in whatever language the user writes in.
 - **Never add a fact.** If the source did not verify something, the retelling does not claim it.
 - **Never soften.** A blocking finding stays blocking, and a failing check stays failing.
-- **Never write anywhere.** Print the retelling. Never post it, comment it, or edit the source, unless the user asks in the same turn.
+- **Never write anywhere.** Print the retelling. Never post it, comment it, or edit the source, unless the user asks in the same turn. When the user asks to post it, append a `samuel:run` block with `phase: biz-tldr` to the posted body per [Run metadata](../../reference/github-operations.md#run-metadata--who-produced-this-artifact).
 - **Ask nothing** in an unattended run (`/samuel:conductor`, any headless `claude -p`), when the retelling is for someone other than the user, or when the user says not to ask. List the decisions instead, with the recommended option marked as the assumption taken.
 
 ## Gotchas

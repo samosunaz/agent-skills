@@ -518,7 +518,7 @@ worker: audit codex gpt-6.2-astra xhigh
 -->
 ```
 
-- **`phase`** (required): one of `plan | implement | audit | address | simplify | validate | done | conductor | waves | coordinate | cascade | kickoff | next | roadmap | premise | repo-audit | api-contract | api-request | create-review-md | find-unknowns | session-handoff`. Extend only when a posting skill needs another value.
+- **`phase`** (required): one of `plan | implement | audit | address | simplify | validate | done | conductor | waves | coordinate | cascade | kickoff | next | roadmap | premise | repo-audit | api-contract | api-request | tldr | biz-tldr | create-review-md | find-unknowns | session-handoff`. Extend only when a posting skill needs another value.
 - **`agent`** (required): `claude | codex | opencode` — the engine, not the harness.
 - **`model`** and **`effort`** (required) follow the field resolution below.
 - **`sha`** (required): the short HEAD SHA at the moment of posting.
@@ -537,22 +537,37 @@ worker: audit codex gpt-6.2-astra xhigh
 
 **Rewritten bodies.** An issue or PR body that several phases write holds one block per phase, at the end of the body, in the order the phases first wrote it. A writer replaces the block whose `phase` matches its own and re-emits every other block byte-identical, the same splice discipline as the marker sections (§ Gotchas). A rewrite that drops another phase's block erases that record from the body; only the body's edit history (`userContentEdits` in GraphQL) still holds it.
 
-**Reading it back** — filter comments (or reviews, or an issue or PR body: same `body` field) whose text contains the marker, keep only the run of blocks that ends the body (an example block inside a code fence is not a record), then pull individual fields out of each block's line list rather than a fragile multi-line regex:
+**Reading it back.** Read each comment or review's `body` line by line. Only an exact `<!-- samuel:run` line outside a backtick or tilde fence opens a block. A fence stays open until its matching close or the end of the body. Read the final group of complete blocks in order. Whitespace may separate or follow them. A null body or a body without trailing blocks yields no records.
 
 ```jq
 gh api repos/{owner}/{repo}/issues/{n}/comments --paginate --jq '
 def field(lines; key): (lines | map(select(startswith(key))) | .[0]) as $l
   | if $l == null then "unknown" else ($l | sub("^" + key + "[ \t]*"; "")) end;
-def trailing_blocks: split("<!-- samuel:run")[1:] | reverse
-  | [foreach .[] as $s (true; . and ($s | split("-->") | length == 2 and (.[1] | test("^\\s*$")));
-      if . then $s else empty end)] | reverse[] | split("-->")[0];
-.[] | select(.body // "" | contains("<!-- samuel:run")) | .id as $id
-  | .body | trailing_blocks | split("\n") as $lines
+def trailing_blocks:
+  reduce (split("\n")[] | rtrimstr("\r")) as $line
+    ({blocks: [], lines: null, fence: null};
+     if .fence != null then
+       (.fence + "+") as $close
+       | if ($line | test("^ {0,3}" + $close + "[ \\t]*$")) then .fence = null else . end
+     elif ($line | test("^ {0,3}(`{3,}|~{3,})")) then
+       .fence = ($line | match("`+|~+").string) | .blocks = [] | .lines = null
+     elif $line == "<!-- samuel:run" then
+       if .lines != null then .blocks = [] else . end | .lines = []
+     elif .lines != null then
+       ($line | split("-->")) as $parts
+       | if ($parts | length) < 2 then .lines += [$line]
+         elif ($parts | length) == 2 and ($parts[1] | test("^\\s*$")) then
+           .blocks += [.lines + [$parts[0]]] | .lines = null
+         else .blocks = [] | .lines = null end
+     elif ($line | test("^\\s*$")) then .
+     else .blocks = [] end)
+  | select(.lines == null) | .blocks[];
+.[] | .id as $id | (.body // "") | trailing_blocks as $lines
   | { id: $id, phase: field($lines; "phase:"), model: field($lines; "model:"),
       workers: ($lines | map(select(startswith("worker:")) | sub("^worker:[ \t]*"; ""))) }'
 ```
 
-For one issue or PR body, read `repos/{owner}/{repo}/issues/{n}` and start the same pipeline at `select` instead of `.[]`. `.[0]` on an empty array is `null`, so the `if $l == null` guard is the same defense as the `//empty` idiom elsewhere in this adapter (§ Gotchas) against the `--jq` null-on-empty-list trap — never branch on the raw match.
+For one issue or PR body, read `repos/{owner}/{repo}/issues/{n}` and start the pipeline at `.id as $id`. A missing field yields `unknown`.
 
 **Why**: it ties each artifact to every model that produced it, straight from GitHub — the SoT — so cost-per-accepted-change and model comparisons are readable without cross-referencing a separate log. Without `worker:` lines a PR whose code a delegated worker wrote is credited to the model that opened it. The `conductor:log` run reports already record cost/turns/tokens per run; this is the per-artifact complement.
 

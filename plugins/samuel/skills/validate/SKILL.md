@@ -66,6 +66,7 @@ The maker grades its own homework too kindly. After a green gate, spawn an **ind
 
 Spawn ONE `implementation-reviewer` (single message) and **wait** for it. Pass these objective inputs in the prompt (never the maker's narrative):
 
+- the instruction to start the report with `Run: {claude | codex} {exact runtime model ID}`;
 - the **base ref** so the reviewer runs `git diff {base}...HEAD` itself (it has `Bash(git diff *)`) — avoid pasting a large diff into the prompt;
 - the Brief's Acceptance Criteria (+ `spec.md` FR/SC if present);
 - the Executor Plan (the Steps the work was built from);
@@ -76,6 +77,8 @@ Spawn ONE `implementation-reviewer` (single message) and **wait** for it. Pass t
 The reviewer returns `APPROVE | REQUEST CHANGES` + findings (`severity · category · file:line · impact · fix`). Carry it into Step 3 verbatim — **you do not edit or soften the verdict**; it is the independent record. Any **Blocker** makes the overall result FAIL.
 
 ## Step 3: Validation report
+
+Use the reviewer's opening `Run:` line for the agent and model in `worker: review {agent} {model} {effort}`. Take effort from the agent definition's `effort:` under Claude Code or the `reasoning_effort` passed to `spawn_agent` under Codex.
 
 ```markdown
 ## Validation Report: {item} — {title}
@@ -115,7 +118,7 @@ Check whether behavior changed in ways docs must follow: API/endpoints, env/conf
 
 ## Step 5: Present, persist, seal
 
-1. **Persist the report** as a committed file `{feature_dir}/validation.md` (`Write`). Also surface it: `gh issue comment {item} -R {repo}` with the PASS/FAIL summary + the independent-review verdict + manual checklist (so the Issue timeline tells the story). Code refs in the comment follow the adapter § Linking: SHA permalinks if the branch is pushed, plain `path:line` otherwise (the usual case pre-`done` — don't push just to mint links). Append a `samuel:run` block (`phase: validate`, `agent`/`model`/`effort` from an injected launcher line or `unknown`, `sha` = the Gated SHA, and `worker: review {agent} {model} {effort}` for the Step 2.5 reviewer: the engine that ran it, the model from the `Run:` line it reports, the effort from its launch — the agent definition's `effort:` under Claude Code, the `reasoning_effort` passed to `spawn_agent` under Codex) as its own trailing block — `../../reference/github-operations.md` § Run metadata.
+1. **Persist the report** as a committed file `{feature_dir}/validation.md` (`Write`). Also surface it: `gh issue comment {item} -R {repo}` with the PASS/FAIL summary + the independent-review verdict + manual checklist (so the Issue timeline tells the story). Code refs in the comment follow the adapter § Linking: SHA permalinks if the branch is pushed, plain `path:line` otherwise (the usual case pre-`done` — don't push just to mint links). Append a `samuel:run` block (`phase: validate`, `agent`/`model`/`effort` from an injected launcher line or `unknown`, `sha` = the Gated SHA, and `worker: review {agent} {model} {effort}` for the Step 2.5 reviewer: use the values from Step 3) as its own trailing block — `../../reference/github-operations.md` § Run metadata.
 2. **Present** the report (+ doc updates).
 3. **Seal the journal** (only on PASS / PASS WITH NOTES, no `Blocking: yes` open questions, **and no unresolved reviewer Blocker**): `Read`+`Edit` the file → `Status: sealed`, drop `status:living`/`has-open-questions` from its body callout, keep `has-deviations` if applicable.
 4. **Set phase**: `.claude/task-context/{item}.md` → `phase: validate`, `last_updated: {today}`.
