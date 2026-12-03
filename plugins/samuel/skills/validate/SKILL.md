@@ -64,7 +64,7 @@ The maker grades its own homework too kindly. After a green gate, spawn an **ind
 
 **Ordering**: run only after Step 2's gate is green — a red gate is already FAIL, don't spend the review. In a repo with **no gate command** (e.g. a content/docs repo), run the review anyway and note "no objective gate" in the report.
 
-Spawn ONE `implementation-reviewer` (single message) and **wait** for it. Pass these objective inputs in the prompt (never the maker's narrative):
+Spawn ONE `implementation-reviewer` (single message; pass no `model` or `effort` override on the Agent call) and **wait** for it. Pass these objective inputs in the prompt (never the maker's narrative):
 
 - the instruction to start the report with `Run: {claude | codex} {exact runtime model ID}`;
 - the **base ref** so the reviewer runs `git diff {base}...HEAD` itself (it has `Bash(git diff *)`) — avoid pasting a large diff into the prompt;
