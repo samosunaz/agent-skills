@@ -22,10 +22,12 @@ case "$client" in claude|codex) ;; *) client="" ;; esac
 input="$(cat)" || exit 0
 tool="$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null)" || exit 0
 cwd="$(jq -r '.cwd // empty' <<<"$input" 2>/dev/null)"
-agent="$(jq -r '.agent_type // .agent_id // .subagent_type // empty' <<<"$input" 2>/dev/null)"
+subagent_id="$(jq -r '.agent_id // empty' <<<"$input" 2>/dev/null)"
+agent_kind="$(jq -r '.agent_type // .subagent_type // empty' <<<"$input" 2>/dev/null)"
+agent="${agent_kind:-$subagent_id}"
 [ -n "${SHUNT_DEBUG:-}" ] && printf '%s\n' "$input" >>"$SHUNT_DEBUG" 2>/dev/null
 # The worker reads whole files by design; gating them would be circular.
-case "$agent" in shunt:bulk-reader) exit 0 ;; esac
+case "$agent" in shunt:bulk-reader|shunt:code-writer) exit 0 ;; esac
 
 # Prints the line count when $1 is a large text file, nothing otherwise.
 large_lines() {
@@ -51,7 +53,11 @@ deny() {
   head="shunt: ${file} has ${lines} lines (limit ${threshold}). A whole-file read of a large file does not enter this context. Choose one:"
   case "$client" in
     claude)
-      tail="(1) You need an ANSWER about the file → delegate the read: Agent shunt:bulk-reader, prompt 'Read ${file} and answer: <your question>. Output structured bullets only, cite file:line.' (2) You need to EDIT a region → Read the file with offset/limit around the target lines, or Grep for the symbol first; targeted reads pass this gate. (3) The whole file is genuinely required (a diff you must review, a config you must reproduce verbatim) → Read with offset=1 and limit=${lines}; that is the explicit, deliberate override."
+      if [ -n "$subagent_id" ] || { [ -n "$agent_kind" ] && [ "$agent_kind" != "main" ]; }; then
+        tail="(1) You need a SPECIFIC section or symbol → Read the file with offset/limit around the target lines, or Grep for the symbol first; targeted reads pass this gate. (2) The whole file is genuinely required (a diff you must review, a config you must reproduce verbatim) → Read with offset=1 and limit=${lines}; that is the explicit, deliberate override."
+      else
+        tail="(1) You need an ANSWER about the file → delegate the read: Agent shunt:bulk-reader, prompt 'Read ${file} and answer: <your question>. Output structured bullets only, cite file:line.' (2) You need to EDIT a region → Read the file with offset/limit around the target lines, or Grep for the symbol first; targeted reads pass this gate. (3) The whole file is genuinely required (a diff you must review, a config you must reproduce verbatim) → Read with offset=1 and limit=${lines}; that is the explicit, deliberate override."
+      fi
       ;;
     codex)
       tail="(1) You need an ANSWER about the file → delegate the read: spawn_agent with model gpt-5.5 and reasoning_effort low, message 'Read ${file} with sed -n 1,${lines}p — this gate applies to you too — and answer: <your question>. Output structured bullets only, cite file:line.' (2) You need to EDIT a region → read a range with sed -n '<start>,<end>p' ${file}, or rg the symbol first; bounded reads pass this gate. (3) The whole file is genuinely required (a diff you must review, a config you must reproduce verbatim) → sed -n '1,${lines}p' ${file}; that is the explicit, deliberate override."

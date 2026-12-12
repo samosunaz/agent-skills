@@ -23,7 +23,8 @@ plugins/samuel/skills/done/SKILL.md
 plugins/samuel/skills/next/SKILL.md
 plugins/samuel/skills/start-task/SKILL.md
 plugins/samuel/skills/session-handoff/SKILL.md
-plugins/samuel/skills/create-atomic-commit/SKILL.md"
+plugins/samuel/skills/create-atomic-commit/SKILL.md
+plugins/samuel/skills/address-pr-comments/SKILL.md"
 missing=0
 for f in $targets; do
   grep -q '^- Autonomy: ' "$f" || { echo "G2 FAIL — no Autonomy context read: $f"; missing=1; }
@@ -126,6 +127,7 @@ skill_file() {
     start-task)      echo plugins/samuel/skills/start-task/SKILL.md ;;
     session-handoff) echo plugins/samuel/skills/session-handoff/SKILL.md ;;
     create-atomic-commit) echo plugins/samuel/skills/create-atomic-commit/SKILL.md ;;
+    address-pr-comments)  echo plugins/samuel/skills/address-pr-comments/SKILL.md ;;
     *)               echo "" ;;
   esac
 }

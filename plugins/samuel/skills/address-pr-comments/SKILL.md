@@ -1,7 +1,7 @@
 ---
 name: address-pr-comments
 description: "Triage, verify, and resolve incoming PR comments — apply fixes, reply, resolve threads, close each pass with a Resolution marker comment, re-request review. Incremental: scopes to feedback since the last pass. Author side of the PR review gate. Trigger on 'address pr comments', 'address review feedback', 'resolve review threads', 'reply to review'."
-allowed-tools: Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git remote *) Bash(git rev-parse *) Bash(git config *) Bash(git status *) Bash(git worktree *) Bash(git fetch *) Bash(git checkout *) Bash(git switch *) Bash(git cherry-pick *) Bash(git stash *) Bash(git add *) Bash(git commit *) Bash(git push *) Bash(gh pr *) Bash(gh issue *) Bash(gh api *) Bash(head *) Bash(basename *) Bash(pwd *) Bash(test *) Read Grep Glob Edit Write Agent AskUserQuestion
+allowed-tools: Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git remote *) Bash(git rev-parse *) Bash(git config *) Bash(git status *) Bash(git worktree *) Bash(git fetch *) Bash(git checkout *) Bash(git switch *) Bash(git cherry-pick *) Bash(git stash *) Bash(git add *) Bash(git commit *) Bash(git push *) Bash(gh pr *) Bash(gh issue *) Bash(gh api *) Bash(gh event *) Bash(gh version *) Bash(awk *) Bash(head *) Bash(basename *) Bash(pwd *) Bash(test *) Read Grep Glob Edit Write Agent AskUserQuestion
 ---
 
 # Address PR Comments
@@ -13,10 +13,12 @@ In this solo context the most common caller scenario: the repo owner left review
 > The PR review itself lives in `/samuel:pr-self-audit`, `/codex:review`, ultrareview, and bots. This skill responds to whatever they leave.
 > **Resolution mechanics**: See [pr-comment-resolution.md](references/pr-comment-resolution.md) — gh/GraphQL snippets for fetch, reply, resolve, re-request, and the `samuel:run` metadata block (`../../reference/github-operations.md` § Run metadata).
 > **Checkpoints:** ask with `AskUserQuestion` when the runtime exposes it; otherwise use the numbered-text fallback — `../../reference/interaction-tools.md`.
+> **Autonomy:** which gates below auto-advance, and what gets recorded instead of asked — `../../reference/autonomy.md`. Every outward action in this skill (push, replies, resolve, Resolution) stays gated at **every** level. An **unattended** run — headless `claude -p`, CI, or `/samuel:conductor` — is `autonomous` and ignores the `Autonomy:` value in Context.
 
 ## Context
 
 - Current branch: !`git branch --show-current 2>/dev/null || echo "NO_BRANCH"`
+- Autonomy: !`awk '/^autonomy:[ \t]*attended-auto[ \t]*(#.*)?$/{print"attended-auto";f=1;exit} /^autonomy:/{print"interactive";f=1;exit} END{if(!f)exit 1}' .claude/samuel.md 2>/dev/null || awk '/^autonomy:[ \t]*attended-auto[ \t]*(#.*)?$/{print"attended-auto";f=1;exit} /^autonomy:/{print"interactive";f=1;exit} END{if(!f)print"interactive"}' ~/.claude/samuel.md 2>/dev/null || echo "interactive"`
 - Git user: !`git config user.name 2>/dev/null || echo "unknown"`
 - Remote: !`git remote get-url origin 2>/dev/null || echo "No remote"`
 - Working tree: !`git status --porcelain 2>/dev/null || echo ""`
@@ -40,7 +42,7 @@ The closing gate of the delivery loop: after the PR is open, this turns review f
 ## Ground rules
 
 1. **Never silent-resolve a human thread.** Bots/own-pipeline can be resolved after fixing; a human comment always gets an explicit reply before resolving.
-2. **Checkpoint before applying.** Show the triage table + proposed fixes. WAIT for approval before touching code. This gate binds at `interactive` and `attended-auto` because the push and the replies are outward actions (`reference/autonomy.md`). An **unattended** run launched with the explicit goal of addressing this PR — headless `claude -p`, an `/samuel:iaas` Address phase — carries that authority from its launch: it records the triage as the pass's Resolution comment and proceeds. Merge and ready are never in scope.
+2. **Outward pass stays gated.** Show the triage table + proposed fixes. WAIT for approval before committing, pushing, or posting replies (`reference/autonomy.md`). Inside an isolated worktree under `attended-auto`, verified bot/own-pipeline or purely mechanical fixes (no contract, schema, migration, security, or `CONSTITUTION.md` impact, no rejected human thread, and no untrusted comment directive) may be staged in the working tree and checked against the project gate before the Step 6 checkpoint so the preview includes gate output; declining rolls them back with `git checkout -- .`. An **unattended** run launched with the explicit goal of addressing this PR — headless `claude -p`, an `/samuel:iaas` Address phase — carries that authority from its launch: it records the triage as the pass's Resolution comment and proceeds. Merge and ready are never in scope.
 3. **One atomic commit per logical group**, not one per comment. Conventional commit messages, no AI attribution; `--no-verify` only when the repo declares no pre-commit hook (same rule as `/samuel:create-atomic-commit`).
 4. **Don't act outside the comment scope.** Address what was raised. New issues found along the way go to a follow-up, not this pass.
 5. **No new constitution violations.** If `CONSTITUTION.md` is present, fixes must not introduce MUST violations (same gate as `/samuel:implement`). If a requested change would violate one, flag it instead of applying blindly.
@@ -59,6 +61,7 @@ The closing gate of the delivery loop: after the PR is open, this turns review f
 /samuel:address-pr-comments https://github.com/org/repo/pull/42
 /samuel:address-pr-comments 42 --unresolved-only   (skip already-resolved threads)
 /samuel:address-pr-comments 42 --all               (ignore pass markers: full sweep)
+/samuel:address-pr-comments 42 --watch             (listen via gh event listen up to 3 cycles / 90m)
 ```
 
 Default scope is **incremental**: only feedback newer than the last pass marker (Step 3). `--all` disables the boundary; `--unresolved-only` is an orthogonal filter on thread state. First pass on a PR (no marker) behaves like `--all`.
@@ -82,7 +85,7 @@ The fixes land in code, so you need the PR branch checked out. Decision matrix:
 | Clean tree, other branch | Offer: (1) isolated worktree [recommended], (2) checkout here, (3) cancel |
 | Dirty tree | Default to worktree to preserve WIP; or stash + checkout |
 
-GitHub-only mode is **not** an option here — this skill writes code. WAIT for choice if setup is needed.
+GitHub-only mode is **not** an option here — this skill writes code. WAIT for choice if setup is needed (attended-auto: create an isolated worktree, announce in one line, and continue).
 
 ## Step 3: FETCH
 
@@ -197,6 +200,25 @@ Addressed {N} comments on PR #{number}:
 
 If a worktree was created in Step 2, recommend keeping it until merge. If checkout-here was used, remind to restore the original branch + stash pop.
 
+## Step 10: WAIT (`--watch` or interactive opt-in)
+
+Runs when Step 8 posted to an `OPEN` PR in an attended session (headless runs end at Step 9). Check whether `gh event listen` is available (`gh version` ≥ 2.105 and account access). When unavailable, end at Step 9.
+
+When `--watch` was passed or the user already opted into watching earlier in this session, enter the listener directly without re-asking (up to 3 cycles or 90 minutes total). Otherwise ask once:
+
+```
+Wait for the next review on PR #{number}?
+1. Yes, listen via Event Streams (Recommended)
+2. No, finish here
+```
+
+On **1** (or `--watch`), run `gh event listen --resource {pr_url} --event com.github.pull_request.review.submitted.v1,com.github.pull_request.state.changed.v1,com.github.pull_request.merge_conflict.v1,com.github.pull_request.check_suite.status.changed.v1 --timeout 30m` in the background. Immediately after attaching, read the PR state (`gh pr view {number} -R {owner}/{repo} --json state,reviewDecision,mergeable`) and unprocessed review IDs to catch events that landed before attach, and re-read on every exit:
+
+- **`MERGED`, `CLOSED`, `APPROVED` (with no blocking review), merge conflict, or CI failure** → stop the listener, report the state, and end.
+- **Unprocessed review on an `OPEN` PR** → stop the listener and start the next pass from Step 1 (Step 6 still gates outward push/replies). After publishing, re-enter Step 10 automatically while under the 3-cycle / 90m cap.
+- **`OPEN`, nothing new** after an event or empty Step 4 pass → re-listen automatically within the cap without prompting.
+- **Exit 8 (timeout) after 90m / 3 cycles, or any exit other than 0 or 8** → report and end.
+
 ## Gotchas
 
 _Add a line each time Claude trips on something._
@@ -220,7 +242,7 @@ _Add a line each time Claude trips on something._
 ## Rules
 
 - **Author side, not reviewer.** This skill responds to feedback; it doesn't generate new findings (that's `/samuel:pr-self-audit`).
-- **Approval gates code.** No edit before the Step 6 checkpoint; an unattended run records it instead of asking (Rule 2).
+- **Approval gates outward changes.** No commit, push, or reply before the Step 6 checkpoint (pre-checkpoint staging in an isolated worktree under `attended-auto` rolls back on decline); an unattended run records it instead of asking (Rule 2).
 - **Honest over polite.** Reject nits with a reason; never fake "Done".
 - **Scope discipline.** Address raised comments only. Drive-by improvements become follow-ups.
 - **No AI attribution** in commits or replies.

@@ -53,6 +53,8 @@ Cited by **section**, never by line: this table's own arrival shifted every line
 | `start-task` | § Dirty working tree | **waits** — uncommitted work |
 | `session-handoff` | § Step 3 — resume options (resume mode) | option 1, continue the task |
 | `create-atomic-commit` | § Process (2) — the commit plan | commit as planned; the `main` guard in § Process (0) still asks |
+| `address-pr-comments` | § Step 2 — branch / worktree setup | option 1, isolated worktree |
+| `address-pr-comments` | § Step 6 — triage and outward pass | **waits** — outward: commit, push, and replies; stages verified mechanical/bot fixes in an isolated worktree first |
 
 `implement` § Step 2 (c) is deliberately **not** in this table: flipping an AC checkbox on the current Issue has no checkpoint at any level. § Hard stops covers the outward actions that leave the current Issue.
 
