@@ -124,7 +124,7 @@ Both sections are the **Issue body**, delimited by the `<!-- samuel:brief -->` /
 
 ## Sizing
 
-If a single work item needs >~200 lines of change or touches 4+ files, split it into multiple items/issues. A plan an agent can't hold in one focused pass is too big for unattended pickup.
+Use size to estimate effort. Keep changes verified and rolled back together in one item, even across many files. Propose separate items when dependencies, independent delivery or rollback justify them. Keep steps inline unless the user authorizes separate issues.
 
 The TL;DR's size chip is the cheap early warning: **S** = 1–2 files, local, no design decision · **M** = 3–4 files or one design decision · **L** = past that, so re-read this section before planning it. An `L` isn't forbidden, it's a prompt to check whether it's really one item.
 

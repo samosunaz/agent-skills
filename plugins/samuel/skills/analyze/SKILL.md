@@ -22,7 +22,7 @@ A cross-artifact consistency pass over the work item (Brief + Executor Plan), an
 1. **STRICTLY READ-ONLY.** Never edit any artifact. Never silently apply fixes. Output is a structured report + a remediation offer; the user runs the actual edits via `/samuel:plan`, `/samuel:spec` (overwrite), or manual updates.
 2. **Constitution is non-negotiable.** Any MUST principle violation is automatically `CRITICAL`. Do not soften, reinterpret, or work around it.
 3. **Evidence-based findings.** Every finding cites a specific location (doc + section / task ID / file:line). Never report "this is vague" without quoting the vague text.
-4. **High-signal output.** Cap findings at 50 rows; aggregate overflow in a summary. Don't pad with low-impact noise.
+4. **High-signal output.** Rank by severity. Group repetitive minor findings while preserving a location for each material conflict.
 5. **Skip gracefully.** If only a plan exists (no spec), still run but report a smaller surface. If even the plan is missing, abort with instructions to run `/samuel:plan` first.
 
 ## Context
@@ -66,7 +66,7 @@ Build internal representations. Do NOT dump raw artifacts into the output report
 
 ## Phase 3: DETECTION PASSES
 
-Cap total findings at 50 (aggregate overflow). Each finding gets a stable ID prefixed by category initial.
+Give each finding a stable ID prefixed by category initial.
 
 ### A. Duplication
 - Near-duplicate FRs (same intent, different wording); repeated User Story scenarios; duplicated task descriptions.
@@ -189,4 +189,3 @@ _Add a line each time Claude trips on something._
 - Coverage gaps where an SC requires buildable work (perf test, security audit, observability) are HIGH, not LOW.
 - Post-launch outcome metrics ("Reduce support tickets by 50%") and business KPIs are EXCLUDED from buildable-work coverage — measured after release, no task needed.
 - Don't hallucinate missing sections. If a section isn't there, report it missing; don't invent that "FR-007 is incomplete" when there is no FR-007.
-- Findings table caps at 50 rows. On overflow, output an "Overflow summary" line.

@@ -81,7 +81,7 @@ Then offer to apply it: generate contrasting variations over the user's actual a
 Read the diff (`gh pr diff N`, else `git diff` against the default branch). Then:
 
 1. **Change report**: context → intuition (why this shape and not another) → what changed → **how it interacts with existing code paths** — the part the diff doesn't show.
-2. **5-8 behavioral questions** — "what happens if X", edge cases, interactions with existing behavior. Never trivia (no "what's the function called"). Every question answerable from report + diff.
+2. **Behavioral questions**: cover distinct risks and interactions. A single guard may need one question. Each answer must follow from the report and diff.
 3. **WAIT** for answers. Grade honestly. Failed topics → explain, then one re-quiz round on those topics only.
 4. Verdict rule: no clean pass → recommend **not merging yet**. Built for reviewing agent-authored PRs: the human keeps the understanding while the loop does the work.
 

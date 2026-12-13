@@ -20,7 +20,7 @@
 
 ## Never flag
 
-- {noise categories for this repo: generated paths, lockfiles, whatever CI already catches}
+- {specific exclusions or None. For CI coverage, identify the check proven to reject this failure on the affected path}
 - {gray paths: downgrade the bar instead of skipping — "in scripts/, only report if near-certain and severe"}
 
 ## Always check

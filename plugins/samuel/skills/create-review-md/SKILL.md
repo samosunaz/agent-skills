@@ -36,10 +36,10 @@ Exit 3 = branch drift: HEAD is behind the default branch, so the working-tree ha
 
 Classify the digest into the 5 H2 sections of `assets/REVIEW.template.md`, plus its `**Authority:**` and `**Repo context:**` lines:
 
-- Gate signals + CI job names → **Repo context** (name the actual gate) and **Never flag** what the gate already catches.
+- Name the actual gate in **Repo context**. A CI job name alone proves no coverage. For a gate-based **Never flag** exclusion, cite evidence that the check runs on the affected path and rejects an equivalent failure. Keep skipped or unproven cases in scope.
 - Reviewer findings that **recur across features** (validation-record Blockers/Importants, journal V- deviations) → **Always check**; a finding that appeared once is an anecdote, not a rule.
 - Recurring Q- open questions → **Evidence bar** (what proof settles them next time).
-- No matching evidence for a section → keep the template's generic default, don't invent repo specifics.
+- Without evidence, keep generic guidance. Use `None` for an empty exclusion list.
 
 Draft every section, then present it **alongside a citation table** mapping each bullet to the evidence it came from (a validation record URL, a CI job name, a PR number, a journal entry) — this is the human checkpoint.
 

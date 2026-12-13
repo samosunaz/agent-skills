@@ -48,10 +48,9 @@ Use the explicit Issue number when provided, otherwise Pipeline’s `item`. With
 
 **Goal**: explore options, pick one, zero open questions.
 
-1. Identify 2–3 approaches from Phase 1 + answers.
-2. Evaluate trade-offs with `file:line` evidence.
+Compare viable approaches that materially differ in cost, risk or behavior. If only one meets the constraints, explain why with `file:line` evidence.
 
-**Checkpoint 2**: options with pros/cons/effort, recommend one. **WAIT for choice.**
+**Checkpoint 2**: recommend a design with its trade-offs and effort. **WAIT for choice.**
 
 Record the decision: `gh issue comment {item} -R {repo} --body "**Decision:** {chosen approach} — {why}. (phase: plan)"`
 
@@ -63,7 +62,7 @@ Every issue body this skill writes, on create or rewrite, and every Issue commen
 
 **Goal**: agree on the skeleton before writing detail.
 
-1. Break the design into ordered **Steps** (and phases for larger work) — each names files, the change, and a verification.
+1. Group work into ordered **Steps** with files, changes and verification. Keep cohesive changes together. Consider separate items for independent dependencies, verification or rollback (`../../reference/plan-templates.md`). Creating issues requires explicit authorization.
 2. Identify dependencies between Steps — **and between this item and sibling issues** (an epic split, an upstream decision, another open item whose merged code this plan assumes). Step order lives in the plan; inter-issue order is a native `blockedBy` edge, declared in Phase 4.
 3. Define **success criteria**: automated (the gate command) + manual. If the target repo has an e2e app, decide the journey's **e2e tier** now (green/yellow/manual-only, per the repo's e2e standard doc) and record it in the plan's Validation section.
 
@@ -124,7 +123,6 @@ _Add a line each time Claude trips on something._
 - Re-planning an existing item **refreshes** the TL;DR; a stale `Caveat:` describing a hazard that got designed away is worse than no line at all.
 - `pipeline:planned` ≠ pickable. Only `pipeline:ready` (planned + unblocked) is the autopilot inbox.
 - Inter-issue dependencies go in the native `blockedBy` graph, never only in prose — `/samuel:waves` dispatches from the graph, so an edge described in the body but not declared puts two dependent items in the same wave. Re-adding an existing edge fails loudly: read-then-add (adapter § Issue dependencies).
-- Step sizing: >~200 lines or 4+ files → split into Steps or separate items.
 - Record the Phase-2 decision as an Issue comment — `/samuel:done` and `/samuel:validate` rely on that trail.
 - Autonomous promotion needs a preflight `READY` (`/samuel:find-unknowns {item}`), not just eligibility — `HOLD` stays `planned`. Interactive runs only *suggest* the preflight, when a heuristic fired.
 - The e2e tier is a plan-time decision — a plan without it is not pickup-ready in repos with an e2e app.

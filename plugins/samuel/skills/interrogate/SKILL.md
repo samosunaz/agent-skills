@@ -1,6 +1,6 @@
 ---
 name: interrogate
-description: "The agent's own first-principles pass before it reports work as done — self-invoked at every close-out (implement Step 3, validate Step 2, iaas Simplify, coordinate C6), rarely typed by a human: restate what the change is for, then challenge every piece against it — what is unnecessary, over-complicated or resting on a weak assumption; what can be deleted; what gets simpler once it is gone. Applies the cuts (delete > simplify > optimize > automate) and is allowed to conclude the work is fine and change nothing. Trigger on 'interrogate', 'first principles', 'challenge this', 'is this really done', 'what can we delete', 'cuestiona esto', 'qué sobra'."
+description: "Challenge unnecessary complexity and unsupported assumptions before reporting work complete. Run at implement Step 3, validate Step 2, iaas Simplify and coordinate C6. Preserve behavior and allow a no-change result. Trigger on 'interrogate', 'first principles', 'challenge this', 'is this really done', 'what can we delete', 'cuestiona esto', 'qué sobra'."
 allowed-tools: Bash(git branch *) Bash(git diff *) Bash(git merge-base *) Bash(git log *) Bash(git status *) Bash(tail *) Read Edit Write Grep Glob AskUserQuestion
 ---
 
@@ -34,17 +34,17 @@ Think from first principles about what this change is trying to achieve, then in
 ## Process
 
 1. **Restate the purpose in one sentence**, from the user's side, not the code's: what must be true when this is done, and for whom. Take it from the Issue's TL;DR *What* line, the commit messages, or the human's words — not from what the diff happens to do. If the diff and the purpose disagree, that is the first finding.
-2. **Interrogate**, one pass over every piece of the change (a function, a file, an option, a layer, a dependency, a test, a config key), asking three questions in this order and writing the answer down before moving on:
+2. **Interrogate**, one pass over every piece of the change (a function, a file, an option, a layer, a dependency, a test, a config key), using these questions:
    - **Is it necessary?** Which sentence of the purpose does it serve? None ⇒ candidate for deletion. Name the assumption it rests on ("callers may pass null", "this will be reused", "the API might change") and say whether anything in the repo, the Issue or the conversation actually supports it. An assumption nobody stated and nothing evidences is weak, and a piece resting only on it goes.
    - **Can it be deleted entirely?** Not reduced — removed. Abstractions with one caller, options with one value, fallbacks for states that cannot occur, compatibility for versions that never shipped, tests that assert the mock, docs that restate the code.
    - **What gets simpler now that it is gone?** Deletions cascade: a removed branch makes a condition constant, a removed option flattens a config, a removed layer lets two files become one. Re-read the survivors after each cut.
-3. **Verdict table** — one row per piece: `piece · verdict (delete | simplify | keep) · the reason in one line`. `keep` needs a reason as much as `delete` does; "it works" is not one. The table is the deliverable even when every row is `keep`.
-4. **Apply**, in this order of preference and never skipping a rung: **delete** over **simplify**, simplify over **optimize**, optimize over **automate**. A cut that removes behaviour a test, a doc or another Issue references is a product decision: stop with one `AskUserQuestion` naming the behaviour and who depends on it. Everything else is reversible on the branch — apply it, then run the same gate the change already passed. Red after a cut means the cut was wrong or the test was asserting the surplus; say which.
-5. **Report**: purpose · the table · what was removed (lines and files) · gate result · the assumptions that were challenged and what the evidence said. When nothing changed, say so in one line and stop — a clean pass that invents a cut to look useful is the failure this skill exists to prevent.
+3. **Verdicts**: decide `delete | simplify | keep` for each piece and justify the decision with evidence. In `--dry-run`, report findings without editing.
+4. **Apply** only in edit mode. Prefer deletion when it preserves purpose. Removing behavior referenced by a test, doc or another Issue is a product decision: stop with `AskUserQuestion` naming the behavior and dependents. After cuts rerun the original gate and explain any failure.
+5. **Report** an all-keep pass in one line unless the user or a downstream consumer requires a table. Otherwise show `piece · verdict · reason` with the purpose, proposed or actual cuts and gate status. Distinguish an unrun gate from a passing one.
 
 ## Rules
 
-- **Delete beats simplify beats optimize beats automate.** Reach for the next rung only when the previous one is exhausted.
+- **Keep changes subtractive.** Preserve behavior and the original scope.
 - **It might already be done.** Leaving good work alone is a valid and frequent outcome; report it plainly.
 - **Challenge the assumption, not the author.** Every `delete` names the assumption it removes and the evidence that failed it; a cut with no stated assumption is taste, and taste is `/samuel:remove-slop`'s job.
 - **Purpose first, diff second.** Read the diff only after the purpose is written; otherwise the diff explains itself and every piece looks necessary.

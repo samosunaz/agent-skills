@@ -1,6 +1,6 @@
 ---
 name: spec
-description: "Generate a Spec doc (User Stories P1/P2/P3, FR-### MUST, SC-### measurable, Edge Cases) with up to 5 clarifications. Optional when requested or required. Trigger on 'create spec', 'write the spec', or after /samuel:start-task when spec_required."
+description: "Generate a Spec doc (User Stories P1/P2/P3, FR-### MUST, SC-### measurable, Edge Cases). Optional when requested or required. Trigger on 'create spec', 'write the spec', or after /samuel:start-task when spec_required."
 allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git rev-parse *) Bash(git branch *) Bash(git merge-base *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" draft *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" publish *) Bash(date *) Bash(cat *) Bash(gh *) Read Edit Write Agent AskUserQuestion
 ---
 
@@ -23,7 +23,7 @@ Run when the Issue says `spec_required: true` or the user explicitly requests a 
 
 1. **WHAT and WHY, not HOW.** No tech stack, no framework names, no API shapes, no code structure. Those belong in the plan doc.
 2. **Spec gates the plan.** `/samuel:plan` reads this doc. A weak spec produces a weak plan.
-3. **Clarifications cap at 5.** Only the top 5 by (Impact × Uncertainty) are asked; the rest get reasonable defaults documented in `## Assumptions`.
+3. **Clarify consequential gaps.** Document low-risk assumptions. Leave decisions that change scope or acceptance with the user.
 4. **SC-### must be technology-agnostic and measurable.** "API returns under 200ms" is wrong; "Users see results within 1 second" is right.
 5. **Constitution awareness.** If `CONSTITUTION.md` exists at repo root, verify the spec does not violate a MUST principle. Surface conflicts; do not silently work around them.
 
@@ -63,20 +63,18 @@ If there is no item content, proceed from the user's invocation prompt.
 Generate the spec following `references/spec-template.md` — frontmatter + User Scenarios (Story by priority with Independent Verification and Given/When/Then), Edge Cases, Requirements (FR-### MUST), Key Entities, Success Criteria (SC-### measurable + technology-agnostic), Assumptions, Out of Scope, Clarifications log.
 
 ### Drafting rules
-- Make informed guesses from the task + context. Default to reasonable industry standards (and document the assumption).
-- Maximum 3 `[NEEDS CLARIFICATION: question]` markers in the draft.
+- Ground defaults in the task and project context. Record why each is safe to assume.
+- Mark unresolved decisions inline with `[NEEDS CLARIFICATION: question]`.
 - Every FR must be testable. "User-friendly" is not testable; "Users can complete signup in 3 clicks" is.
 - Every SC must be verifiable without knowing implementation details.
 
 ## Phase 3: CLARIFY (interactive, optional)
 
-Scan for ambiguity across: functional scope, domain & data, interaction & UX, non-functional, integration, edge cases, constraints, terminology. For each `Partial`/`Missing` category, add a candidate question. Rank by (Impact × Uncertainty). Cap at 5.
+Prioritize questions by impact and uncertainty. Reuse evidence from the brief, code and prior answers.
 
-Present **one question at a time** (multiple-choice with a Recommended option, or short-answer ≤5 words). After each answer: validate it, update the spec inline in the matching section, and append the Q&A to `## Clarifications > ### Session {YYYY-MM-DD}`. Save the body to the private draft that `record.sh draft --kind spec` prints, after each integration (`../../reference/process-records.md` § Journal and drafts).
+Ask **one question at a time**. Accept precise answers of any length. Preserve conditions and exceptions in the matching requirement and record the Q&A in `## Clarifications > ### Session {YYYY-MM-DD}`. Ask a follow-up only if the answer leaves a material ambiguity. Save the body to the private draft that `record.sh draft --kind spec` prints, after each integration (`../../reference/process-records.md` § Journal and drafts).
 
-> Mirror of the interview technique in `../find-unknowns/SKILL.md` § The four quadrants — one question per turn, ranked by blast radius, because sequencing lets each answer reshape the next question.
-
-Stop when: all critical ambiguities resolved, user says "done", or 5 questions reached. If no critical ambiguities exist, skip the loop entirely.
+Skip the interview when no critical ambiguity remains. Stop asking when the user says "done". Keep unresolved decisions visible in the draft.
 
 ## Phase 4: VALIDATE
 
@@ -85,8 +83,8 @@ Run the Spec Quality Checklist: no implementation details, focused on user value
 | Outcome | Action |
 |---|---|
 | All pass | Proceed to PERSIST. |
-| Failures | List failing items + issues; refine; re-run. Max 3 iterations, then document in Assumptions + warn. |
-| `[NEEDS CLARIFICATION]` remain | Loop back to Phase 3 (within 5-question budget). |
+| Failures | Show what failed and refine. If still blocked after three attempts, report the remaining failures and stop before PERSIST. |
+| `[NEEDS CLARIFICATION]` remain | Resume Phase 3 if the user is still answering. Otherwise report the open decisions and stop before PERSIST. |
 
 ## Phase 5: PERSIST
 
@@ -103,7 +101,7 @@ Summary:
 - Success Criteria: {N} SC-###
 - Edge Cases: {N} · Assumptions: {N}
 - Constitution check: {aligned / N violations / N/A}
-{if clarifications ran:} - Clarifications resolved: {N}/5
+{if clarifications ran:} - Clarifications resolved: {N}
 
 Next: /samuel:plan — decomposes the spec into a technical plan with phases.
 ```
@@ -119,7 +117,6 @@ Next: /samuel:plan — decomposes the spec into a technical plan with phases.
 _Add a line each time Claude trips on something._
 
 - WHAT and WHY only. Tech stack belongs in the plan doc, NOT here.
-- `[NEEDS CLARIFICATION]` cap is 3 in draft, 5 total interactive Qs. Excess → document defaults in Assumptions.
 - SC-### must be technology-agnostic. "API < 200ms" is wrong; "Users see results in < 1s" is right.
 - User Stories without `Independent Verification` are a smell. Rewrite to be independent or merge into a parent story.
 - The spec is an Issue record — draft it in scratch, post it, never commit it.
