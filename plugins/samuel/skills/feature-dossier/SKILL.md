@@ -64,7 +64,7 @@ Generate and maintain a **living dossier** per platform capability: enriched mar
 
 **Goal**: gather the real state of the capability. Priority: pipeline artifacts → git → live code.
 
-1. **Pipeline artifacts** (on the work item's Issue, `gh issue view --json body,comments`): the **Brief + Executor Plan** in the body, and the latest `samuel:spec`, `samuel:journal` (D/V/T/Q decisions) and `samuel:validation` records (`../../reference/process-records.md`). Also recorded decisions (Issue comments) and any ADRs in `docs/decisions/` touching this capability. Older items may hold these as files in Git history instead (§ Recovery there).
+1. **Pipeline artifacts** (on the work item's Issue, `gh issue view --json body,comments`): the **Brief + Executor Plan** in the body, and the latest `samuel:spec`, `samuel:journal` (D/V/T/Q decisions) and `samuel:validation` records (`../../reference/process-records.md`). Also recorded decisions (Issue comments) and any ADRs in `docs/decisions/` touching this capability.
 2. **Git / releases**: `gh pr view`, `git log` of the feature range, `gh release view` if applicable — for key PRs and the changelog.
 3. **Live code — sub-agents** (retrievers, not analysts; spawn the ones the gaps left by steps 1-2 call for, in a **single message**):
 

@@ -58,7 +58,7 @@ If launched non-interactively, assume the operator set a committed **deny list**
 6. **Advance** until `phase` reaches `validate` with a real validation report (gate run, evidence printed) posted as the Issue's latest `samuel:validation` record.
 7. **Terminate by mode:**
    - **Review**: final handoff, print the resume command, exit. Never open a PR.
-   - **Ship**: accept the latest validation record (`../../reference/process-records.md` § Accept or reject — this item, `Reviewed SHA` = `HEAD`) and confirm its **`Overall: PASS`** (objective gate green **and** the independent reviewer raised no Blocker); if FAIL, do NOT open a PR — hand off the failure (a reviewer Blocker is a handoff, same as a red gate). If PASS, dispatch `/samuel:done --draft`, then exit reporting the PR URL.
+   - **Ship**: use the validation reader in `../../reference/process-records.md` § Read, apply § Accept or reject and confirm its **`Overall: PASS`** (objective gate green **and** the independent reviewer raised no Blocker); if FAIL, do NOT open a PR — hand off the failure (a reviewer Blocker is a handoff, same as a red gate). If PASS, dispatch `/samuel:done --draft`, then exit reporting the PR URL.
 
 ## Escalation channel (optional, non-blocking)
 

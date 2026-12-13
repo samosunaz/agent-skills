@@ -212,7 +212,7 @@ The work item's layer (on the Issue, never committed):
 - **Acceptance Criteria / DoD** — Brief checkboxes in the Issue body.
 - **Process records** — spec, journal, validation report, handoff: comments that open with `<!-- samuel:{kind} -->`, latest wins, accepted only for the right item and revision (`reference/process-records.md`). Drafts live in ignored scratch, `.claude/scratch/{item}/`. Records committed by older versions are read with `git show`, never reposted.
 
-The committed layer is what outlives the task: code, ADRs, dossiers, `README.md`, `CLAUDE.md`, `REVIEW.md`, `CONSTITUTION.md`. `scripts/lint-process-records.sh` fails the pre-commit hook when a shipped file sends a record back into the tree.
+The committed layer is what outlives the task: code, ADRs, dossiers, `README.md`, `CLAUDE.md`, `REVIEW.md`, `CONSTITUTION.md`.
 
 ## Critical Patterns
 
