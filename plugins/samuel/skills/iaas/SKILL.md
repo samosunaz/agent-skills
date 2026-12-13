@@ -10,7 +10,11 @@ Drive **one work item** through an implementation and a convergent review loop, 
 
 > **Phase contracts + the launch recipe**: `references/phase-contracts.md`.
 > **Checkpoints:** ask with `AskUserQuestion` when the runtime exposes it; otherwise use the numbered-text fallback — `../../reference/interaction-tools.md`.
-> **Autonomy:** which gates auto-advance and what gets recorded instead of asked — `../../reference/autonomy.md`.
+> **Autonomy:** which gates below auto-advance, and what gets recorded instead of asked — `../../reference/autonomy.md`. An **unattended** run — headless `claude -p`, CI, or `/samuel:conductor` — is `autonomous` and ignores the `Autonomy:` value in Context.
+
+## Context
+
+- Autonomy: !`awk '/^autonomy:[ \t]*attended-auto[ \t]*(#.*)?$/{print"attended-auto";f=1;exit} /^autonomy:/{print"interactive";f=1;exit} END{if(!f)exit 1}' .claude/samuel.md 2>/dev/null || awk '/^autonomy:[ \t]*attended-auto[ \t]*(#.*)?$/{print"attended-auto";f=1;exit} /^autonomy:/{print"interactive";f=1;exit} END{if(!f)print"interactive"}' ~/.claude/samuel.md 2>/dev/null || echo "interactive"`
 
 ## Mode
 
@@ -54,7 +58,7 @@ No chip on the item → treat as **M** and say so in the CONFIRM block. A `direc
 
 **Before CONFIRM, check the barrier:** require `{worktree}/.claude/autonomous-ship.json` for the default and Codex-only chains (`../conductor/references/autonomous-run.md` § 2). For Codex-only and Antigravity-only, verify the selected profile’s worker restrictions before releasing any phase contract. Claude settings alone cannot enforce another runtime’s permissions.
 
-**CONFIRM the item, the ceiling and its source before launching anything.** **WAIT.** (Autonomous: proceed on the derived ceiling and record it. attended-auto: announce the ceiling and its source in one line.)
+**CONFIRM the item, the ceiling and its source before launching anything.** **WAIT.** (Autonomous: proceed on the derived ceiling and record it.) (attended-auto: announce the item, ceiling and source after the barrier passes. Continue only within the approved run and budget.)
 
 ## When the loop stops
 

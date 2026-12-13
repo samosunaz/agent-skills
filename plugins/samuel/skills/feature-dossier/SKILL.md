@@ -1,7 +1,7 @@
 ---
 name: feature-dossier
 description: "Create or update a versioned feature dossier with product behavior and Mermaid flows for future changes."
-allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git log *) Bash(git diff *) Bash(git rev-parse *) Bash(git branch *) Bash(git remote *) Bash(gh pr *) Bash(gh issue *) Bash(gh release *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(date *) Bash(test *) Bash(ls *) Read Write Edit Glob Agent AskUserQuestion
+allowed-tools: Bash(awk *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git log *) Bash(git diff *) Bash(git rev-parse *) Bash(git branch *) Bash(git remote *) Bash(gh pr *) Bash(gh issue *) Bash(gh release *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(date *) Bash(test *) Bash(ls *) Read Write Edit Glob Agent AskUserQuestion
 ---
 
 # Feature Dossier
@@ -12,9 +12,11 @@ Generate and maintain a **living dossier** per platform capability: enriched mar
 > **Diagram standard**: [mermaid-style.md](../../reference/mermaid-style.md) (hub `/samuel:mermaid`) — shapes, emoji vocabulary, classDef palette, gotchas. Read it before drawing.
 
 > **Checkpoints:** ask with `AskUserQuestion` when the runtime exposes it; otherwise use the numbered-text fallback — `../../reference/interaction-tools.md`.
+> **Autonomy:** which gates below auto-advance, and what gets recorded instead of asked — `../../reference/autonomy.md`. An **unattended** run — headless `claude -p`, CI, or `/samuel:conductor` — is `autonomous` and ignores the `Autonomy:` value in Context.
 
 ## Context
 
+- Autonomy: !`awk '/^autonomy:[ \t]*attended-auto[ \t]*(#.*)?$/{print"attended-auto";f=1;exit} /^autonomy:/{print"interactive";f=1;exit} END{if(!f)exit 1}' .claude/samuel.md 2>/dev/null || awk '/^autonomy:[ \t]*attended-auto[ \t]*(#.*)?$/{print"attended-auto";f=1;exit} /^autonomy:/{print"interactive";f=1;exit} END{if(!f)print"interactive"}' ~/.claude/samuel.md 2>/dev/null || echo "interactive"`
 - Date: !`date '+%Y-%m-%d' 2>/dev/null || echo "NO_DATE"`
 - Branch: !`git branch --show-current 2>/dev/null || echo "NO_BRANCH"`
 - Repo root: !`git rev-parse --show-toplevel 2>/dev/null || echo "NO_REPO_ROOT"`
@@ -51,12 +53,12 @@ Generate and maintain a **living dossier** per platform capability: enriched mar
 **Goal**: fix capability, mode, catalog root, and output language.
 
 1. **Identify the capability** from the argument (name, `ENG-XXX`, `--pr`) or, if empty, from Pipeline’s `slug`; if nothing, ask the user.
-2. **Resolve the catalog root.** Default `docs/product/`. If `Catalog present` = `absent`, Glob for an existing convention (`docs/`, `documentation/`) and confirm the root with the user before creating anything. Respect `--root`.
+2. **Resolve the catalog root.** Default `docs/product/`. If `Catalog present` = `absent`, Glob for an existing convention (`docs/`, `documentation/`) and ask if the destination is unclear before creating anything. Respect `--root`.
 3. **Resolve the output language** from `--lang` (default `es`).
 4. **Derive the slug** (kebab-case; reuse `slug` if feature-aware) and **detect mode**:
    - Read/Glob `<root>/<slug>/README.md`. Exists → **UPDATE**. Doesn't → **CREATE**.
-   - Before assuming CREATE, compare against `Existing dossiers` in case the capability is already documented under another slug; if matched, offer UPDATE.
-5. **Confirm with the user**: capability, slug, root, mode (CREATE/UPDATE), output language. **WAIT.**
+   - Before assuming CREATE, compare against `Existing dossiers` in case the capability is already documented under another slug; if matched, use UPDATE when the target is clear and ask otherwise.
+5. **Confirm with the user**: capability, slug, root, mode (CREATE/UPDATE), output language. **WAIT.** (attended-auto: announce the resolved scope and draft. Ask if the target or an existing dossier is ambiguous. The draft approval still applies.)
 
 ---
 
@@ -159,7 +161,7 @@ It's **on-demand** and also **suggested at close**: `/samuel:validate` (Step 4, 
 - It's CANONICAL and living: in UPDATE never rewrite the changelog or delete intact sections — revise in place and add a row.
 - One capability = one dossier. If you arrive with a PR and the capability already exists, it's UPDATE, not a new file.
 - The dossier lives in the PRODUCT repo, not in this skills repo.
-- Confirm the catalog root before writing — `docs/product/` is default, but the repo may have another convention.
+- Verify the catalog root before writing — `docs/product/` is default, but the repo may have another convention.
 - **Output language follows `--lang` (default `es`); the skill instructions are English.** Technical terms stay English in any language.
 - Screenshots are captured, not requested: a dossier asset is a committed file under `assets/`, so it needs no upload. A placeholder is only for a UI this session cannot reach.
 - Sub-agents are retrievers — synthesis (and every `file:line`) happens in the main context.

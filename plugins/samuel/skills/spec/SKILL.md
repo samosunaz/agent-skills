@@ -1,7 +1,7 @@
 ---
 name: spec
 description: "Write a feature spec with prioritized stories, requirements and measurable success criteria on request or when spec_required."
-allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git rev-parse *) Bash(git branch *) Bash(git merge-base *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" draft *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" publish *) Bash(date *) Bash(cat *) Bash(gh *) Read Edit Write Agent AskUserQuestion
+allowed-tools: Bash(awk *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git rev-parse *) Bash(git branch *) Bash(git merge-base *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" draft *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" publish *) Bash(date *) Bash(cat *) Bash(gh *) Read Edit Write Agent AskUserQuestion
 ---
 
 # Spec
@@ -11,6 +11,7 @@ Generate the canonical Spec doc for a feature. The spec captures **WHAT** users 
 Run when the Issue says `spec_required: true` or the user explicitly requests a spec. Bugs and small features normally go straight to `/samuel:plan`.
 
 > **Checkpoints:** ask with `AskUserQuestion` when the runtime exposes it; otherwise use the numbered-text fallback — `../../reference/interaction-tools.md`.
+> **Autonomy:** which gates below auto-advance, and what gets recorded instead of asked — `../../reference/autonomy.md`. An **unattended** run — headless `claude -p`, CI, or `/samuel:conductor` — is `autonomous` and ignores the `Autonomy:` value in Context.
 
 ## Pipeline Position
 
@@ -29,6 +30,7 @@ Run when the Issue says `spec_required: true` or the user explicitly requests a 
 
 ## Context
 
+- Autonomy: !`awk '/^autonomy:[ \t]*attended-auto[ \t]*(#.*)?$/{print"attended-auto";f=1;exit} /^autonomy:/{print"interactive";f=1;exit} END{if(!f)exit 1}' .claude/samuel.md 2>/dev/null || awk '/^autonomy:[ \t]*attended-auto[ \t]*(#.*)?$/{print"attended-auto";f=1;exit} /^autonomy:/{print"interactive";f=1;exit} END{if(!f)print"interactive"}' ~/.claude/samuel.md 2>/dev/null || echo "interactive"`
 - Date: !`date '+%Y-%m-%d'`
 - Repo root: !`git rev-parse --show-toplevel 2>/dev/null || echo "NO_REPO_ROOT"`
 - Pipeline: !`bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context 2>/dev/null || echo "NO_ITEM"`
@@ -39,16 +41,16 @@ Run when the Issue says `spec_required: true` or the user explicitly requests a 
 
 On `NO_ITEM`, run `record.sh context` for the diagnostic. Use `/samuel:start-task` for a missing branch. Stop on `phase=unknown`.
 
-If `item` is set, read the `samuel:spec` record with `record.sh read --kind spec` (`../../reference/process-records.md` § Commands). If one exists (any source, including a legacy comment), ask:
+If `item` is set, read the `samuel:spec` record with `record.sh read --kind spec` (`../../reference/process-records.md` § Commands). If one exists (any source, including a legacy comment), resolve the active mode before presenting options.
 
 ```
 A spec record already exists on #{item}: {url}.
-  1. Iterate mode (read + propose surgical edits + confirm). [default]
+  1. Iterate mode (read + surgical edits per the mode below). [default]
   2. Overwrite (treat current as draft scrap).
   3. Abort.
 ```
 
-WAIT for choice.
+WAIT for choice. (attended-auto: announce Iterate and preserve unrelated content. Apply only requested, unambiguous edits. Overwrite requires explicit approval.)
 
 ## Phase 1: GATHER
 
@@ -118,5 +120,5 @@ Next: /samuel:plan — decomposes the spec into a technical plan with phases.
 - SC-### must be technology-agnostic. "API < 200ms" is wrong; "Users see results in < 1s" is right.
 - User Stories without `Independent Verification` are a smell. Rewrite to be independent or merge into a parent story.
 - The spec is an Issue record — draft it in scratch, post it, never commit it.
-- Iterate mode reads the existing spec, proposes surgical edits, confirms, applies. Don't wholesale rewrite unless Overwrite was chosen.
+- Iterate mode preserves existing work. Confirm any material change to scope or acceptance first. Don't wholesale rewrite unless Overwrite was chosen.
 - Without an explicit request or `spec_required=true`, route to `/samuel:plan`.
