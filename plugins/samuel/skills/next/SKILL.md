@@ -15,16 +15,16 @@ Pull the next prioritized work item from GitHub Issues (the "ready list").
 
 - Current branch: !`git branch --show-current 2>/dev/null || echo "NO_BRANCH"`
 - Autonomy: !`awk '/^autonomy:[ \t]*attended-auto[ \t]*(#.*)?$/{print"attended-auto";f=1;exit} /^autonomy:/{print"interactive";f=1;exit} END{if(!f)exit 1}' .claude/samuel.md 2>/dev/null || awk '/^autonomy:[ \t]*attended-auto[ \t]*(#.*)?$/{print"attended-auto";f=1;exit} /^autonomy:/{print"interactive";f=1;exit} END{if(!f)print"interactive"}' ~/.claude/samuel.md 2>/dev/null || echo "interactive"`
-- Ready issues: !`gh issue list --state open --label "pipeline:ready" --json number,title,labels --jq 'sort_by(.number)' 2>/dev/null || echo "n/a"`
-- Planned issues: !`gh issue list --state open --label "pipeline:planned" --json number,title,labels 2>/dev/null || echo "n/a"`
-- In-progress issues: !`gh issue list --state open --label "pipeline:in-progress" --json number,title 2>/dev/null || echo "n/a"`
-- Roadmap now: !`gh issue list --state open --label "roadmap:now" --json number,title 2>/dev/null || echo "n/a"`
+- Ready issues: !`gh issue list --state open --label "pipeline:ready" --json number,title,labels --jq 'sort_by(.number)' 2>/dev/null || echo "UNAVAILABLE"`
+- Planned issues: !`gh issue list --state open --label "pipeline:planned" --json number,title,labels 2>/dev/null || echo "UNAVAILABLE"`
+- In-progress issues: !`gh issue list --state open --label "pipeline:in-progress" --json number,title 2>/dev/null || echo "UNAVAILABLE"`
+- Roadmap now: !`gh issue list --state open --label "roadmap:now" --json number,title 2>/dev/null || echo "UNAVAILABLE"`
 
 > **Tracker**: `../../reference/tracker.md`. Adapter: `../../reference/github-operations.md`.
 
 ## Process
 
-If `gh issue list` returned `n/a`, the repo default isn't set — tell the user to run `gh repo set-default owner/name` (or `/samuel:start-task` once).
+Treat `[]` as an empty result and `UNAVAILABLE` as unknown. Retry only the failed read without the stderr redirect or fallback. Verify the intended repository against `.claude/samuel.md` and use explicit `-R owner/name` if needed. Recommend changing the default only after confirming it is missing. If the queue is incomplete, report the missing list and cause if known. Do not infer a sole candidate or promote work from partial results.
 
 ### 1) Check work in progress
 
@@ -56,7 +56,7 @@ Which one?
 
 > Prefer `pipeline:ready` (planned + unblocked); `pipeline:planned` items still need an unmet dep resolved; `pipeline:triage` items have no plan yet (route through `/samuel:plan`). Surface the status so the user knows.
 
-If only one is available, still confirm. (attended-auto: pull it without asking, and open the response by naming what was pulled and that it was the only candidate. The rule above exists so the skill never picks in silence — announcing satisfies that; skipping the announcement does not. With more than one candidate the menu still renders at every level, because there is no obvious default to take.)
+Only a complete queue establishes a sole candidate. If only one is available, still confirm. (attended-auto: announce the sole candidate and pull it.)
 
 ### 3) On selection
 
@@ -71,7 +71,7 @@ If only one is available, still confirm. (attended-auto: pull it without asking,
 
 ## Rules
 
-- **No silent pick.** With more than one candidate, show the options at every level. With exactly one, `attended-auto` pulls it and says so (§ 2).
+- **No silent pick.** With more than one candidate, show the options at every level. With exactly one in a complete queue, `attended-auto` pulls it and says so (§ 2).
 - **Context awareness.** Show in-progress items before offering new ones.
 - **Dependency respect.** Never offer an item with an open dependency.
 - **Priority first.** High priority always on top.
@@ -81,5 +81,4 @@ If only one is available, still confirm. (attended-auto: pull it without asking,
 
 _Add a line each time Claude trips on something._
 
-- `gh issue list` without `-R` needs `gh repo set-default` to have run. `n/a` in Context = not configured, not "no work".
 - Dependencies are item ids — verify the actual id, not a phase number.

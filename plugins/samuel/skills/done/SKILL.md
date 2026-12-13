@@ -1,12 +1,12 @@
 ---
 name: done
-description: "Close the loop — open a PR (Closes #N), mark the item done, and clean up. Supports --draft for autonomous runs. Trigger on 'done', 'finished', 'ship it', 'open the PR'."
+description: "Close the loop — open a PR (Closes #N), move the item to review, and clean up. Supports --draft for autonomous runs. Trigger on 'done', 'finished', 'ship it', 'open the PR'."
 allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git branch *) Bash(git config *) Bash(git rev-parse *) Bash(git remote *) Bash(git log *) Bash(git diff *) Bash(git merge-base *) Bash(git checkout *) Bash(git push *) Bash(git pull *) Bash(gh pr *) Bash(gh issue *) Bash(gh label *) Bash(gh signoff *) Bash(awk *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" gate *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" scratch *) Read Agent AskUserQuestion
 ---
 
 # Done — Close the Loop
 
-Open the PR, mark the Issue done, and clean up. The inverse of `start-task`. Supports `--draft` for unattended runs (the agent opens a draft PR, CI runs, the human merges).
+Open the PR, move the Issue to review, and clean up. The inverse of `start-task`. Supports `--draft` for unattended runs (the agent opens a draft PR, CI runs, the human merges).
 
 > **Checkpoints:** ask with `AskUserQuestion` when the runtime exposes it; otherwise use the numbered-text fallback — `../../reference/interaction-tools.md`.
 > **Autonomy:** which gates below auto-advance, and what gets recorded instead of asked — `../../reference/autonomy.md`. Every outward action in this skill (push, PR, signoff, merge, ready) stays gated at **every** level. An **unattended** run — headless `claude -p`, CI, or `/samuel:conductor` — is `autonomous` and ignores the `Autonomy:` value in Context.
@@ -141,6 +141,7 @@ edit replaces only this phase's block.
 - **Body opens with the TL;DR** — the body is a human surface; the title is pinned to conventional-commit form.
 - Code cited in the body → **SHA permalinks** (adapter § Linking); the push above just made the branch SHA linkable.
 - **Visual change → attach the captures** the plan's Validation or DoD names (before/after, one per state) with `--attach`, referenced in the body where they belong (adapter § Attaching captures). A capture path in the PR body that GitHub cannot render is a missing capture.
+- Verify the returned PR with `gh pr view {url} -R {repo} --json state,headRefName,headRefOid,baseRefName`. Require OPEN and the intended head branch, SHA and base. If the read fails or differs, report the discrepancy and stop before changing labels or cleaning scratch.
 - Then: `gh issue edit {item} -R {repo} --add-label pipeline:in-review --remove-label pipeline:in-progress`.
 
 ### Signoff
@@ -156,7 +157,7 @@ Present the PR URL (note **draft** if applicable: "CI will run; mark ready & mer
 
 When the run was **autonomous** (the diff is agent-authored), additionally suggest the human run `/samuel:find-unknowns --quiz {PR}` before reviewing or merging — a comprehension gate on code nobody read line-by-line. The agent never runs it on its own work: a quiz the author grades itself is theater.
 
-## Step 4: MARK COMPLETE
+## Step 4: MARK IN REVIEW
 
 The `Closes #{item}` link closes the Issue at merge; until then it sits `pipeline:in-review`. Do **not** manually close it (let the merge do it). Report epic/related progress via `gh issue list` if relevant.
 
@@ -232,15 +233,20 @@ EOF
 Return to main? 1) Yes (PR is open)   2) Stay on the branch for post-review changes
 ```
 
-If yes: `git checkout main && git pull origin main 2>/dev/null || true`. In both cases use the repo and item from Step 1 to run `record.sh scratch --clean`: it removes the private scratch only when the journal is synced and every draft equals its published record; on exit 8 the unposted draft stays and is named in the summary (`../../reference/process-records.md` § Journal and drafts). Never delete the branch/worktree without explicit confirmation. (attended-auto: take option 1 and say so — the PR is open, so the branch is preserved either way and the choice is reversible with one `git checkout`. Branch/worktree deletion keeps its confirmation at every level.)
+In both cases use the repo and item from Step 1 to run `record.sh scratch --clean`: it removes the private scratch only when the journal is synced and every draft equals its published record; on exit 8 the unposted draft stays and is named in the summary (`../../reference/process-records.md` § Journal and drafts). Never delete the branch/worktree without explicit confirmation.
+
+(attended-auto: announce and take option 1. Branch and worktree deletion still require confirmation.)
+
+For Yes, run `git checkout main && git pull --ff-only origin main`. Report any failing step and its diagnostic. Preserve local work. For Stay, skip both commands. In either case check `git branch --show-current` separately, using `git rev-parse --short HEAD` for a detached HEAD.
 
 ### Final summary
 
 ```
-{item} closed.
-- PR: {url}  {(draft — CI running)}
+{item} submitted for review.
+- PR: {url}  {draft if applicable}
 - Issue: #{item} → in-review, closes on merge
-- Branch: {on main | on branch}
+- Branch: {actual branch or detached HEAD}
+- Sync: {updated | already current | skipped | checkout failed | pull failed}
 
 Next: /samuel:next
 {- /samuel:feature-dossier "{capability}"  ← only if this changed product behavior}
