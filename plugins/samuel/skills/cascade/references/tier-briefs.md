@@ -28,6 +28,14 @@ Resolve this phase's model and effort from `../../../reference/model-routing.md`
 3. Where the phase requires sandbox evidence, bind it to this worker before release. On Orca, use `worker-read --dispatch <id> --source transcript --limit 1 --full --json`. Require the same dispatch ID, provider `codex` and `sourceExact: true`. Match a returned `transcript.messages[].id` to `event_msg.payload.item.id` in exactly one local Codex rollout. Read the latest `turn_context.payload` there for the worker's policy. If the transcript is empty, recheck within the transport's 30-second start check. At the deadline, treat missing evidence as unavailable. An unavailable or ambiguous match withholds work.
 4. Only after verification, deliver the six-slot brief with `orca orchestration send --to dispatch:<id>` and confirm delivery on the same dispatch. Use another transport only if it supports wait-only launch, independent evidence of both effective fields and addressed follow-up. If launch fails, evidence is absent or the pair differs, withhold the brief, retire the waiting worker and report the phase, requested pair and observed result. Repeat verification for every replacement dispatch.
 
+### Local stdio transport
+
+In a trusted, scoped checkout the coordinator can run `codex-offline-worker --model MODEL --effort EFFORT` directly or in a dedicated local Orca terminal. Resolve both arguments from the phase row. Pipe the private brief on stdin, keeping any temporary files outside the worker tree. Use `--write` only for worktree-scoped editing or executing checks. Omit it for planning and read-only review. A missing runner or unmet restriction stops the phase.
+
+This alternate transport addresses a fresh Codex app-server thread. The runner checks the effective pair and policy, sends only a wait instruction and verifies that turn in the matching local session before reading stdin. Require the verified receipt on stderr, then exit zero and matching thread, pair, policy and wait ID with a distinct completed turn and answer on stdout. Record those IDs as local evidence. A terminal handle cannot stand in for a dispatch ID. Never use `--check` as proof of a completed worker. No worker calls Orca or needs network access for the handoff.
+
+Render role instructions and referenced material in the brief. Plugins are unavailable inside workers. Preserve role tool limits. Stop if the repo needs per-command enforcement or read isolation beyond the sandbox. Collect questions and plans in the answer and verify actual checks and file changes separately. The coordinator owns scratch files, authorized local commits by named path and outward gates. Remove worker Git write instructions. Use a fresh verified thread with updated inputs for follow-ups.
+
 ## Planner
 
 ```text

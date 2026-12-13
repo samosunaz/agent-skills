@@ -115,7 +115,7 @@ gh pr create -R {repo} --base main --head {branch} \
   --body "$(printf '%s\n' \
     '> **What:** {…}' '> **Why:** {…}' '> **Caveat:** {…}' '> `{chips}`' '' \
     '## Summary' '{…}' '' '## Changes' '{…}' '' '## Test plan' '- [ ] {AC}' '' 'Closes #{item}' '' \
-    '<!-- samuel:run' 'phase: {implement | done}' 'agent: {claude | codex}' \
+    '<!-- samuel:run' 'phase: {implement | done}' 'agent: {agent}' \
     'model: {model, or unknown}' 'effort: {effort, or unknown}' 'sha: {HEAD SHA}' \
     'run: {run/job id, omit the line if none}' \
     '{worker: <role> <agent> <model> <effort>, one line per delegated worker, omit if none}' '-->')"
@@ -177,7 +177,7 @@ Update the feature dossier for **{capability}** — changed by #{item} (PR {url}
 
 <!-- samuel:run
 phase: done
-agent: {claude | codex}
+agent: {agent}
 model: {model, or unknown}
 effort: {effort, or unknown}
 sha: {HEAD SHA}

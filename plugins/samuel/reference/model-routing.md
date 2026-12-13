@@ -116,6 +116,21 @@ Select `codex-only` explicitly in Cascade. Use these rows for the whole run, inc
 
 **Local calibration.** Give each candidate the same issue, plan, base SHA, tools and acceptance checks. Record each dispatch's effective model and effort, acceptance result, elapsed time, reported token usage and API cost when available, plus retries and rework. Run blind audits on frozen diffs. Record executed findings and misses against the same verified defect set. Mark unavailable measurements explicitly.
 
+## Antigravity-only Cascade profile (Gemini 4)
+
+Select `--profile antigravity-only` explicitly in Antigravity. A quota failure stops the selected route. Use `antigravity-workers.md` for dispatch and evidence. Custom agent `.md` frontmatter supports only coarse tiers (`inherit`, `flash`, `pro`), so roles requiring exact effort (`xhigh`) or a second Gemini variant (`Carbon`) launch in a fresh context via `agy -p --model <id>` or `orca agent launch --agent antigravity --model <id>`.
+
+| Role | Model | Effort & launch |
+|---|---|---|
+| Coordinator (frame, ratify, final read, verdict) | `gemini-4-neon-high` | `high` in the main session; escalate to `xhigh` only on unresolved design conflict. |
+| Planner (fresh context, read-only) | `gemini-4-neon-high` | `high` via `cascade-planner` (`pro`) or `agy -p --agent cascade-planner --model gemini-4-neon-high --mode=auto --sandbox`. |
+| Daily multi-file work (single session) | `gemini-pro-orchestrator-neon` | Planner `Neon (High)` + Executor `Hydrogen (High)` configured in `settings.json`. |
+| Implement a closed plan (S/M) | `gemini-4-hydrogen-high` | `high` (`medium` for 1-file changes) in an isolated worktree (`workspace: "branch"` or `agy -p --agent cascade-implementer --mode=auto --sandbox` inside the worktree without `--add-dir <main-repo>`). |
+| Implement original UI, large cross-layer work, or escalated step | `gemini-4-neon-high` | `high` in an isolated worktree. |
+| Primary adversarial audit (with execution, fresh context) | `gemini-4-neon-xhigh` | `xhigh` via fresh `agy -p --agent adversarial-reviewer --model gemini-4-neon-xhigh --mode=auto --sandbox --add-dir <main-repo>/.git` on the frozen SHA. |
+| Second independent audit (write paths / persisted state) | `gemini-4-carbon-high` | `high` via fresh `agy -p --agent adversarial-reviewer --model gemini-4-carbon-high --mode=auto --sandbox --add-dir <main-repo>/.git` on the same SHA. |
+| Retrieval / codebase lookup / mechanical extraction | `gemini-4-hydrogen-low` | `low`/`medium` via `codebase-explorer` (`flash`) or `research` subagent. |
+
 ## GPT-6.1 Terra routing
 
 Use `gpt-6.1-terra` through the Codex plugin when the task has explicit inputs, a bounded outcome, and an observable acceptance check. Its cost score reflects my OpenAI allowance; intelligence is provisionally estimated; visual taste remains unrated and neither has a local evaluation.

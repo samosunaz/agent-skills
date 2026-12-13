@@ -20,8 +20,12 @@ Two autonomy ceilings:
 /samuel:conductor 42           — bootstrap from item 42 (runs /samuel:start-task), then drive
 /samuel:conductor --ship       — drive AND open a draft PR at the end
 /samuel:conductor 42 --ship    — full loop: item 42 → branch → implement → validate → draft PR
+/samuel:conductor 42 --profile codex-only        — live Codex review mode
+/samuel:conductor 42 --profile antigravity-only  — live Antigravity (Gemini 4) review mode
 /samuel:conductor status       — print phase + planned next step, then exit (no execution)
 ```
+
+With `--profile codex-only`, first read `references/autonomous-run.md` § Live Codex review. With `--profile antigravity-only`, first read `references/autonomous-run.md` § Live Antigravity review. Propagate the profile through validation and on resume. Preserve the safety gate and each phase's hard stops.
 
 ## Context
 
@@ -104,7 +108,7 @@ gh issue list --label conductor:log --state open --json number --jq '.[0].number
 
 This is the run's **narrative** half — the Reason, the assumptions taken, what the next human should look at. The mechanical rollup posted by the workflow (`assets/conductor.yml`, one table row per item) can't produce it, and the two are deliberately separate comments on the same issue. **Interactive runs don't post** — the report is already on screen. A hard abort (turn or budget cap killing the process) never reaches this step, so the log issue then carries only the mechanical rollup: lessons are best-effort by construction, the counters are not. Bootstrap of the label + issue is part of activation — `../../reference/automated-trigger.md` § Caps & run accounting.
 
-The narrative comment (and any Issue comment this run posts for a hard STOP or a recorded assumption) carries a `samuel:run` block — `phase: conductor`, `agent: claude`, `model`/`effort` from this run's own launch (or `unknown` when not observable), `run` = this run's id when one is tracked — per `../../reference/github-operations.md` § Run metadata.
+Stamp each authorized narrative, hard-stop or assumption comment with a `samuel:run` block containing `phase: conductor` and the actual posting engine, model, effort and run ID when tracked, per `../../reference/github-operations.md` § Run metadata.
 
 ## Guidelines
 

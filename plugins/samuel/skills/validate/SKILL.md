@@ -63,10 +63,16 @@ The maker grades its own homework too kindly. After a green gate, spawn an **ind
 
 **Ordering**: run only after Step 2's gate is green — a red gate is already FAIL, don't spend the review. In a repo with **no gate command** (e.g. a content/docs repo), run the review anyway and note "no objective gate" in the report.
 
-Spawn ONE `implementation-reviewer` (single message; pass no `model` or `effort` override on the Agent call) and **wait** for it. Pass these objective inputs in the prompt (never the maker's narrative):
+Select exactly one fresh independent reviewer and **wait** for its verdict on the frozen SHA. Recover the run profile on resume. Stop on an unknown or conflicting profile.
 
-- the instruction to start the report with `Run: {claude | codex} {exact runtime model ID}`;
-- the **base ref** so the reviewer runs `git diff {base}...HEAD` itself (it has `Bash(git diff *)`) — avoid pasting a large diff into the prompt;
+- `codex-only`: read-only `gpt-6.2-astra` at `xhigh` per `../cascade/references/tier-briefs.md`. Include the body and tool limits of `../../agents/implementation-reviewer.md`.
+- `antigravity-only`: launch `adversarial-reviewer` via `../../reference/antigravity-workers.md`, using the primary audit route. Ask for the review verdict below before the final native status. Record both verbatim in Independent Review. A missing native status or native `FAIL` is a red gate.
+- No profile: spawn `implementation-reviewer` once with its declared model and effort.
+
+Missing reviewer, unverified named route, empty verdict or SHA drift means `Overall: FAIL`. Pass only these objective inputs:
+
+- the instruction to start the report with `Run: {agent} {exact runtime model ID}`;
+- the **base ref** so the reviewer runs `git diff {base}...HEAD` itself using its permitted tools;
 - the Brief's Acceptance Criteria (+ the latest `samuel:spec` record's FR/SC if present);
 - the Executor Plan (the Steps the work was built from);
 - the **real gate output** from Step 2 (or "no objective gate");
@@ -77,7 +83,7 @@ The reviewer returns `APPROVE | REQUEST CHANGES` + findings (`severity · catego
 
 ## Step 3: Validation report
 
-Use the reviewer's opening `Run:` line for the agent and model in `worker: review {agent} {model} {effort}`. Take effort from the agent definition's `effort:` under Claude Code or the `reasoning_effort` passed to `spawn_agent` under Codex.
+Resolve `worker: review {agent} {model} {effort}` from the reviewer’s `Run:` line and its own launch evidence per `../../reference/github-operations.md` § Run metadata. For Antigravity, verify the effective model and effort against the dispatch. Reject conflicting evidence.
 
 The report is the body of the `samuel:validation` record, written to the draft `record.sh draft --kind validation` prints. The script writes the marker and header from these flags (`../../reference/process-records.md` § Shape):
 
@@ -118,7 +124,7 @@ Check whether behavior changed in ways docs must follow: API/endpoints, env/conf
 
 **Feature dossier**: if this **changes product behavior / adds a user-facing capability**, surface (don't run) `/samuel:feature-dossier "{capability}"`.
 
-## Step 5: Present, persist, seal
+## Step 5: Seal, publish and present
 
 Both writes need the run's authority (`../../reference/process-records.md` § Authority to publish); without it keep the drafts and report them as unposted with their paths. The run flags, which `record.sh` turns into the record's `samuel:run` block, are `--phase validate`, `--agent`/`--model`/`--effort` per `../../reference/github-operations.md` § Run metadata, and `--worker "review {agent} {model} {effort}"` for the Step 2.5 reviewer (values from Step 3).
 
@@ -149,7 +155,7 @@ _Add a line each time Claude trips on something._
 - The validation record is what makes the morning review legible and what `/samuel:done` checks against `HEAD` — don't skip it.
 - A green gate locally is necessary but not sufficient — remote CI re-runs on the PR. Don't claim "CI will pass", claim "local gate passed".
 - Post the record BEFORE presenting — prevents loss if the session ends.
-- Step 2.5 spawns an **independent** reviewer (fresh context, `opus`). Pass it objective inputs only (diff/AC/plan/gate/rubric) — never the maker's narrative — and never edit/soften its verdict. A reviewer Blocker is a hard FAIL, exactly like a red gate.
+- Step 2.5 spawns an **independent** reviewer (fresh context, selected route or default `opus`). Pass it objective inputs only (diff/AC/plan/gate/rubric) — never the maker's narrative — and never edit/soften its verdict. A reviewer Blocker is a hard FAIL, exactly like a red gate.
 - The reviewer needs the rubric **pasted into its prompt** (read `../../reference/review-rubric.md`) — a subagent can't resolve the plugin's relative path itself.
 - `REVIEW.md` (when present) is pasted the same way, after the rubric and labeled as the project override — a path reference resolves to nothing for the subagent, and an unpasted override is a silent no-op.
 - **Give the reviewer the real shape of the diff, not just the base ref.** On a branch with no commits `git diff {base}...HEAD` returns empty, and new untracked files are invisible to every `git diff` — the reviewer reviews nothing and returns "no findings", which reads exactly like clean. Enumerate the modified and the new files in the prompt, and say which command actually shows them.
