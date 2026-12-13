@@ -43,7 +43,7 @@ phase: validate
 
 ## Write, then read back
 
-Posting a record is a GitHub write. It needs the run's authority to comment on the item's own Issue: the human's approval at the checkpoint that produces the record (interactive and `attended-auto`), or an unattended run launched with that goal (`autonomy.md`). A run without it does not post. It keeps the draft in scratch (§ Scratch), reports the record as **unposted** with the draft's path, and stops where a later step needs the record.
+Posting requires authorization to comment on this specific Issue. Approval of the plan alone does not authorize publication. Without that authority keep the draft in private scratch, report it as **unposted** with its path and stop any step that requires a published record. Exclude secrets and private data.
 
 1. Compose the body in a file in private scratch (§ Scratch), never in the tree, and post it with `gh issue comment {item} -R {repo} --body-file {file}`. `gh` prints the new comment's URL.
 2. Read the latest record of that kind back (§ Read). It must have the URL just printed, `Item: #{item}`, the `Reviewed SHA` you wrote, and `viewerDidAuthor: true`.
