@@ -288,11 +288,11 @@ Ship mode leaves draft PRs. Review via `gh`:
 ```bash
 gh issue list --label conductor:log -R owner/repo     # the rolling log — last comment = last run
 gh pr list --draft -R owner/repo                      # the night's output
-gh pr view <n> -R owner/repo                          # summary synthesized from the journal
+gh pr view <n> -R owner/repo                          # summary synthesized from the journal record
 gh pr checks <n> -R owner/repo                         # CI status (the remote gate)
-gh issue view <item> -R owner/repo --comments          # decisions + validation summary, in order
+gh issue view <item> -R owner/repo --comments          # decisions + journal, validation and handoff records, in order
 # resume a fresh session if something needs hands:
-/samuel:session-handoff resume <handoff-id>
+/samuel:session-handoff resume <item>
 # when satisfied:
 gh pr ready <n> -R owner/repo                          # take it out of draft
 gh pr merge <n> -R owner/repo --squash                 # merge → Closes #item auto-closes the issue

@@ -162,7 +162,7 @@ All skills live in the `samuel` plugin. Invoke as `/samuel:<skill-name>`.
 
 ### Core Pipeline: [S] → P → [A] → I → V
 
-A spec-driven pipeline with two optional gates (`[S]`pec and `[A]`nalyze) — bring them in when they de-risk the work, skip them for bugs and small features. State flows through `.claude/task-context/{item}.md`; per-repo config (`repo` for `gh`) lives in `.claude/samuel.md`. Committed feature artifacts (journal, validation) live under `docs/features/<slug>/`.
+A spec-driven pipeline with two optional gates (`[S]`pec and `[A]`nalyze) — bring them in when they de-risk the work, skip them for bugs and small features. State flows through `.claude/task-context/{item}.md`; per-repo config (`repo` for `gh`) lives in `.claude/samuel.md`. Process records (spec, journal, validation, handoff) are marked comments on the item's Issue, never committed files ([`process-records.md`](plugins/samuel/reference/process-records.md)).
 
 | Skill | Purpose |
 |-------|---------|
@@ -180,7 +180,7 @@ A spec-driven pipeline with two optional gates (`[S]`pec and `[A]`nalyze) — br
 | [`/samuel:roadmap`](plugins/samuel/skills/roadmap/SKILL.md) | Product Ownership / discovery: read the product's state, propose prioritized **bets** (`roadmap:now/next/later` issues) — what to build next and why. Upstream of `plan`. |
 | [`/samuel:kickoff`](plugins/samuel/skills/kickoff/SKILL.md) | Initialize a new project: vision, MVP scope, tech decisions, initial task breakdown. |
 | [`/samuel:next`](plugins/samuel/skills/next/SKILL.md) | Pull the next prioritized work item (GitHub Issues). |
-| [`/samuel:start-task`](plugins/samuel/skills/start-task/SKILL.md) | Pick an item, create branch/worktree, bootstrap task-context + feature dir. |
+| [`/samuel:start-task`](plugins/samuel/skills/start-task/SKILL.md) | Pick an item, create branch/worktree, bootstrap task-context. |
 | [`/samuel:conductor`](plugins/samuel/skills/conductor/SKILL.md) | Drive the pipeline unattended (cloud/overnight); `--ship` opens a draft PR. Safety gate: isolated worktree or a CI runner on a non-main branch. Budget caps + a run report per run. |
 | [`/samuel:iaas`](plugins/samuel/skills/iaas/SKILL.md) | Drive one item through Implement → [Audit → Address] × N → Simplify, each phase a fresh headless process. Round ceiling from `--rounds` or the size chip; stops on convergence, not on a count. |
 | [`/samuel:done`](plugins/samuel/skills/done/SKILL.md) | Open a PR (`Closes #N`, `--draft` for autonomous runs) synthesizing the journal; mark the item done; cleanup. |

@@ -305,14 +305,14 @@ jobs:
           if [ -z "${BRANCH:-}" ]; then
             # conductor aborted before opening a PR (turn cap / agent error).
             gh issue comment "$ISSUE" --body \
-              "🟡 Conductor run did not complete (turn cap or error) — no draft PR. See the workflow run + handoff."
+              "🟡 Conductor run did not complete (turn cap or error) — no draft PR. See the workflow run + the latest handoff record on this issue."
             exit 0
           fi
 
           PR="$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')"
           if [ -z "$PR" ] || [ "$PR" = "null" ]; then
             gh issue comment "$ISSUE" --body \
-              "🟡 Conductor produced no draft PR for \`$BRANCH\` (likely a red gate or a blocker — see the handoff)."
+              "🟡 Conductor produced no draft PR for \`$BRANCH\` (likely a red gate or a blocker — see the latest handoff and validation records on this issue)."
             exit 0
           fi
 

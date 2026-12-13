@@ -18,7 +18,7 @@ Harvested from a real pipeline run on a payments codebase. Examples are paraphra
 | A2 | References that rot | `(#412)`, `(#398)` in docblocks and comments | See below — issue refs are one case of a broader problem |
 | A3 | Docblock restating the signature | `"Total refunded, derived from refund rows (Σ amount)"` over `sum('amount')` | States "what it does" over already self-descriptive code |
 | A4 | Diff-relative language | `"the (derived) refundable amount"`, `"never mutate the money columns"` | Only parses if you know the code that used to be there |
-| A5 | Plan/AC banners in tests | `// ---- AC-1: refund is recorded as its own row ----` | Executor-Plan scaffolding leaking into source; `validation.md` already maps tests → AC — the banner is a duplicate with no reader |
+| A5 | Plan/AC banners in tests | `// ---- AC-1: refund is recorded as its own row ----` | Executor-Plan scaffolding leaking into source; the validation record already maps tests → AC — the banner is a duplicate with no reader |
 
 ### A2, widened: references that rot
 

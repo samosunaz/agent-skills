@@ -31,18 +31,17 @@ A cross-artifact consistency pass over the work item (Brief + Executor Plan), an
 - Repo: !`awk -v k=repo -v d=NO_REPO 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_REPO"`
 - Item: !`awk -v k=item -v d=NO_ITEM 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_ITEM"`
 - Feature: !`awk -v k=feature_slug -v d=NO_FEATURE 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_FEATURE"`
-- Feature dir: !`awk -v k=feature_dir -v d=NO_DIR 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_DIR"`
 - Phase: !`awk -v k=phase -v d=NO_PHASE 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_PHASE"`
 - Constitution: !`test -f CONSTITUTION.md && echo "CONSTITUTION.md present" || echo "none"`
 
-> **Tracker**: `../../reference/tracker.md`. **State**: `../../reference/task-context.md`.
+> **Tracker**: `../../reference/tracker.md`. **State**: `../../reference/task-context.md`. **Records**: `../../reference/process-records.md`.
 
 ## Pre-checks
 
 Resolve the plan and any spec from the Issue:
 
 - **Plan** — the `<!-- samuel:plan -->` section of `gh issue view {item} -R {repo} --json body`. **If no Executor Plan exists** (item still `pipeline:triage`), abort: `"No Executor Plan for {item}. Run /samuel:plan first, then come back."`
-- **Spec** (optional) — `{feature_dir}/spec.md` (Read/Glob).
+- **Spec** (optional) — the latest `samuel:spec` record on the Issue (`../../reference/process-records.md` § Read). A record for another item is rejected, not read.
 
 If `Feature: NO_FEATURE`, abort: `"No active feature in .claude/task-context/{item}.md. Run /samuel:start-task first."`
 
@@ -54,7 +53,7 @@ Load only the minimal necessary slice from each artifact (progressive disclosure
 |---|---|---|
 | Brief | item body `<!-- samuel:brief -->` | TL;DR, Scope, Acceptance Criteria (SC), type/priority |
 | Executor Plan | item body `<!-- samuel:plan -->` | Context, Approach, Steps, Guardrails, Validation/gate, DoD, Constitution Check |
-| `spec.md` (optional) | `{feature_dir}/spec.md` | User Stories with priorities, FR-###, SC-###, Edge Cases, Assumptions |
+| Spec (optional) | latest `samuel:spec` record | User Stories with priorities, FR-###, SC-###, Edge Cases, Assumptions |
 | Steps | inline plan Steps + AC | the granular units of work + their criteria |
 | Decisions | `gh issue view {item} --comments` | Accepted decisions tied to this item |
 | `CONSTITUTION.md` | Repo root | MUST and SHOULD principles |
@@ -130,10 +129,10 @@ Output a structured Markdown report. Do not write files.
 
 | ID | Category | Severity | Location | Summary | Recommendation |
 |----|----------|----------|----------|---------|----------------|
-| A1 | Duplication | HIGH | spec.md FR-003 / FR-007 | "User can upload file" appears twice | Merge into FR-003 |
-| C1 | Underspec | MEDIUM | spec.md SC-002 | "API performs well under load" — not measurable | Replace with "P95 < 500ms at 100 RPS" |
+| A1 | Duplication | HIGH | spec FR-003 / FR-007 | "User can upload file" appears twice | Merge into FR-003 |
+| C1 | Underspec | MEDIUM | spec SC-002 | "API performs well under load" — not measurable | Replace with "P95 < 500ms at 100 RPS" |
 | D1 | Constitution | CRITICAL | Executor Plan Step 4 | Violates Principle III | Add Complexity Tracking OR revise |
-| E1 | Coverage gap | HIGH | spec.md FR-005 | No plan Step covers it | Add a Step to Phase 2 or 3 |
+| E1 | Coverage gap | HIGH | spec FR-005 | No plan Step covers it | Add a Step to Phase 2 or 3 |
 
 ### Coverage Summary
 
@@ -179,7 +178,7 @@ If yes, for each top finding (CRITICAL → HIGH) prepare: the quoted current tex
 
 ## Pipeline integration
 
-- **Reads**: the item Brief + Executor Plan (Issue body), optional `{feature_dir}/spec.md`, Issue decisions, `CONSTITUTION.md`.
+- **Reads**: the item Brief + Executor Plan (Issue body), the optional spec record, Issue decisions, `CONSTITUTION.md`.
 - **Modifies**: NOTHING. Read-only.
 - **Updates**: `.claude/task-context/{item}.md` is NOT touched by analyze (it's diagnostic). The conductor advances `phase` based on the user's follow-up action.
 - **Triggered by**: manual invocation or the conductor after `/samuel:plan` for non-trivial features.

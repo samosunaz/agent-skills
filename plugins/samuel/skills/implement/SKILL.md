@@ -1,12 +1,12 @@
 ---
 name: implement
 description: Execute a self-contained Executor Plan step-by-step with human verification between phases, keeping a living Implementation Notes journal. Use when ready to implement a planned item.
-allowed-tools: Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git status *) Bash(git add *) Bash(git commit *) Bash(gh *) Bash(awk *) Bash(test *) Read Edit Write Agent AskUserQuestion ListAgents SendMessage
+allowed-tools: Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git status *) Bash(git add *) Bash(git commit *) Bash(git rev-parse *) Bash(git check-ignore *) Bash(mkdir *) Bash(gh *) Bash(awk *) Bash(test *) Read Edit Write Agent AskUserQuestion ListAgents SendMessage
 ---
 
 # Implement Plan
 
-Execute the **Executor Plan** for the active item, step by step, with human verification between phases. The plan lives in the Issue body; the **journal is a committed file**.
+Execute the **Executor Plan** for the active item, step by step, with human verification between phases. The plan lives in the Issue body; the **journal is a record on the Issue**, never a committed file.
 
 > **Checkpoints:** ask with `AskUserQuestion` when the runtime exposes it; otherwise use the numbered-text fallback — `../../reference/interaction-tools.md`.
 > **Autonomy:** which gates below auto-advance, and what gets recorded instead of asked — `../../reference/autonomy.md`. An **unattended** run — headless `claude -p`, CI, or `/samuel:conductor` — is `autonomous` and ignores the `Autonomy:` value in Context.
@@ -18,17 +18,16 @@ Execute the **Executor Plan** for the active item, step by step, with human veri
 - Repo: !`awk -v k=repo -v d=NO_REPO 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_REPO"`
 - Item: !`awk -v k=item -v d=NO_ITEM 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_ITEM"`
 - Feature: !`awk -v k=feature_slug -v d=NO_FEATURE 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_FEATURE"`
-- Feature dir: !`awk -v k=feature_dir -v d=NO_DIR 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_DIR"`
 - Constitution: !`test -f CONSTITUTION.md && echo "present" || echo "none"`
 
-> **Tracker**: `../../reference/tracker.md`. **Adapter**: `../../reference/github-operations.md`. **Journal**: `../../reference/implementation-notes.md` (a committed file). **State**: `../../reference/task-context.md`.
+> **Tracker**: `../../reference/tracker.md`. **Adapter**: `../../reference/github-operations.md`. **Journal**: `../../reference/implementation-notes.md`. **Records**: `../../reference/process-records.md`. **State**: `../../reference/task-context.md`.
 
 ## Step 0: Load the plan, open the journal, set phase
 
 1. **Load the Executor Plan** for the item: `gh issue view {item} -R {repo} --json body,title` → parse the `<!-- samuel:plan -->` section (Steps, guardrails, validation, DoD) and the `<!-- samuel:brief -->` AC.
 2. **Set phase**: edit `.claude/task-context/{item}.md` → `phase: implement`, `last_updated: {today}`.
 3. **Read `CONSTITUTION.md`** if present — a MUST violation is a hard STOP (record a decision + `V-NNN`).
-4. **Open the journal** at `{feature_dir}/implementation-notes.md` (create the dir if needed). `Write` the stub from `../../reference/implementation-notes.md`. A plain committed file — edit it with Read/Edit/Write. Populate D/V/T/Q **proactively** as you work.
+4. **Open the journal** in scratch, `.claude/scratch/{item}/journal.md` (`../../reference/process-records.md` § Scratch). When the Issue already has a `samuel:journal` record (§ Read), this is a resume: rebuild the draft from the latest record and report the commits since its `Reviewed SHA`. Otherwise `Write` the stub from `../../reference/implementation-notes.md`. Populate D/V/T/Q **proactively** as you work.
 
 ## Step 1: Present the execution plan
 
@@ -61,7 +60,7 @@ Tests go only at the seams the plan declared in `### Testing seams` — the huma
 
 Every AC-tick body edit and every Issue comment from this skill carries a `samuel:run` block, `phase: implement`, per [Run metadata](../../reference/github-operations.md#run-metadata--who-produced-this-artifact). A body edit replaces the `implement` block in its place.
 
-**d. Journal**: append any `D/V/T/Q` surfaced this step to `{feature_dir}/implementation-notes.md` with their fields — `D`/`V` entries also carry `Affects` (issues outside this one the entry constrains, or `none`; a non-`none` value triggers e.1); re-render the counter line. Keep it append-only (supersede via `Status`, never renumber). When the re-rendered counter shows **open `Q-NNN` ≥ 3**, suggest pausing for `/samuel:find-unknowns` (audit) before the next phase — questions accumulating faster than they resolve is a map-quality signal, not bookkeeping. A suggestion only; per-entry `Blocking: yes` remains the sole gate.
+**d. Journal**: append any `D/V/T/Q` surfaced this step to the scratch draft with their fields — `D`/`V` entries also carry `Affects` (issues outside this one the entry constrains, or `none`; a non-`none` value triggers e.1); re-render the counter line. Keep it append-only (supersede via `Status`, never renumber). When the re-rendered counter shows **open `Q-NNN` ≥ 3**, suggest pausing for `/samuel:find-unknowns` (audit) before the next phase — questions accumulating faster than they resolve is a map-quality signal, not bookkeeping. A suggestion only; per-entry `Blocking: yes` remains the sole gate.
 
 **e. Plan-reality mismatch → HARD STOP.** If the plan doesn't match the codebase:
 
@@ -97,9 +96,9 @@ An `INVALIDATED` issue labelled `pipeline:in-progress` has a session executing t
 
 No parent and no dependents → note "blast radius: none" on the journal entry and move on. (Conductor: **never post to other issues unattended** — fold the impact map into the handoff/stop report; the human posts after review.)
 
-**f. Commit the step** (when the run has commit authority — interactive user-approved, `attended-auto`, or autonomous; a local commit is not an outward action). `../create-atomic-commit` is cited for the message convention, not dispatched as a gate — commit inline here with `git add`/`git commit`, so that skill's own confirmation is never rendered from this path: an atomic conventional commit (`../create-atomic-commit`). Include the journal file. Never push / open a PR here.
+**f. Commit the step** (when the run has commit authority — interactive user-approved, `attended-auto`, or autonomous; a local commit is not an outward action). `../create-atomic-commit` is cited for the message convention, not dispatched as a gate — commit inline here with `git add`/`git commit`, so that skill's own confirmation is never rendered from this path: an atomic conventional commit (`../create-atomic-commit`). The journal is never staged: it is posted at the phase close below. Never push / open a PR here.
 
-**g. PAUSE for human verification** at each phase boundary:
+**g. Post the journal, then PAUSE** at each phase boundary. When the draft changed during the phase, post it as a new `samuel:journal` record (`Status: living`, `Reviewed SHA` = `git rev-parse HEAD`) with a `samuel:run` block, `phase: implement`, and read it back (`../../reference/process-records.md` § Write, then read back). Posting needs the run's authority (`../../reference/process-records.md` § Write, then read back); without it keep the draft in scratch and report the record as unposted. A failed read-back or an unposted draft is a hard stop: the next session would resume from an older record. Then pause for human verification:
 
 ```
 Phase {N} complete.
@@ -124,7 +123,7 @@ NEXT (mandatory): /samuel:validate
 
 ## Context Management (FIC)
 
-Create a handoff only at a phase boundary, and only when the harness has emitted a context warning or already compacted once: run `/samuel:session-handoff create`, STOP, and recommend resuming in a fresh session. Otherwise finish the phase and continue. The journal + commits make resume clean.
+Create a handoff only at a phase boundary, and only when the harness has emitted a context warning or already compacted once: run `/samuel:session-handoff create`, STOP, and recommend resuming in a fresh session. Otherwise finish the phase and continue. The journal record + commits make resume clean.
 
 ## Important Guidelines
 
@@ -142,7 +141,7 @@ Create a handoff only at a phase boundary, and only when the harness has emitted
 
 _Add a line each time Claude trips on something._
 
-- The journal is a **plain committed file** (`{feature_dir}/implementation-notes.md`) — Write/Edit it directly.
+- The journal is an **Issue record** drafted in scratch — Write/Edit the draft, post it at phase close. Never commit it.
 - There is no per-step "Done" status — progress is the AC checkboxes + journal. The work item closes via the PR's `Closes #N`, not here.
 - Checking an AC replaces the whole Issue body — re-emit both marker sections.
 - Plan-reality mismatch is a HARD STOP. Surface it; record the resolution as a decision + `V-NNN`.

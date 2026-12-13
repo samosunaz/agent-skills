@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # review-md.sh — samuel:create-review-md deterministic layer.
 # Adapted for solo use: no org base, .claude/samuel.md config, and the
-# review history a solo repo actually has — committed validation.md verdicts, journal
-# deviations/questions, and self-audit PR comments.
+# review history a solo repo actually has — validation-record verdicts and journal
+# deviations/questions on closed Issues, and self-audit PR comments.
 # Two modes:
 #   --evidence : gather a compact evidence digest (repo type, gate signals, CI job
-#                names, feature-artifact findings, PR review-comment digest) for
+#                names, process-record findings, PR review-comment digest) for
 #                Claude's semantic derivation pass (SKILL.md DERIVE step). Never
 #                writes REVIEW.md — classification is exclusively the semantic layer's job.
 #   --check    : validate the root REVIEW.md against schema v1 (template/REVIEW.md).
@@ -107,27 +107,32 @@ ci_job_names() {
   [ "$found" = "1" ] || echo "[none] no .yml/.yaml workflow files"
 }
 
-feature_artifacts() {
-  # The solo repo's richest review history is committed, not on GitHub: validation.md
-  # carries the independent reviewer's verdict + Blocker/Important findings, the
-  # journal carries deviations (V-) and open questions (Q-). Recurrence across
-  # features is the signal DERIVE looks for.
-  local f any=0
-  for f in "$REPO_ROOT"/docs/features/*/validation.md; do
-    [ -f "$f" ] || continue
-    any=1
-    printf '### %s\n' "${f#"$REPO_ROOT"/}"
-    grep -E '^### Overall|^- \*\*Verdict\*\*|^- \[(🔴|🟡)' "$f" 2>/dev/null || echo "(no Overall/Verdict/finding lines)"
-    echo
-  done
-  for f in "$REPO_ROOT"/docs/features/*/implementation-notes.md; do
-    [ -f "$f" ] || continue
-    any=1
-    printf '### %s\n' "${f#"$REPO_ROOT"/}"
-    grep -E '^### (V|Q)-[0-9]+' "$f" 2>/dev/null || echo "(no V-/Q- entries)"
-    echo
-  done
-  [ "$any" = "1" ] || echo "[none] no docs/features/*/ validation or journal files"
+process_records() {
+  # The solo repo's richest review history is the process records on its closed
+  # Issues (reference/process-records.md): the validation record carries the
+  # independent reviewer's verdict + Blocker/Important findings, the journal record
+  # carries deviations (V-) and open questions (Q-). Only the latest record of each
+  # kind counts — earlier ones were superseded. Recurrence across items is the
+  # signal DERIVE looks for. Records committed by older versions stay in Git history
+  # and are not read here.
+  if [ -z "$REPO" ]; then
+    echo "[none] no repo resolved (.claude/samuel.md repo: missing)"
+    return
+  fi
+  local out
+  out="$(gh issue list -R "$REPO" --state closed --limit 15 --json number,title,comments --jq '
+    def latest($m): [.comments[] | select((.viewerDidAuthor or (.authorAssociation | IN("OWNER","MEMBER","COLLABORATOR"))) and (.body | startswith($m)))] | last;
+    .[] | (latest("<!-- samuel:validation -->")) as $v | (latest("<!-- samuel:journal -->")) as $j
+    | select($v != null or $j != null)
+    | "### #\(.number) — \(.title)",
+      ($v // empty | .body | split("\n")[] | select(test("^### Overall|^- \\*\\*Verdict\\*\\*|^- \\*\\*[BI][0-9]+\\*\\*|^- \\[(🔴|🟡)"))),
+      ($j // empty | .body | split("\n")[] | select(test("^### (V|Q)-[0-9]+"))),
+      ""' 2>/dev/null || echo "")"
+  if [ -z "$out" ]; then
+    echo "[none] no samuel:validation or samuel:journal records on the last 15 closed Issues"
+    return
+  fi
+  printf '%s\n' "$out"
 }
 
 review_history() {
@@ -158,8 +163,8 @@ review_history() {
   [ "$any" = "1" ] || echo "[none] no review comments on the last 15 merged PRs"
 }
 
-# The digest mixes WORKING-TREE evidence (repo type, gate signals, CI job names,
-# feature artifacts) with REMOTE evidence (PR review history). On a stale branch the
+# The digest mixes WORKING-TREE evidence (repo type, gate signals, CI job names)
+# with REMOTE evidence (process records, PR review history). On a stale branch the
 # two describe different repos and DERIVE writes a REVIEW.md for one that no longer
 # exists. Guards `--evidence` only: `--check` reads a file already in the tree, so
 # drift cannot mislead it.
@@ -190,14 +195,14 @@ check_branch_drift() {
   behind="$(git rev-list --count "HEAD..origin/$default" 2>/dev/null || echo "?")"
   if [ "$ALLOW_DRIFT" = "1" ]; then
     printf '> **[branch drift]** HEAD is %s commit(s) behind `origin/%s`. Working-tree evidence\n' "$behind" "$default"
-    printf '> below (repo type, gate signals, CI jobs, feature artifacts) may not describe the repo reviews run against.\n\n'
+    printf '> below (repo type, gate signals, CI jobs) may not describe the repo reviews run against.\n\n'
     return 0
   fi
   cat >&2 <<EOF
 [abort] branch drift: HEAD is $behind commit(s) behind origin/$default.
 
-  --evidence reads repo type, gate signals, CI job names and feature artifacts from the
-  WORKING TREE, but review history from GitHub. On a stale branch those describe
+  --evidence reads repo type, gate signals and CI job names from the WORKING TREE,
+  but process records and review history from GitHub. On a stale branch those describe
   different repos, and DERIVE would write a REVIEW.md for one that no longer exists.
 
   Fix: rebase onto origin/$default, or generate from a worktree cut from it:
@@ -219,8 +224,8 @@ run_evidence() {
   echo "## CI job names"
   ci_job_names
   echo
-  echo "## Feature artifacts (validation.md verdicts + journal V-/Q- entries)"
-  feature_artifacts
+  echo "## Process records (last 15 closed Issues: validation verdicts + journal V-/Q- entries)"
+  process_records
   echo
   echo "## Review history (last 15 merged PRs, review comments)"
   review_history

@@ -1,7 +1,7 @@
 ---
 name: spec
 description: "Generate a Spec doc (User Stories P1/P2/P3, FR-### MUST, SC-### measurable, Edge Cases) with up to 5 clarifications. Optional — only when spec_required. Trigger on 'create spec', 'write the spec', or after /samuel:start-task when spec_required."
-allowed-tools: Bash(git rev-parse *) Bash(git branch *) Bash(date *) Bash(awk *) Bash(cat *) Read Edit Write Agent AskUserQuestion
+allowed-tools: Bash(git rev-parse *) Bash(git branch *) Bash(git merge-base *) Bash(git check-ignore *) Bash(mkdir *) Bash(date *) Bash(awk *) Bash(cat *) Bash(gh *) Read Edit Write Agent AskUserQuestion
 ---
 
 # Spec
@@ -31,22 +31,22 @@ Optional by design: only runs when `spec_required: true` in `.claude/task-contex
 
 - Date: !`date '+%Y-%m-%d'`
 - Repo root: !`git rev-parse --show-toplevel 2>/dev/null || echo "NO_REPO_ROOT"`
+- Repo: !`awk -v k=repo -v d=NO_REPO 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_REPO"`
 - Item: !`awk -v k=item -v d=NO_ITEM 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_ITEM"`
 - Feature: !`awk -v k=feature_slug -v d=NO_FEATURE 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_FEATURE"`
-- Feature dir: !`awk -v k=feature_dir -v d=NO_DIR 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_DIR"`
 - Spec required: !`awk -v k=spec_required -v d=unknown 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "unknown"`
 - Constitution: !`awk -v k=constitution -v d=none 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "none"`
 
-> **Tracker**: `../../reference/tracker.md`. **State**: `../../reference/task-context.md`. The spec is a committed file.
+> **Tracker**: `../../reference/tracker.md`. **State**: `../../reference/task-context.md`. **Records**: `../../reference/process-records.md` — the spec is a `samuel:spec` record on the Issue, never a committed file.
 
 ## Pre-checks
 
 If `Feature: NO_FEATURE`, abort: `"Cannot create spec: run /samuel:start-task first to bootstrap the feature."`
 
-If `Feature` is set, check whether `{feature_dir}/spec.md` exists (Read/Glob). If it does, ask:
+If `Feature` is set, read the latest `samuel:spec` record on the Issue (`../../reference/process-records.md` § Read). If one exists, ask:
 
 ```
-A spec already exists at {feature_dir}/spec.md.
+A spec record already exists on #{item}: {comment URL}.
   1. Iterate mode (read + propose surgical edits + confirm). [default]
   2. Overwrite (treat current as draft scrap).
   3. Abort.
@@ -76,7 +76,7 @@ Generate the spec following `references/spec-template.md` — frontmatter + User
 
 Scan for ambiguity across: functional scope, domain & data, interaction & UX, non-functional, integration, edge cases, constraints, terminology. For each `Partial`/`Missing` category, add a candidate question. Rank by (Impact × Uncertainty). Cap at 5.
 
-Present **one question at a time** (multiple-choice with a Recommended option, or short-answer ≤5 words). After each answer: validate it, update the spec inline in the matching section, and append the Q&A to `## Clarifications > ### Session {YYYY-MM-DD}`. Save after each integration.
+Present **one question at a time** (multiple-choice with a Recommended option, or short-answer ≤5 words). After each answer: validate it, update the spec inline in the matching section, and append the Q&A to `## Clarifications > ### Session {YYYY-MM-DD}`. Save the draft to scratch, `.claude/scratch/{item}/spec.md`, after each integration (`../../reference/process-records.md` § Scratch).
 
 > Mirror of the interview technique in `../find-unknowns/SKILL.md` § The four quadrants — one question per turn, ranked by blast radius, because sequencing lets each answer reshape the next question.
 
@@ -94,14 +94,14 @@ Run the Spec Quality Checklist: no implementation details, focused on user value
 
 ## Phase 5: PERSIST
 
-Persist the spec to `{feature_dir}/spec.md`: a committed file (`Write` to `docs/features/{slug}/spec.md`). Commit it on the branch so plan/analyze/validate and any headless session read it.
+Post the spec as a new `samuel:spec` record: `gh issue comment {item} -R {repo} --body-file .claude/scratch/{item}/spec.md`, with a trailing `samuel:run` block, `phase: spec` (`../../reference/github-operations.md` § Run metadata). Read it back (`../../reference/process-records.md` § Write, then read back) so plan, analyze, validate and any headless session read the same text. Iterate mode posts a new record; the previous one stays as history. Nothing is committed. Posting needs the run's authority (`../../reference/process-records.md` § Write, then read back); without it keep the draft in scratch and report the record as unposted.
 
 Update `.claude/task-context/{item}.md` frontmatter via Edit: `phase: spec`, `last_updated: {today}`.
 
 ## Phase 6: PRESENT
 
 ```
-Spec created: {feature_dir}/spec.md
+Spec record posted: {comment URL}
 
 Summary:
 - User Stories: {N} (P1: {n}, P2: {n}, P3: {n})
@@ -117,7 +117,7 @@ Next: /samuel:plan — decomposes the spec into a technical plan with phases.
 ## Pipeline integration
 
 - **Read by**: `/samuel:plan` (UNDERSTAND), `/samuel:analyze` (consistency), `/samuel:validate` (independent verification).
-- **Modifies**: `{feature_dir}/spec.md`, `.claude/task-context/{item}.md` frontmatter.
+- **Modifies**: the Issue (one new `samuel:spec` comment), `.claude/task-context/{item}.md` frontmatter.
 - **Triggered by**: `/samuel:start-task` when `spec_required: true`, or manual invocation.
 
 ## Gotchas
@@ -128,6 +128,6 @@ _Add a line each time Claude trips on something._
 - `[NEEDS CLARIFICATION]` cap is 3 in draft, 5 total interactive Qs. Excess → document defaults in Assumptions.
 - SC-### must be technology-agnostic. "API < 200ms" is wrong; "Users see results in < 1s" is right.
 - User Stories without `Independent Verification` are a smell. Rewrite to be independent or merge into a parent story.
-- The spec is a committed file — `Write`/`Edit` it, commit on the branch.
+- The spec is an Issue record — draft it in scratch, post it, never commit it.
 - Iterate mode reads the existing spec, proposes surgical edits, confirms, applies. Don't wholesale rewrite unless Overwrite was chosen.
 - Spec is optional. If `spec_required: false`, this skill should not have been invoked — point the user to `/samuel:plan`.

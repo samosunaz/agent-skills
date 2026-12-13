@@ -1,14 +1,7 @@
----
-feature: {feature_slug}
-item: {GitHub issue number, or "none"}
-status: Draft
-priority: {P1 if MVP, P2 if v2, etc.}
-created: {YYYY-MM-DD}
-last_updated: {YYYY-MM-DD}
-constitution_check: {aligned / N violations / N/A}
----
-
-# Spec: {Feature Name}
+<!-- samuel:spec -->
+### Spec record · #{item} — {Feature Name}
+- **Item**: #{item}  ·  **Base**: `{base} @ {short SHA}`  ·  **Reviewed SHA**: `{HEAD SHA}`  ·  **Status**: draft | clarified
+- **Feature**: {feature_slug}  ·  **Priority**: {P1 if MVP, P2 if v2, etc.}  ·  **Date**: {YYYY-MM-DD}  ·  **Constitution check**: {aligned / N violations / N/A}
 
 ## User Scenarios
 

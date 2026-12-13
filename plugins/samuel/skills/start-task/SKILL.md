@@ -129,7 +129,7 @@ Ask once (default `false`): does this warrant a spec (WHAT/WHY before HOW)? Map 
 
 ### Write `.claude/task-context/{item}.md`
 
-`mkdir -p .claude/task-context` first. A legacy `.claude/task-context.md` from an older plugin is migrated on sight — move it to `.claude/task-context/{its item}.md` and say so in one line — so the resolver never has to fall back to it again. Derive `feature_slug` (kebab-case from the item title) and `feature_dir` = `docs/features/{slug}`. Detect `CONSTITUTION.md` at repo root → that path, else `none`.
+`mkdir -p .claude/task-context` first. A legacy `.claude/task-context.md` from an older plugin is migrated on sight — move it to `.claude/task-context/{its item}.md` and say so in one line — so the resolver never has to fall back to it again. Derive `feature_slug` (kebab-case from the item title). Process records go to the Issue, never to a feature dir (`../../reference/process-records.md`). Detect `CONSTITUTION.md` at repo root → that path, else `none`.
 
 ```markdown
 ---
@@ -137,7 +137,6 @@ tracker: github
 repo: {owner/name}
 item: {42}
 feature_slug: {slug}
-feature_dir: docs/features/{slug}
 branch: {branch}
 phase: setup
 spec_required: {true|false}

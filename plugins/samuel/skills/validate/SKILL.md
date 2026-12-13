@@ -1,7 +1,7 @@
 ---
 name: validate
 description: Validate the implementation against the plan, verify acceptance criteria, run the project gate, resolve & seal the journal, and analyze documentation impact. Mandatory final step before done.
-allowed-tools: Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git rev-parse *) Bash(gh *) Bash(awk *) Bash(test *) Bash(bun *) Bash(npm *) Bash(pnpm *) Bash(node *) Bash(gitleaks *) Bash(semgrep *) Read Edit Write Agent AskUserQuestion
+allowed-tools: Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git rev-parse *) Bash(git merge-base *) Bash(git check-ignore *) Bash(mkdir *) Bash(gh *) Bash(awk *) Bash(test *) Bash(bun *) Bash(npm *) Bash(pnpm *) Bash(node *) Bash(gitleaks *) Bash(semgrep *) Read Edit Write Agent AskUserQuestion
 ---
 
 # Validate
@@ -18,16 +18,15 @@ Verify the implementation satisfies the plan and the Brief's Acceptance Criteria
 - Repo: !`awk -v k=repo -v d=NO_REPO 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_REPO"`
 - Item: !`awk -v k=item -v d=NO_ITEM 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_ITEM"`
 - Feature: !`awk -v k=feature_slug -v d=NO_FEATURE 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_FEATURE"`
-- Feature dir: !`awk -v k=feature_dir -v d=NO_DIR 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_DIR"`
 - Constitution: !`test -f CONSTITUTION.md && echo "present" || echo "none"`
 - Review overrides: !`test -f REVIEW.md && echo "REVIEW.md present" || echo "none"`
 - Security scan: !`awk '/^security_scan:/{sub(/^[^:]*: */,"");sub(/[ \t]*#.*$/,"");print;f=1}END{if(!f)print"NO_SCAN"}' .claude/samuel.md 2>/dev/null || echo "NO_SCAN"`
 
-> **Tracker**: `../../reference/tracker.md`. **Adapter**: `../../reference/github-operations.md`. **Journal** (committed file): `../../reference/implementation-notes.md`. **State**: `../../reference/task-context.md`.
+> **Tracker**: `../../reference/tracker.md`. **Adapter**: `../../reference/github-operations.md`. **Journal**: `../../reference/implementation-notes.md`. **Records**: `../../reference/process-records.md`. **State**: `../../reference/task-context.md`.
 
 ## Step 0: Resolve the journal
 
-Run when `{feature_dir}/implementation-notes.md` exists (`Read` it). Skip otherwise.
+Read the latest `samuel:journal` record on the Issue (`../../reference/process-records.md` § Read) into scratch, `.claude/scratch/{item}/journal.md`. No record → no journal was kept; say so and skip.
 
 1. **Open Questions**: for each `Q-NNN` with `Status: open`, present it (Impact-if-wrong + Suggested resolution); capture the answer → `answered`/`deferred`. **`Blocking: yes` + `open` is a hard blocker** — do not seal or PASS until resolved/deferred.
 2. **Deviations**: each `V-NNN` that was a hard STOP must have a `Linked decision` (an Issue comment). If missing, record it now and flag a `WORKFLOW NOTE`.
@@ -68,7 +67,7 @@ Spawn ONE `implementation-reviewer` (single message; pass no `model` or `effort`
 
 - the instruction to start the report with `Run: {claude | codex} {exact runtime model ID}`;
 - the **base ref** so the reviewer runs `git diff {base}...HEAD` itself (it has `Bash(git diff *)`) — avoid pasting a large diff into the prompt;
-- the Brief's Acceptance Criteria (+ `spec.md` FR/SC if present);
+- the Brief's Acceptance Criteria (+ the latest `samuel:spec` record's FR/SC if present);
 - the Executor Plan (the Steps the work was built from);
 - the **real gate output** from Step 2 (or "no objective gate");
 - the full text of the **review rubric** — `Read` `../../reference/review-rubric.md` and paste it in (a subagent has no plugin base-dir to read it itself);
@@ -80,16 +79,24 @@ The reviewer returns `APPROVE | REQUEST CHANGES` + findings (`severity · catego
 
 Use the reviewer's opening `Run:` line for the agent and model in `worker: review {agent} {model} {effort}`. Take effort from the agent definition's `effort:` under Claude Code or the `reasoning_effort` passed to `spawn_agent` under Codex.
 
+The report is the `samuel:validation` record (`../../reference/process-records.md` § Shape): the marker, the header, this body, the run block.
+
 ```markdown
-## Validation Report: {item} — {title}
-**Date**: {ISO}   ·   **Item**: {item}
+<!-- samuel:validation -->
+### Validation record · #{item} — {title}
+- **Item**: #{item}
+- **Base**: `{base branch}` @ `{short merge-base SHA}`
+- **Reviewed SHA**: `{HEAD SHA at Step 2}`
+- **Status**: [PASS | PASS WITH NOTES | FAIL]
+- **Checks**: `{gate command}` → [PASS/FAIL] · security → [PASS/FAIL/SKIP] · review → [APPROVE/REQUEST CHANGES]
+- **Evidence**: gate and scan output quoted under Gate; reviewer verdict under Independent Review
+- **Limits**: {what the gate and review cannot prove here — manual criteria, remote-only CI jobs, "no objective gate"}
 
 ### Overall: [PASS | PASS WITH NOTES | FAIL]
 > Computed: red gate, **failing security scan**, **or** any reviewer Blocker → FAIL · reviewer Important (no Blocker) → PASS WITH NOTES · else PASS. A `SKIP`ped scan is neutral.
 
 ### Gate
 {interrogate: deleted n / simplified n | nothing to cut}
-- **Gated SHA**: `{HEAD SHA at Step 2}`
 - [PASS/FAIL] `{gate command}` — {summary of output}
 - [PASS/FAIL/SKIP] security: `{security_scan command}` — {summary}   _(SKIP when no `security_scan` in `.claude/samuel.md`)_
 
@@ -118,11 +125,12 @@ Check whether behavior changed in ways docs must follow: API/endpoints, env/conf
 
 ## Step 5: Present, persist, seal
 
-1. **Persist the report** as a committed file `{feature_dir}/validation.md` (`Write`). Also surface it: `gh issue comment {item} -R {repo}` with the PASS/FAIL summary + the independent-review verdict + manual checklist (so the Issue timeline tells the story). Code refs in the comment follow the adapter § Linking: SHA permalinks if the branch is pushed, plain `path:line` otherwise (the usual case pre-`done` — don't push just to mint links). Append a `samuel:run` block (`phase: validate`, `agent`/`model`/`effort` from an injected launcher line or `unknown`, `sha` = the Gated SHA, and `worker: review {agent} {model} {effort}` for the Step 2.5 reviewer: use the values from Step 3) as its own trailing block — `../../reference/github-operations.md` § Run metadata.
-2. **Present** the report (+ doc updates).
-3. **Seal the journal** (only on PASS / PASS WITH NOTES, no `Blocking: yes` open questions, **and no unresolved reviewer Blocker**): `Read`+`Edit` the file → `Status: sealed`, drop `status:living`/`has-open-questions` from its body callout, keep `has-deviations` if applicable.
-4. **Set phase**: `.claude/task-context/{item}.md` → `phase: validate`, `last_updated: {today}`.
-5. Recommend: PASS → `/samuel:done`; FAIL → fix, re-run; PASS WITH NOTES → address, then `/samuel:done`.
+1. **Seal the journal** (only on PASS / PASS WITH NOTES, no `Blocking: yes` open questions, **and no unresolved reviewer Blocker**): edit the scratch draft → `Status: sealed` in the header and callout, drop `has-open-questions`, keep `has-deviations` if applicable, and post it as a new `samuel:journal` record. FAIL with answers recorded in Step 0 → post it still `living`, so the next implement pass resumes from them.
+2. **Post the report** as the `samuel:validation` record (`gh issue comment {item} -R {repo} --body-file …`). The body is never committed. Code refs follow the adapter § Linking: SHA permalinks if the branch is pushed, plain `path:line` otherwise (the usual case pre-`done` — don't push just to mint links). Append a `samuel:run` block (`phase: validate`, `agent`/`model`/`effort` from an injected launcher line or `unknown`, `sha` = the Reviewed SHA, and `worker: review {agent} {model} {effort}` for the Step 2.5 reviewer: use the values from Step 3) as its own trailing block — `../../reference/github-operations.md` § Run metadata.
+3. **Read both back** (`../../reference/process-records.md` § Write, then read back): the latest validation record is the one just posted, for `#{item}` and the Reviewed SHA. Posting needs the run's authority (`../../reference/process-records.md` § Write, then read back); without it keep the draft in scratch and report the record as unposted. A failed read-back or an unposted report means `/samuel:done` has no proof to accept: report it and stop.
+4. **Present** the report (+ doc updates).
+5. **Set phase**: `.claude/task-context/{item}.md` → `phase: validate`, `last_updated: {today}`.
+6. Recommend: PASS → `/samuel:done`; FAIL → fix, re-run; PASS WITH NOTES → address, then `/samuel:done`.
 
 ## Important Guidelines
 
@@ -140,11 +148,11 @@ _Add a line each time Claude trips on something._
 - A failing security scan computes into `Overall` exactly like a red gate: it is a FAIL, not a note. A missing field is a `SKIP` and weighs nothing.
 - The scan command is repo-defined, so it won't match this skill's `allowed-tools` patterns beyond `gitleaks`/`semgrep`. Interactive runs prompt. An **autonomous** run launches in bypass mode behind a deny list, so the scan runs without an entry of its own as long as no deny rule matches its command (`../conductor/references/autonomous-run.md` § 2). In that run a `SKIP` means the field is absent from `.claude/samuel.md`, not that a permission blocked the scan.
 - The field read strips from the first `#` (trailing-comment removal), so a command containing `#` is truncated. Documented at the field: `template/samuel.md`.
-- Journal is a committed file — seal by editing it directly.
+- The journal and the report are Issue records, never committed files. Sealing posts a new journal record; the old one stays as history.
 - Seal ONLY on PASS / PASS WITH NOTES with no `Blocking: yes` open question. FAIL leaves it living for the next implement pass.
-- Posting the validation summary as an Issue comment is what makes the morning review legible — don't skip it.
+- The validation record is what makes the morning review legible and what `/samuel:done` checks against `HEAD` — don't skip it.
 - A green gate locally is necessary but not sufficient — remote CI re-runs on the PR. Don't claim "CI will pass", claim "local gate passed".
-- Save the report file BEFORE presenting — prevents loss if the session ends.
+- Post the record BEFORE presenting — prevents loss if the session ends.
 - Step 2.5 spawns an **independent** reviewer (fresh context, `opus`). Pass it objective inputs only (diff/AC/plan/gate/rubric) — never the maker's narrative — and never edit/soften its verdict. A reviewer Blocker is a hard FAIL, exactly like a red gate.
 - The reviewer needs the rubric **pasted into its prompt** (read `../../reference/review-rubric.md`) — a subagent can't resolve the plugin's relative path itself.
 - `REVIEW.md` (when present) is pasted the same way, after the rubric and labeled as the project override — a path reference resolves to nothing for the subagent, and an unpasted override is a silent no-op.
