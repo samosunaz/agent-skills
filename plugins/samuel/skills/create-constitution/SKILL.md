@@ -41,7 +41,7 @@ If `Repo root: NO_REPO_ROOT`, abort: not a git repo.
 
 ## Phase 1: GATHER PRINCIPLES
 
-Interactive collection. The user supplies 3-5 principles. For each: **Name** (≤5 words), **Imperative statement** (MUST / MUST NOT / SHOULD), **Rationale** (why it exists).
+Interactive collection. The user supplies 3-5 principles. For each: **Name** (short and distinctive), **Imperative statement** (MUST / MUST NOT / SHOULD), **Rationale** (why it exists).
 
 ```
 Let's ratify the constitution for [Repo Name].
@@ -49,7 +49,7 @@ Let's ratify the constitution for [Repo Name].
 The constitution captures 3-5 non-negotiable principles that /samuel:plan,
 /samuel:analyze, /samuel:implement, and /samuel:validate verify on every feature.
 
-For each principle I need: Name (≤5 words), Imperative rule (MUST / MUST NOT / SHOULD),
+For each principle I need: Name (short and distinctive), Imperative rule (MUST / MUST NOT / SHOULD),
 Rationale (why it exists).
 
 What's the first principle?

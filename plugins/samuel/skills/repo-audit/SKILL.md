@@ -43,6 +43,7 @@ Every finding needs `file:line` evidence + a one-line suggested fix. A GAP the d
 AUDIT REPORT — {repo}
 Deterministic: {PASS|FAIL} — {n} gap(s) · {m} optional
 Semantic: {n} finding(s)
+{if a constitution exists} MUST sample: {principles checked and evidence} · unverified: {remaining principles or none}
 
 {the full check table from Step 1}
 

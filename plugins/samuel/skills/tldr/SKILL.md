@@ -68,7 +68,7 @@ Keep a hedge when the uncertainty is real, and name its cause: "I did not run th
 
 Print the rewritten text alone. No preamble, no "here is the cleaned-up version".
 
-Close with at most one line naming what you cut: "Cut the opener and 2 closers." Skip that line when you cut nothing.
+Explain edits separately only on request.
 
 If the source was already precise, say so in one line and do not invent a rewrite.
 

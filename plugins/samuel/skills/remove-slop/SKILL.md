@@ -131,7 +131,7 @@ AI models fabricate imports, methods, and package APIs that don't exist. Verify 
 - Imports from packages not in the dependency manifest
 - Imports of functions/classes that don't exist in the referenced package
 - Framework methods that don't exist (e.g., `Model::findOrCreate()` when it's `firstOrCreate()`)
-- **How to verify**: check `node_modules/<pkg>` exports, or read the actual source file being imported
+- **How to verify**: reuse equivalent evidence from checks that resolve the exact symbol in the affected target. For dynamic or unverified APIs, inspect the installed exports, implementation or relevant runtime behavior directly.
 - **How to fix**: replace with the correct import/method. If unsure, flag to user
 
 ### 3) Fix — don't flag

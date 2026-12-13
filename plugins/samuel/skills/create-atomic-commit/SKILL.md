@@ -69,8 +69,7 @@ Next:
 Rules for pipeline body:
 - First line after blank: `#{item} | Phase N/M: <name>` — omit phase if unknown
 - `Decisions:` only if non-obvious choices were made. Omit for trivial commits.
-- `Next:` brief pointer to what follows. One or two lines maximum.
-- Total body under 10 lines. It's a mini-handoff, not a full handoff.
+- Keep `Next:` and the body concise within repository limits. Preserve any essential rationale or follow-up.
 - Trivial commits (typo, import cleanup): skip the enriched body even if pipeline mode is ON.
 
 ### 2) Present your plan to the user

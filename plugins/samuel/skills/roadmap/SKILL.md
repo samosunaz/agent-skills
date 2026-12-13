@@ -56,7 +56,7 @@ State the north star from the vision/README; if absent or stale, propose one and
 
 ## Phase 3: GENERATE BETS
 
-Run the **discovery lenses** (`product-ownership.md`): capability completion · value/job · differentiation · friction/debt · adjacent expansion · founder/market signal. Generate a *wide* set of candidates (10–20), each as a one-liner: *job → outcome*. Don't filter yet. If a `--focus "{theme}"` arg was given, bias the lenses to it.
+Run the **discovery lenses** (`product-ownership.md`): capability completion · value/job · differentiation · friction/debt · adjacent expansion · founder/market signal. Explore distinct *job → outcome* candidates across the relevant lenses before ranking. Stop when new ideas repeat an existing outcome. If a `--focus "{theme}"` arg was given, bias the lenses to it.
 
 ## Phase 4: PRIORITIZE
 

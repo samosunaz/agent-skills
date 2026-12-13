@@ -22,7 +22,7 @@ Initialize a new indie project with a clear vision, scoped MVP, and actionable t
 ## Ground rules
 
 1. **MVP or nothing.** Every feature gets the question: "Can the product validate without this?" If yes, it's post-MVP.
-2. **Revenue-aware.** Every project needs a clear path to money, even if it's indirect.
+2. **Value.** Identify the outcome the MVP must demonstrate. For commercial projects, establish the revenue model or the hypothesis to test.
 3. **Forced checkpoints.** Every phase needs user approval. Don't auto-advance.
 4. **No fluff.** No mission statements, no brand manifestos. Concrete deliverables only.
 
@@ -39,7 +39,7 @@ Tell me about the project:
 
 1. What is it? (one sentence)
 2. Who is it for? (target user)
-3. How does it make money? (revenue model)
+3. What result would justify continuing? For commercial products, how will it earn revenue?
 4. What problem does it solve that nobody else is solving well?
 ```
 
@@ -52,7 +52,8 @@ If the user already described the project, extract these answers from context. D
 
 **What**: [one sentence]
 **Who**: [target user]
-**Revenue**: [model — subscriptions, one-time, ads, freemium, etc.]
+**Success signal**: [observable outcome]
+**Revenue**: [commercial projects only]
 **Differentiator**: [what makes this worth building]
 
 Correct? Any adjustments?
@@ -68,7 +69,7 @@ Correct? Any adjustments?
 
 ### Actions
 
-1. Based on the vision, propose 3-7 core features for MVP
+1. Propose the smallest feature set that can test the vision, including dependencies needed to complete the target flow.
 2. For each feature, rate: **Must Have / Nice to Have / Post-MVP**
 3. Define success metrics: what tells you the MVP worked?
 
@@ -154,8 +155,6 @@ Seeding is where the TL;DR earns the most: a fresh backlog is a dozen issues nob
 
 - **Anti-scope-creep.** If the user starts adding features during kickoff, push back: "Is it a Must Have to validate the idea? If not, it goes to Post-MVP."
 - **Tech pragmatism.** Recommend boring, proven tech for indie projects. Time-to-market > architectural purity.
-- **Revenue first.** If there's no revenue model, ask. Ideas without revenue paths become side projects that die.
-- **Start small.** 3-5 Must Have features max. If there are more, the scope is too big.
 - **No perfect plans.** The kickoff creates enough structure to start. The plan will evolve.
 
 ## Gotchas
