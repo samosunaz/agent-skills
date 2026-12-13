@@ -238,13 +238,13 @@ The backend ↔ client API handoff, in both directions. Agent-to-agent output, i
 
 ### Token plane (`shunt` plugin)
 
-Hooks and workers that keep large-file I/O out of the main model's context. A whole-file read over 350 lines (`SHUNT_MIN_LINES`) or an unbounded repo-wide content search is denied with a message naming the exits; targeted, bounded, scoped, or piped forms pass, and the gate fails open on anything it cannot parse. `SHUNT_DISABLE=1` turns it off for a session, and `SHUNT_CLIENT=claude|codex` selects the vocabulary the denial names its exits in. Every denial is logged to `~/.claude/plugin-data/shunt/denials.log`.
+Hooks and workers that keep large-file I/O out of the main model's context. A whole-file read over 350 lines (`SHUNT_MIN_LINES`) or an unbounded repo-wide content search is denied with a message naming the exits; targeted, bounded, scoped, or piped forms pass, and the gate fails open on anything it cannot parse. `SHUNT_DISABLE=1` turns it off for a session, and `SHUNT_CLIENT=claude|codex` selects the search guidance. Every denial is logged to `~/.claude/plugin-data/shunt/denials.log`.
 
 The plane runs on both clients from one pair of scripts. Claude Code loads the plugin's `hooks/hooks.json` and delegates to the agent in `agents/`; Codex gets the same gates per repo from `install-codex.sh` and spawns its worker with `spawn_agent`, carrying the worker's contract inside the message. Per-client tool names, install paths, and worker mechanism: [`plugins/shunt/reference/cross-client.md`](plugins/shunt/reference/cross-client.md) (ADR 0008).
 
 | Skill | Purpose |
 |-------|---------|
-| [`/shunt:bulk-read`](plugins/shunt/skills/bulk-read/SKILL.md) | Delegate a whole-file read (or several) to a cheap worker — the `bulk-reader` agent (haiku, read-only) under Claude Code, `spawn_agent` on `gpt-5.5` at low effort under Codex — and get back structured bullets cited `file:line`. Never for debugging, architecture, or the region you are about to edit. |
+| [`/shunt:bulk-read`](plugins/shunt/skills/bulk-read/SKILL.md) | Answer questions about large files using targeted reads or an optional read-only worker with line citations. |
 
 ### Governance *(optional)*
 
