@@ -1,6 +1,6 @@
 ---
 name: implement
-description: Execute a self-contained Executor Plan step-by-step with human verification between phases, keeping a living Implementation Notes journal. Use when ready to implement a planned item.
+description: "Execute an approved plan in phases with human verification and a running Implementation Notes journal."
 allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git status *) Bash(git add *) Bash(git commit *) Bash(git rev-parse *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" journal *) Bash(gh *) Bash(awk *) Bash(test *) Read Edit Write Agent AskUserQuestion ListAgents SendMessage
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: find-unknowns
-description: "Map-vs-territory audit — surface known unknowns, unknown knowns, and unknown unknowns of an idea, Issue, or diff before they get expensive. Modes: audit (default), preflight (Issue N), teach (--teach «domain»), quiz (--quiz [N]). Standalone — no pipeline required. Trigger on 'find unknowns', 'unknowns', 'blind spot', 'what am i missing', 'quiz me'."
+description: "Find blind spots in an idea, issue or diff. Supports preflight, teaching and quizzes. “Qué no estoy viendo”."
 allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(gh issue view *) Bash(gh issue comment *) Bash(gh pr view *) Bash(gh pr diff *) Bash(git diff *) Bash(git log *) Bash(git branch *) Bash(git rev-parse *) Bash(awk *) Bash(date *) Read Grep Glob Agent Write Edit AskUserQuestion
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: land
-description: "Land a set of finished pull requests as one train: read each PR's real state from the host, order them by file overlap, merge the whole set behind ONE approval, re-verify what each merge invalidates, then sweep the branches, worktrees and panes they leave behind. Trigger on 'land', 'land these', 'merge it', 'merge the set', 'ship the train', 'clean up everything cleanable'."
+description: "Merge a set of finished PRs as an ordered train after approval, recheck affected PRs and clean up. “Land these”."
 allowed-tools: Bash(gh *) Bash(git branch *) Bash(git status *) Bash(git fetch *) Bash(git log *) Bash(git diff *) Bash(git merge-tree *) Bash(git rev-parse *) Bash(git worktree *) Bash(git push *) Bash(orca *) Bash(awk *) Bash(grep *) Bash(head *) Bash(wc *) Bash(xargs *) Read AskUserQuestion
 ---
 

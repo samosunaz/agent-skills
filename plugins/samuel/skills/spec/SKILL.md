@@ -1,6 +1,6 @@
 ---
 name: spec
-description: "Generate a Spec doc (User Stories P1/P2/P3, FR-### MUST, SC-### measurable, Edge Cases). Optional when requested or required. Trigger on 'create spec', 'write the spec', or after /samuel:start-task when spec_required."
+description: "Write a feature spec with prioritized stories, requirements and measurable success criteria on request or when spec_required."
 allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git rev-parse *) Bash(git branch *) Bash(git merge-base *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" draft *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" publish *) Bash(date *) Bash(cat *) Bash(gh *) Read Edit Write Agent AskUserQuestion
 ---
 

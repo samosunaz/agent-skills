@@ -1,6 +1,6 @@
 ---
 name: validate
-description: Validate the implementation against the plan, verify acceptance criteria, run the project gate, resolve & seal the journal, and analyze documentation impact. Mandatory final step before done.
+description: "Verify implementation and acceptance against the plan, run checks and seal the journal before closing the issue."
 allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git rev-parse *) Bash(git merge-base *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" baseline *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" draft *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" journal *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" publish *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" gate *) Bash(gh *) Bash(awk *) Bash(test *) Bash(bun *) Bash(npm *) Bash(pnpm *) Bash(node *) Bash(gitleaks *) Bash(semgrep *) Read Edit Write Agent AskUserQuestion
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: premise
-description: "Burn a product fact agents keep re-deriving wrongly into the file they actually read, then sweep the repository for everything that contradicts it. Fires when the human corrects the same assumption a second time. Trigger on 'premise', 'burn this in', 'write this down where agents read it', 'you keep assuming that', 'I already said this last session', 'is there a mantra for this'."
+description: "Record a repeatedly corrected product assumption in agent instructions and find contradictions across the repo. “Ya te lo dije”, “burn this in”."
 allowed-tools: Bash(git rev-parse *) Bash(git ls-files *) Bash(git grep *) Bash(gh issue *) Bash(ls *) Bash(wc *) Bash(xargs *) Bash(awk *) Read Write Edit Grep Glob Agent AskUserQuestion
 ---
 

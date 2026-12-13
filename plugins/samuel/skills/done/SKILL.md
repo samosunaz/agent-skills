@@ -1,6 +1,6 @@
 ---
 name: done
-description: "Close the loop — open a PR (Closes #N), move the item to review, and clean up. Supports --draft for autonomous runs. Trigger on 'done', 'finished', 'ship it', 'open the PR'."
+description: "Open a PR for the completed issue, move it to review and clean up. Supports --draft. “Ship it”."
 allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git branch *) Bash(git config *) Bash(git rev-parse *) Bash(git remote *) Bash(git log *) Bash(git diff *) Bash(git merge-base *) Bash(git checkout *) Bash(git push *) Bash(git pull *) Bash(gh pr *) Bash(gh issue *) Bash(gh label *) Bash(gh signoff *) Bash(awk *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" gate *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" scratch *) Read Agent AskUserQuestion
 ---
 

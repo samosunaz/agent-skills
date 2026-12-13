@@ -1,6 +1,6 @@
 ---
 name: analyze
-description: "Read-only cross-artifact consistency check across spec, plan, tasks, journal, and constitution. Severity-tagged findings, no auto-edits. Trigger on 'analyze', 'consistency check', before implementing a non-trivial feature."
+description: "Check the spec, plan, tasks and journal against each other and the constitution before implementation. Read-only."
 allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(gh *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(which *) Bash(test *) Bash(date *) Bash(cat *) Bash(ls *) Read Agent
 ---
 

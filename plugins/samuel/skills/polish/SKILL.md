@@ -1,6 +1,6 @@
 ---
 name: polish
-description: "Run the whole simplification chain over a finished branch as ONE run — `/samuel:interrogate` (delete what should not exist) → the runtime's native `/simplify` (tidy what stays) → `/samuel:remove-slop` (strip the slop) — then re-run the project's real checks and report once. Takes several PRs as a blast, one worktree per run. Assumes the behaviour is already correct: it removes, it never fixes. Trigger on 'polish', 'simplify blast', 'run the simplification pass', 'remove-slop and simplify', 'tidy the branch before merge'."
+description: "Run the full simplification chain on finished branches or PRs, from interrogation to slop removal and checks. Preserve behavior."
 allowed-tools: Bash(git branch *) Bash(git diff *) Bash(git merge-base *) Bash(git status *) Bash(git log *) Bash(git add *) Bash(git commit *) Bash(git push *) Bash(git worktree *) Bash(gh *) Bash(orca *) Bash(head *) Bash(tail *) Bash(wc *) Bash(xargs *) Read Edit Write Grep Glob Skill Monitor AskUserQuestion
 ---
 

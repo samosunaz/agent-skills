@@ -1,6 +1,6 @@
 ---
 name: biz-tldr
-description: "Retell a technical text (a review, plan, PR, or set of findings) for the person who owns the product: a headline, the flow end to end as who-does-what steps, what can go wrong and what it costs someone, internal-only fixes in one line, and the owner's decisions with a recommendation. Trigger on 'biz-tldr', 'business tldr', 'explain it for the business', 'in business terms', 'explain it as a flow', 'for a non-technical reader'."
+description: "Explain technical work to a product owner in terms of user impact, costs and decisions. “En términos de negocio”."
 allowed-tools: Read AskUserQuestion Bash(gh issue view *) Bash(gh pr view *)
 ---
 

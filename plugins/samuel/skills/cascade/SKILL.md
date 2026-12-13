@@ -1,6 +1,6 @@
 ---
 name: cascade
-description: "Run one item down the intelligence tiers and back up: this session (the owner's flagship model) frames the problem and answers the planner's checkpoints, a high-tier planner writes the Executor Plan, a medium-tier implementer executes it, a fresh high-tier reviewer audits the diff, and this session does the final read and gives a merge verdict. Trigger on 'cascade', 'tiered run', 'plan with opus execute with sonnet', 'you coordinate, opus plans'."
+description: "Run one item across model tiers with separate planning, implementation and independent review before a final verdict."
 allowed-tools: Bash(orca *) Bash(gh *) Bash(git fetch *) Bash(git status *) Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git rev-parse *) Bash(git worktree *) Bash(grep *) Bash(awk *) Bash(head *) Bash(wc *) Bash(xargs *) Bash(date *) Read Edit Write Skill Agent SendMessage AskUserQuestion PushNotification
 ---
 

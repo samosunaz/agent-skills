@@ -1,6 +1,6 @@
 ---
 name: plan
-description: Create a self-contained plan (human Brief + Executor Plan) through 5 interactive phases with forced human checkpoints. Writes to the GitHub Issue body. Use when planning a feature, refactor, or initiative before implementation.
+description: "Write a GitHub issue brief and Executor Plan with human checkpoints before implementing a feature or refactor."
 allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(gh *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(which *) Bash(printf *) Bash(test *) Read Write Edit Agent ExitPlanMode AskUserQuestion Skill
 ---
 

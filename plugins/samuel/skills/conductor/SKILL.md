@@ -1,6 +1,6 @@
 ---
 name: conductor
-description: "Drive the pipeline unattended phase-by-phase. Can bootstrap from an item id, drive setup→…→validate, and (in --ship mode) open a draft PR. Can be fired automatically by GitHub (schedule / issue-labeled) — see reference/automated-trigger.md. Trigger on 'conductor', 'run pipeline', 'run the pipeline unattended', overnight/autonomous runs paired with /goal."
+description: "Drive the pipeline unattended from a work item through validation. Use --ship for a draft PR. Supports overnight runs."
 allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git branch *) Bash(git rev-parse *) Bash(git worktree *) Bash(git status *) Bash(git add *) Bash(git commit *) Bash(git push *) Bash(gh *) Bash(bun *) Bash(npm *) Bash(pnpm *) Bash(node *) Bash(grep *) Bash(wc *) Bash(xargs *) Bash(test *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" gate *) Bash(printenv *) Bash(date *) Bash(cat *) Bash(ls *) Read Edit Skill Agent PushNotification ListAgents SendMessage
 ---
 

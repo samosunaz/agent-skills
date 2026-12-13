@@ -1,6 +1,6 @@
 ---
 name: session-handoff
-description: Create or resume handoff records for context compaction between sessions. Use when context is large, switching sessions, or resuming previous work.
+description: "Create or resume an Issue handoff record when compacting context or switching sessions."
 allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git status *) Bash(git merge-base *) Bash(git rev-parse *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" status *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" draft *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" journal *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" publish *) Bash(gh *) Bash(awk *) Bash(printf *) Read Write AskUserQuestion
 ---
 

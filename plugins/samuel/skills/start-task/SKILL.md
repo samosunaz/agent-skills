@@ -1,6 +1,6 @@
 ---
 name: start-task
-description: Pick a work item (GitHub Issue), create a branch, and resolve pipeline state. Use when a dev is ready to start implementing an item.
+description: "Start a chosen GitHub issue by creating a branch and resolving pipeline state."
 allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git branch *) Bash(git config *) Bash(git status *) Bash(git checkout *) Bash(git fetch *) Bash(git stash *) Bash(git rev-parse *) Bash(git worktree *) Bash(git merge *) Bash(git diff *) Bash(git log *) Bash(mkdir *) Bash(gh *) Bash(awk *) Bash(test *) Bash(printenv *) Bash(which *) Bash(orca repo *) Bash(orca worktree *) Bash(jq *) Read Write Edit EnterWorktree AskUserQuestion
 ---
 

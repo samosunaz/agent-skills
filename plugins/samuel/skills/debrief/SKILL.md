@@ -1,6 +1,6 @@
 ---
 name: debrief
-description: "Report the outcome of work that already landed — what it achieved in the owner's terms, whether any of it is visible and where to look, what was measured, and what comes next in the epic. Reads merged PRs and their issues; writes nothing. Trigger on 'debrief', 'what did we gain with this wave', 'tldr of what we shipped', 'is there a visual change', 'what is next in this epic'."
+description: "Explain what merged PRs achieved, where users can see it and what's next in the epic. Read-only. “Qué logramos”."
 allowed-tools: Bash(gh *) Bash(git branch *) Bash(date *) Read
 ---
 

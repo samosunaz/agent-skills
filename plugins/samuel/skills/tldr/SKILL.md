@@ -1,6 +1,6 @@
 ---
 name: tldr
-description: "Prose standard: rewrite a message to Simplified Technical English — one reading per sentence, no filler, no abstract jargon. Targets the last assistant message by default, or pasted text / a file path. Never touches code, commands, or quoted output. Trigger on 'tldr', 'bro', 'rewrite that', 'make it simple', 'less jargon', 'cut the filler', 'too verbose'."
+description: "Rewrite a message or document in plain technical English while preserving code and quotes. “Bro”, “hazlo simple”, “less jargon”."
 allowed-tools: Read
 ---
 

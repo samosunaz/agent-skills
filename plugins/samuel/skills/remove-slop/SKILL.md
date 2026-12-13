@@ -1,6 +1,6 @@
 ---
 name: remove-slop
-description: Remove AI-generated code slop from the current branch. Scans diff against base branch for unnecessary comments, defensive code, type hacks, and style inconsistencies introduced by AI tools.
+description: "Remove AI-generated clutter from a branch diff, including redundant comments, defensive code and type hacks."
 allowed-tools: Bash(git branch *) Bash(git diff *) Bash(git merge-base *) Bash(cat package.json) Bash(cat composer.json) Bash(cat go.mod) Bash(cat Cargo.toml) Bash(cat requirements.txt) Bash(cat Gemfile) Bash(ls node_modules/*) Read Edit Glob
 ---
 

@@ -1,6 +1,6 @@
 ---
 name: waves
-description: "Attended multi-issue coordinator: executes a set of pipeline:ready issues in parallel waves computed from GitHub's native blockedBy graph — one Orca worktree + worker per issue (Codex default, claude-conductor variant), draft PRs, human merge releases the next wave. Trigger on 'waves', 'launch waves', 'run the epic', 'run the epic in parallel', 'wave run'."
+description: "Run ready issues in parallel waves using GitHub dependencies and isolated Orca workers. Human merges unlock the next wave."
 allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(orca *) Bash(gh *) Bash(git fetch *) Bash(git branch *) Bash(git log *) Bash(git status *) Bash(jq *) Bash(sed *) Bash(tail *) Bash(head *) Bash(awk *) Bash(grep *) Bash(xargs *) Bash(test *) Bash(sleep *) Bash(date *) Bash(cat *) Bash(ls *) Read Edit Write Skill AskUserQuestion PushNotification ListAgents SendMessage Monitor
 ---
 

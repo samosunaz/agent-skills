@@ -1,6 +1,6 @@
 ---
 name: interrogate
-description: "Challenge unnecessary complexity and unsupported assumptions before reporting work complete. Run at implement Step 3, validate Step 2, iaas Simplify and coordinate C6. Preserve behavior and allow a no-change result. Trigger on 'interrogate', 'first principles', 'challenge this', 'is this really done', 'what can we delete', 'cuestiona esto', 'qué sobra'."
+description: "Challenge assumptions and unnecessary complexity before declaring work complete. Preserve behavior. “Qué sobra”, “first principles”."
 allowed-tools: Bash(git branch *) Bash(git diff *) Bash(git merge-base *) Bash(git log *) Bash(git status *) Bash(tail *) Read Edit Write Grep Glob AskUserQuestion
 ---
 

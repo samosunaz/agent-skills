@@ -1,6 +1,6 @@
 ---
 name: tdd
-description: "Write tests at the seams the plan declared, one behaviour per red-green cycle. Refuses to invent a seam the human never confirmed. Trigger on 'tdd', 'testing seams', 'write the tests'."
+description: "Write tests in red-green cycles at confirmed testing seams from the plan, one behavior at a time."
 allowed-tools: Read Edit Write Bash(git diff *) AskUserQuestion
 ---
 

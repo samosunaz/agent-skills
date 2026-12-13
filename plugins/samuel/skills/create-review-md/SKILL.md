@@ -1,6 +1,6 @@
 ---
 name: create-review-md
-description: "Generate a repo's schema-v1 REVIEW.md — deterministic evidence digest (repo type, gate signals, CI job names, validation/journal records, self-review history) + semantic derivation of repo-specific rules, cited per bullet. Existing REVIEW.md → --check conformance report only. Trigger on 'create review md', 'generate REVIEW.md', 'review overrides'."
+description: "Generate REVIEW.md rules from repo checks and review history. Check conformance if the file exists."
 allowed-tools: Bash(bash *) Bash(gh api *) Bash(gh pr create *) Bash(git *) Bash(awk *) Bash(test *) Read Write AskUserQuestion
 ---
 

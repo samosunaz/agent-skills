@@ -1,6 +1,6 @@
 ---
 name: api-request
-description: "Spec an endpoint a client needs from the backend, from the web frontend OR native mobile (iOS/Android) perspective. Output is an inline copy-paste block by default. Trigger on 'api request', 'i need an endpoint', 'request endpoint', 'spec for backend', 'new endpoint from front/mobile'."
+description: "Specify a new backend endpoint needed by a web or mobile client. “Necesito un endpoint para la app”."
 allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git status *) Bash(git config *) Bash(git merge-base *) Bash(grep *) Bash(gh issue *) Read Grep Glob Agent AskUserQuestion
 ---
 

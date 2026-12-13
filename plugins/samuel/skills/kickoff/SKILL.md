@@ -1,6 +1,6 @@
 ---
 name: kickoff
-description: "Initialize a new indie project: vision doc, MVP scope, tech decisions, initial task breakdown. Trigger on 'kickoff', 'new project', 'start project'."
+description: "Start a new indie project with a vision, MVP scope, technical choices and initial tasks."
 allowed-tools: Bash(gh *) Bash(which *) Bash(git branch *) Bash(git status *) Bash(ls *) Bash(awk *) Bash(head *) Read Write Agent AskUserQuestion
 ---
 

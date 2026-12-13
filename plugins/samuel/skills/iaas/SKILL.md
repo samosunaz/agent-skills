@@ -1,6 +1,6 @@
 ---
 name: iaas
-description: "Drive one item through Implement → [Audit → Address] × N → Simplify as chained headless phases, each with fresh context. The round ceiling comes from the plan's size chip or --rounds. Trigger on 'iaas', 'audit loop', 'run the audit rounds', 'implement audit address simplify'."
+description: "Implement a single item, run repeated audit and correction rounds in fresh contexts, then simplify. “Audit loop”."
 allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git branch *) Bash(git rev-parse *) Bash(git status *) Bash(git log *) Bash(git diff *) Bash(gh *) Bash(awk *) Bash(test *) Bash(date *) Bash(tail *) Bash(jq *) Bash(cd *) Bash(claude -p *) Bash(pgrep *) Read Write Edit Skill AskUserQuestion
 ---
 

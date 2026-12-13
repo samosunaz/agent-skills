@@ -1,6 +1,6 @@
 ---
 name: create-constitution
-description: "Ratify the repo's CONSTITUTION.md (3-5 non-negotiable principles, semver, governance) at v1.0.0. Optional — the pipeline degrades gracefully without it. Trigger on 'create constitution', 'ratify principles', 'initial constitution'."
+description: "Create the initial CONSTITUTION.md and ratify the repo's principles and governance at v1.0.0."
 allowed-tools: Bash(git config *) Bash(git rev-parse *) Bash(date *) Bash(test *) Bash(cat *) Read Write Edit AskUserQuestion
 ---
 

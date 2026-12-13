@@ -1,6 +1,6 @@
 ---
 name: coordinate
-description: "Coordinator mode for one task: own direction, decomposition and sign-off; hand every routine implementation to named Orca workers (Claude or Codex) launched with an explicit model and effort, a six-slot brief and a compact report contract; supervise without silent waits; integrate and verify in one checkout. Trigger on 'coordinate', 'coordinator mode', 'delegate this end to end', 'impersonate me', 'take it from here', 'herd'."
+description: "Coordinate Orca workers on one task, supervise implementation and integrate verified results in one checkout. “Herd”, “take it from here”."
 allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(orca *) Bash(gh *) Bash(claude auth status *) Bash(codex login status *) Bash(git fetch *) Bash(git status *) Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git merge *) Bash(git rev-parse *) Bash(git worktree *) Bash(jq *) Bash(grep *) Bash(awk *) Bash(sed *) Bash(head *) Bash(tail *) Bash(wc *) Bash(xargs *) Bash(test *) Bash(sleep *) Bash(date *) Bash(cat *) Bash(ls *) Read Edit Write Skill AskUserQuestion PushNotification ListAgents SendMessage Monitor
 ---
 
