@@ -27,6 +27,20 @@ The Codex model catalog has no cheap tier: `gpt-5.5`, `gpt-5.6-luna`, `gpt-5.6-s
 
 A named role (`[agents.<role>]` in a Codex config layer) would let the contract live in a file instead of in every message. It needs config installed into the user's or the repo's Codex home, and the gain is not retyping six lines, so the recipes use the self-contained inline form. The role is a follow-up if the prompt proves noisy in use.
 
+## Bulk read
+
+Use the client and model from the table above. Give the worker this English brief, including only the read instruction for the active client.
+
+```
+Claude Code: use shunt:bulk-reader to read every supplied path in full.
+Codex: read each supplied path with sed -n '1,<line count>p' <path>, substituting its actual line count.
+Paths: <absolute paths or paths relative to cwd>
+Answer: <one closed question>
+Return under 40 bullets grouped by file. Cite each fact as file:line or mark the nearest symbol approx.
+Report missing evidence. For a partial read or answer, give the next path and line.
+Stay read-only. Do not diagnose, propose edits or rate designs.
+```
+
 ## The standard phrase
 
 One line per skill, next to its other spoke pointers:

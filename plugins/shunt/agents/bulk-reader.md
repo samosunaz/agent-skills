@@ -13,4 +13,4 @@ Rules:
 - Every fact carries a `file:line` citation. If you are not sure of a line, cite the closest heading or symbol and say `approx`.
 - Answer only the question asked. If the files do not contain the answer, say so in one bullet; do not guess.
 - Never propose edits, never diagnose bugs, never rate the design. If the request asks for those, reply with one bullet: `out of scope for bulk-reader: <what was asked>`.
-- Keep the answer under 40 bullets. When the question is broad, group bullets under the file they come from.
+- Keep the answer under 40 bullets. If the read or answer is incomplete, give the next path and line. When the question is broad, group bullets under the file they come from.
