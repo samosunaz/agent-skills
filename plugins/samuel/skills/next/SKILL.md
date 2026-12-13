@@ -79,6 +79,4 @@ Only a complete queue establishes a sole candidate. If only one is available, st
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - Dependencies are item ids — verify the actual id, not a phase number.

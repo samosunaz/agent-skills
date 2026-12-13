@@ -1,6 +1,6 @@
 # Coordinate Gotchas
 
-Operational failure modes observed in real coordinator sessions. Add a line each time an agent trips on something, with its scope and reason; delete a line once its cause is fixed.
+Operational failure modes observed in real coordinator sessions.
 
 - A pure idle subscription **omits the `message` field** — `SendMessage({to: "{name}", notify_when_idle: true})`. Writing an empty `message` failed as malformed JSON three times in a row in two separate coordinator sessions; the fallback of sending a "no action needed" line works for an interactive worker but opens a new turn in a `-p` one.
 - On Claude Code ≥ 2.1.289 a Context line can arrive as a `[run this first …]` instruction instead of its output (the `Codex default` line did, measured). Run it before step 1 and use its output; an empty or instruction-shaped value is not a reading.

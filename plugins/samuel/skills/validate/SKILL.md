@@ -143,8 +143,6 @@ Both writes need the run's authority (`../../reference/process-records.md` § Au
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - The gate command comes from the plan's `Validation → Automated` line — if absent, the plan was incomplete; ask for it and note the gap.
 - `security_scan` is **repo-scoped** (`.claude/samuel.md`), never plan-scoped — don't look for it in the plan's Validation section, and don't let a plan override it.
 - A failing security scan computes into `Overall` exactly like a red gate: it is a FAIL, not a note. A missing field is a `SKIP` and weighs nothing.

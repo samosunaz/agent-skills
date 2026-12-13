@@ -54,8 +54,6 @@ Merging is the one outward action this skill performs, and the step-4 approval i
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - **Merge state was reported by the human because nothing polled it.** "merged", "already merged" typed 16+ times in two weeks while the session held a stale picture. `gh pr view {n} --json state,mergedAt` is the whole fix — poll it, never accept testimony, including your own memory of having merged.
 - **The most entangled PR goes last** — and once a branch is updated from base, the previous green check and its signature prove nothing about the new SHA. Re-run the gate and re-sign before merging that PR.
 - **`--delete-branch` on a stacked PR's base closes the child PR.** Measured once: the child closed the moment its base branch disappeared. Merge the base bare, let the host retarget the child, delete the branch later in the sweep.

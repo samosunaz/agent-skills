@@ -51,5 +51,3 @@ Think from first principles about what this change is trying to achieve, then in
 - **No new code.** This pass adds nothing — no helper to "clean up" the deletion, no abstraction to "make it simpler". If a simplification needs new code, it is not a simplification.
 
 ## Gotchas
-
-_Add a line each time Claude trips on something._

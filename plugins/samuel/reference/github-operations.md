@@ -644,8 +644,6 @@ For one issue or PR body, read `repos/{owner}/{repo}/issues/{n}` and start the p
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - **Never parse `git remote get-url`** for owner/repo. Use the configured `repo` from `.claude/samuel.md` with explicit `-R`.
 - `-R owner/repo` is mandatory on writes when a default isn't set; harmless when it is. When in doubt, pass it.
 - `gh issue edit --body` / `--body-file` **replaces the whole body**. Always include both marker sections — splicing one section means re-emitting the other unchanged.

@@ -38,8 +38,6 @@ Skills that emit diagrams reference this standard instead of embedding style rul
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - The palette is classDef-only — `%%{init}%%`/`themeVariables` are not blessed (GitHub forces its own theme).
 - The empirical base is a render canvas run against GitHub (a dedicated render-canvas PR against GitHub, branch `test/mermaid-render-check`). Re-run it against GitHub before changing any rendering assumption in the spoke.
 - No checkpoint line here on purpose: this skill is reference material, listed in `checkpoint-exclusions.txt`.

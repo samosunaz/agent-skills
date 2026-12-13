@@ -58,9 +58,13 @@ Use `!` backtick pattern to inject runtime data before the model reads the promp
 2. **No shell expansion in inline `!` commands.** The permission checker rejects shell substitutions and cannot decompose a subshell. Use flat commands with an echo fallback. Claude Code substitutes `${CLAUDE_SKILL_DIR}` before shell evaluation. Rule 4 permits this only for the exact `record.sh context` call and matching permission in `plugins/samuel/reference/pipeline-context.md`.
 3. **Every binary a command runs MUST appear in that skill's own `allowed-tools`.** Declare every binary in a pipeline (`Bash(wc *)` and `Bash(xargs *)`). `scripts/lint-skill-context.sh` enforces all rules, including over `template/SKILL.md`.
 
-### Gotchas Section (Evolving)
+### Gotchas
 
-Every skill has a `## Gotchas` section that grows over time. Add a line each time an agent trips on something, with its scope and reason, and delete the line when its cause is fixed: current models apply accumulated caution literally, so a stale `never` holds back routine work.
+Keep the `## Gotchas` heading in every skill, even when empty. Put only operational guidance under it. Keep maintenance instructions here.
+
+- Add a warning when the same input would cause a fresh session to repeat a verified failure. State when it applies, what to do and why. Leave isolated incidents and temporary conditions out.
+- Prefer fixing the cause or adding a regression check. Remove a warning when its cause is gone or the skill already covers it. Preserve any unique constraint.
+- When models change, retest model-specific advice on the original scenario before dropping it. Verify tool and platform limits separately.
 
 ### General Rules
 
@@ -71,5 +75,4 @@ Every skill has a `## Gotchas` section that grows over time. Add a line each tim
 - `allowed-tools` in frontmatter — declare every tool the skill needs.
 - **Subagents get no plugin base-dir at runtime** — inject reference content (e.g. a rubric) into the subagent's prompt; a relative path in an agent def won't resolve in the target repo.
 - **A script this repo ships to consumers is verified from the versioned install directory a marketplace produces, never from the checkout** — an identity derived from the path passes in the checkout and breaks on every real install (`plugins/cache/<marketplace>/<plugin>/<version>/`).
-- All skills must have `## Gotchas` — starts empty, grows with use.
 - **A role boundary is one `## Role boundary` paragraph with its reason** — never a caps header or a `What NOT to Do` list. Current models take the register literally, and a prohibition list anchors toward the failures it names.

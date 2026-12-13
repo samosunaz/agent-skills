@@ -281,8 +281,6 @@ Proceeding with current state.
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - Handoff doc must be self-contained — the resuming session has zero context from this one.
 
 ## Pipeline Integration

@@ -42,8 +42,6 @@ When the whole file is required (a diff under review, a config you must reproduc
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - Under auto mode the harness prefers `cat` over `Read`; both paths are gated, do not switch to `cat` to dodge a denied `Read`.
 - The hook fails open: no `jq`, a binary file, or malformed input all allow the read. A silent gate is not proof the file was small.
 - Hooks are session-wide: they fire inside subagents too. The script exempts `shunt:bulk-reader` by `agent_type`; any other agent (`Explore`, `samuel:implementation-analyzer`) is gated like the main thread.

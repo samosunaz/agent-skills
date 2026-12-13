@@ -51,7 +51,5 @@ One line per skill, next to its other spoke pointers:
 
 ## Gotchas
 
-_Add a line each time an agent trips on something._
-
 - Nothing in a Codex block may rely on `${CLAUDE_PLUGIN_ROOT}` or on a Claude-only frontmatter field (`allowed-tools`, `model`): Codex resolves neither.
 - `install-codex.sh` writes only `<repo>/.codex/`. It never touches `~/.codex`, so trusting the handler stays the human's step.

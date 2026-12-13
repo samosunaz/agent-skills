@@ -76,8 +76,6 @@ A new consumer references this file. It does not restate the rules; an unannotat
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - `none — repo has no test suite` is a verdict about the repo, not about the change. A repo with a runner never emits it, however small the change.
 - Prior art is a `file:line` citation, not a claim that a seam "is already tested" — the line is what makes the claim checkable.
 - The `e2e tier` line and this section describe different altitudes. A yellow tier's deterministic seam appears in both; a green tier implies nothing about unit seams.

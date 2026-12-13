@@ -71,8 +71,6 @@ Under `/samuel:conductor` (or headless): render Steps 1–3 and proceed without 
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - **Report-only** — `AUDIT: FAIL` gates nothing. A conductor/CI gate is a possible v2, after dogfood.
 - **`[OPT]` never counts toward the verdict** — informational, present-or-absent, not pass/fail.
 - **No `Write`/`Edit` in `allowed-tools`** — this skill never mutates the tree; fixes are normal changes.

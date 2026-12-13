@@ -97,8 +97,6 @@ Under `/samuel:conductor` (or headless CI, `GITHUB_ACTIONS=true`):
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - Quiz questions test behavior, not recall — a question answerable without understanding the change is a bug.
 - Enumerate findings/questions as `U1`/`Q1`, never `#{n}` — `#` autolinks on GitHub surfaces (§ Enumeration IDs, `reference/github-operations.md`).
 - Pass `-R {repo}` (Context) on every `gh` write; never parse `git remote`.

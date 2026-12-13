@@ -114,8 +114,6 @@ Next: /samuel:plan — decomposes the spec into a technical plan with phases.
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - WHAT and WHY only. Tech stack belongs in the plan doc, NOT here.
 - SC-### must be technology-agnostic. "API < 200ms" is wrong; "Users see results in < 1s" is right.
 - User Stories without `Independent Verification` are a smell. Rewrite to be independent or merge into a parent story.

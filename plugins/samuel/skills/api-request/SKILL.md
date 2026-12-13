@@ -80,8 +80,6 @@ Close with: `Spec {inline | issue #N} · platform {web|mobile} · {N} endpoints,
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - Default is **chat/inline** — do NOT comment on the Issue unless the user explicitly opts in at step 5.
 - Mermaid must be valid — declare every `participant` in sequence diagrams before use.
 - Check existing routes before proposing a new endpoint. Prefer reuse when they meet the requirements. Use `pattern-scanner` if the route search needs broader context.

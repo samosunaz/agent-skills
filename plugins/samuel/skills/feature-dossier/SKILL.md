@@ -156,8 +156,6 @@ It's **on-demand** and also **suggested at close**: `/samuel:validate` (Step 4, 
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - It's CANONICAL and living: in UPDATE never rewrite the changelog or delete intact sections — revise in place and add a row.
 - One capability = one dossier. If you arrive with a PR and the capability already exists, it's UPDATE, not a new file.
 - The dossier lives in the PRODUCT repo, not in this skills repo.

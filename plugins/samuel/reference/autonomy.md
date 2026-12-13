@@ -111,8 +111,6 @@ Before `attended-auto` existed, the third row named `/samuel:conductor` — a sk
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - `autonomous` is not a value the file may set. Only `/samuel:conductor` reaches that level, and only after its SAFETY GATE passes.
 - The level changes **which** branch of a checkpoint runs, never whether the checkpoint exists. Never delete a `**WAIT.**` block to implement a level — extend its parenthetical.
 - The chat line is not optional under `attended-auto`. A default taken silently is indistinguishable from a checkpoint that was never there, and the next reader has no way to tell which happened.

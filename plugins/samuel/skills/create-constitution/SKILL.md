@@ -89,8 +89,6 @@ Next:
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - CONSTITUTION.md lives at REPO ROOT, NOT in a gitignored local directory or `plugins/`. It's a versioned git artifact.
 - Initial version is 1.0.0. Not 0.1.0. Binding from creation.
 - 3-5 principles. If the user lists 8, push back: a constitution with 8 principles is the same as one with none — nobody remembers them.

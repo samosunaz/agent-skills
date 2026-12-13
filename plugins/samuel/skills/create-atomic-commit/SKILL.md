@@ -105,8 +105,6 @@ Ask: **"I plan to create [N] commit(s) with these changes. Shall I proceed?"** *
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - Commitlint config can live in `package.json` under `commitlint` key — not just dedicated files.
 - Hooks run by default when the repo declares one; `--no-verify` is for hook-less repos or an explicit request. A failing hook is output to show, not a reason to retry with `--no-verify`.
 - When on main, always suggest a branch BEFORE committing. Never commit directly to main.

@@ -63,8 +63,6 @@ Scoped per worktree: `orca tab create --url … --worktree name:X`, `orca snapsh
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - Codex blocks startup on its "Update available" dialog with **Update now** preselected; `tui-idle` returns while it is up. Read the tail; send `2`.
 - oh-my-zsh `dotenv` + a copied `.env` eats the first keystroke of Orca's injected startup command; pre-append the worktree path to `~/.oh-my-zsh/cache/dotenv-disallowed.list` before create.
 - Orca workspaces live outside direnv scopes that export `GH_CONFIG_DIR`; export it inline in the worker command and verify `gh auth status` from inside an Orca terminal.

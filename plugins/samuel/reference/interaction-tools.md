@@ -69,8 +69,6 @@ comm -23 <(find plugins -name SKILL.md | sort) \
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - **Not in autonomous runs.** `/samuel:conductor` records and proceeds; it never opens a question dialog.
 - `TodoWrite` is **not** the progress tool anymore — disabled by default since Claude Code v2.1.142, replaced by the `Task*` family. Naming it in a new skill dates the skill on day one.
 - `preview` is single-select only, and it's for comparing artifacts (mockups, snippets), not for dressing up a preference question.

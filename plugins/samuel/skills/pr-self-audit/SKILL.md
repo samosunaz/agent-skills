@@ -208,8 +208,6 @@ Projects can create a `REVIEW.md` at the repo root to customize review behavior;
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - **Match the pass marker with `startswith` on the prefix.** `contains("<!-- samuel:review-pass -->")` matches nothing: the real marker carries `P=` and `findings=` inside it, so the closed form never appears in any body.
 - **The `samuel:run` metadata block is a separate block, appended after the pass marker — never merged into it.** The pass marker's `startswith` match only works while its exact prefix opens the body; folding run metadata into the same HTML comment would silently break that match (`../../reference/github-operations.md` § Run metadata).
 - **A repeat review with no scope line lies by omission.** "No findings" reads as "I reviewed everything" when the pass only looked at a delta. The line is mandatory whenever `P` > 1.

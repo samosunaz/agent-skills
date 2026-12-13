@@ -109,8 +109,6 @@ When the founder commits a bet, hand it to the pipeline: `gh issue edit {n} -R {
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - Discovery ≠ delivery: never write an Executor Plan here. A bet is a mini-brief; the plan is `/samuel:plan` after promotion.
 - Don't invent market demand or revenue numbers — that's the founder's context. Surface options, ask, weight their signal.
 - Don't re-propose committed work (`pipeline:*`) or duplicate standing `roadmap:*` bets — revise in place.

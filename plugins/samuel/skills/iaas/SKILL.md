@@ -77,8 +77,6 @@ Capture cost, turns and tokens from each runtime (Claude `stream-json` result). 
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - **The audit must not share context with the implementer.** Launch it as its own process, never as a continuation — an auditor that watched the code being written reviews the reasoning, not the diff. Same doctrine as `/samuel:validate` Step 2.5, at process scale instead of subagent scale.
 - **An empty phase return is indistinguishable from a clean one.** Rule 4 exists because both print nothing; the branch's commit count is what separates them.
 - **An auditor that only reads misses what an auditor that runs finds.** On the same frozen diff, the primary model read-only declared source order clean; the same model allowed to execute broke it with one case. Execution is part of the audit contract from round 1, not from round 2.

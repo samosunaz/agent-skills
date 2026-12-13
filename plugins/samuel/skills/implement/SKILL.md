@@ -138,8 +138,6 @@ Create a handoff only at a phase boundary, and only when the harness has emitted
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - The journal is an **Issue record** drafted in private scratch — Write/Edit `journal.md`, sync it at phase close. Never commit it.
 - There is no per-step "Done" status — progress is the AC checkboxes + journal. The work item closes via the PR's `Closes #N`, not here.
 - Checking an AC replaces the whole Issue body — re-emit both marker sections.

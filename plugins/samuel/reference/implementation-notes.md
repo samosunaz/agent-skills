@@ -216,8 +216,6 @@ Issue search sees comment records (fallback or legacy) and may not index artifac
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - The journal is a **process record**, never a committed file — `Write` the stub to the scratch `journal.md`, `Edit` to append, sync at phase close.
 - Doc-level state (Status, Counters, Flags) lives in the **body callout** — it is canonical. There is no external tag.
 - Post the journal at every phase close, so a resuming/headless session reads it. Scratch that was never posted is invisible to the next session.

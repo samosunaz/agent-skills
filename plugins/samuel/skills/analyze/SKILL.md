@@ -182,8 +182,6 @@ If yes, for each top finding (CRITICAL → HIGH) prepare: the quoted current tex
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - STRICTLY read-only. Never call `Edit`, `Write`, `gh issue edit`. Output is a report.
 - Constitution violation severity is automatic CRITICAL. Don't downgrade based on subjective judgment.
 - Coverage gaps where an SC requires buildable work (perf test, security audit, observability) are HIGH, not LOW.

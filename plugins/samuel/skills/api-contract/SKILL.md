@@ -79,8 +79,6 @@ Close with: `Contract {inline | issue #N} · consumers {web|mobile|both} · {N} 
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - Default is **chat/inline** — do NOT comment on the Issue unless the user explicitly opts in at step 5.
 - Nullability is not cosmetic for mobile — Swift/Kotlin crash on a null where the contract said non-null. Read the actual Resource/serializer, don't guess from the migration.
 - Form Request / validator rules are the source of truth for validations, not controller comments.

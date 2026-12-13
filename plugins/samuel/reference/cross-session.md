@@ -120,8 +120,6 @@ Do not try to make a refused message more persuasive. A peer that refuses is wor
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - The inbound default **holds** messages sent to a bypassing session by a non-bypassing one, and a `-p` worker can never clear the hold. Without `--settings '{"crossSessionInbound":"accept"}'` at launch the channel silently does not exist.
 - Bare mode binds no inbox socket — such a worker is invisible to `ListAgents` and unreachable, with no error anywhere.
 - Container and host cannot reach each other; the roster is built from files on disk, not from the network.

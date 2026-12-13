@@ -52,8 +52,6 @@ Launching this skill is the explicit grant — and its limit:
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - On Linux outside Orca-managed terminals the binary is `orca-ide` — bare `orca` is the GNOME screen reader.
 - Orchestration is namespaced by a **Run** (Orca ≥ 1.4.205): unbound, `task-list` and every other orchestration command return `ok:false` with `error.code: "run_required"` and exit code 0. That is orchestration **on and unbound**, not off — P0 binds one with `run-use --id` or `run-create --objective "waves-{repo}-{date}"` (`--objective` is the name; there is no `--name`) before P2 creates a single task.
 - Auto mode's permission classifier denies `orca orchestration run-create`, so a session that needs a new Run cannot bind one itself. Surface it at the WAVE PLAN checkpoint as a choice — the human runs the bind themselves in bash mode, or the run switches to the Agent-subagent engine, which loses the Orca mirror, `worker_done`, `check --wait` and the card status. Never swap engines silently.

@@ -52,8 +52,6 @@ Read them before writing and check your own diff against them before declaring g
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - Running the suite goes through the permission prompt: the runner command is per-repo (`bun test`, `php artisan test`, `pytest`) and cannot be enumerated in `allowed-tools`. Same as how `/samuel:implement` runs a repo gate.
 - The emission verdict is about the repo, not the change: a repo with a runner never emits `none`, however small the diff.
 - This skill has no `## Context` block on purpose — it needs no runtime injection, which also keeps it outside `bun run check:context`.

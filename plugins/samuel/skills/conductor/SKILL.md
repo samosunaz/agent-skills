@@ -122,8 +122,6 @@ Stamp each authorized narrative, hard-stop or assumption comment with a `samuel:
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - Refuse on a *local* `main`/non-worktree checkout — isolation is non-negotiable. The one exception is a CI runner (`GITHUB_ACTIONS=true` + non-main branch), which is equivalent isolation (`../../reference/automated-trigger.md`).
 - Review mode never pushes or opens PRs. Ship mode opens a **draft** PR only, never merges, never a ready PR.
 - Ship mode requires `record.sh gate` → `result=go`: a verified, exactly **`PASS`** validation (gate green + no reviewer Blocker) for the current `HEAD` and merge-base on a clean checkout — don't open a PR off an unverified/red gate, a stale or legacy record, or an unresolved reviewer Blocker.

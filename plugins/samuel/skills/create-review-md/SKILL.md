@@ -67,8 +67,6 @@ Under `/samuel:conductor` (or headless `/goal`): Steps 1 (GUARD) and 2 (EVIDENCE
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - GUARD stops on an existing REVIEW.md by design — an existing file gets a conformance report, never a silent overwrite.
 - `review-md.sh` never writes `REVIEW.md` itself — only `Write` does, after the DERIVE checkpoint, so the evidence-citation gate stays meaningful.
 - Solo evidence ≠ team evidence: recurrence across features is the signal. One validation-record Blocker is an incident; the same category in three features is a rule.

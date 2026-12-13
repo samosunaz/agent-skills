@@ -170,8 +170,6 @@ Keep the report to **1-3 sentences** max if changes are minor.
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - Type casts with explanatory comments (`as X // reason`) are intentional — don't remove them.
 - Reading the full file (not just diff) is critical to understand existing style before flagging inconsistencies.
 - Some projects intentionally use `@ts-expect-error` with explanations — check before removing.

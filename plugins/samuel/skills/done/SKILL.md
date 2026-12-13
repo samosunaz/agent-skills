@@ -261,8 +261,6 @@ Next: /samuel:next
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - Don't manually `gh issue close` — `Closes #N` in the merged PR does it. Manually closing orphans the PR link.
 - The PR's TL;DR is not a copy of the Issue's. The Issue's was written before the work; this one reports what the work actually did — including where it diverged.
 - On an autonomous `--draft` run the TL;DR matters more, not less: it's the only part of a PR nobody watched being written that a human is guaranteed to read.

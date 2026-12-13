@@ -80,8 +80,6 @@ A `.claude/samuel.md` whose `tracker` key is anything other than `github` is a *
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - `gh` needs `repo` (owner/name) explicitly — the SSH alias breaks origin parsing. See `github-operations.md`.
 - No `gh` available or unauthenticated: stop and tell the user to install/auth `gh`. There is no offline tracker fallback (ADR 0002) — offline work continues on the branch; item state syncs when back online.
 - Keep `repo` in `.claude/samuel.md` so pre-pickup skills and pipeline skills target the same repository.

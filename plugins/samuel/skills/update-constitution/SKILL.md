@@ -118,8 +118,6 @@ Next:
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - Ratified date NEVER changes after creation. Only Last Amended moves.
 - MAJOR bumps are real breaking changes — don't downgrade to MINOR to feel safer.
 - PATCH is only for typos/wording with NO semantic shift.

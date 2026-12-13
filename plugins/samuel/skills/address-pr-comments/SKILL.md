@@ -221,8 +221,6 @@ On **1** (or `--watch`), run `gh event listen --resource {pr_url} --event com.gi
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - REST `pulls/{n}/comments` is inline-only; top-level comments are under `issues/{n}/comments`. Fetch both or you'll miss half the feedback.
 - **The `samuel:run` metadata block is a separate block, appended after `<!-- samuel:address-pass -->` — never merged into it.** The pass marker's `contains` match depends on that exact closed form appearing intact in the body (`../../reference/github-operations.md` § Run metadata).
 - `resolveReviewThread` needs the GraphQL node `id`, not the REST numeric `databaseId`.

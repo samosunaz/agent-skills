@@ -68,8 +68,6 @@ For `codex-only`, use the role and escalation table in `../../reference/model-ro
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - The owner relayed a planner's checkpoints to a second session by copy-paste — twice in one evening, and in four sessions over a month — to get the top tier's opinion. Step 2 exists so that traffic never touches the human.
 - A plan reviewed by the top tier before code existed changed direction on three of four items in one run: a delivery model that measurement showed was the reinvented wheel, a dependency order that was inverted, and a protection the plan deleted with nothing in its place. None of the three would have been caught by reviewing the diff.
 - Two of two fast, clean audits ("no findings" in under three minutes) sat on diffs that carried a real state bug; the coordinator's own read caught both. A clean audit closes the round, never the review.

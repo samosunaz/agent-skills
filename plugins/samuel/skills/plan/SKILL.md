@@ -115,8 +115,6 @@ Every issue body this skill writes, on create or rewrite, and every Issue commen
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - The Executor Plan must be **decisive** — no "figure out X" / "the existing helper". Replace every dangling reference with a concrete `file:line`, or it can't run unattended.
 - Editing the body replaces it — re-emit the Brief section verbatim when you fill the plan section. That includes the TL;DR block: it sits inside the brief markers and has none of its own, and the record index lines (`> **{Kind} record:** …`) at its end (`../../reference/process-records.md` § Index and source). A dropped line stops every read with `index missing` and the exact line to restore (§ Recovery).
 - A TL;DR written from the chat instead of from the finished plan drifts from it silently — write it last, reading the plan, not your memory of the conversation.

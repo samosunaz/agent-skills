@@ -66,8 +66,6 @@ Sentence-level rules (one idea per sentence, active voice, no filler, no ambiguo
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - Dropping a risk to stay short is the failure this skill exists to prevent. Shorten the wording, never the list.
 - "Internal only" is not a drawer for the uncomfortable items. A fix belongs there only when nothing changes for any person. If it changes who can do what, or what someone sees, it is a flow step, a risk, or a decision.
 - Not every finding is a decision. A finding with one obvious fix is a risk and its fix. A decision is a choice the owner has to make between options.

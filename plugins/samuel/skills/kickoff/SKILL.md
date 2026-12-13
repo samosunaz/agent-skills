@@ -159,8 +159,6 @@ Seeding is where the TL;DR earns the most: a fresh backlog is a dozen issues nob
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - Write `.claude/samuel.md` BEFORE seeding work — every later skill resolves `repo` from it.
 - `gh repo set-default owner/name` once, so issue/PR commands work behind the SSH-alias origin. Create labels before the first `gh issue create`.
 - `--labels`/`--label` are comma-separated, no spaces: `"type:feat,priority:high,pipeline:triage"`.

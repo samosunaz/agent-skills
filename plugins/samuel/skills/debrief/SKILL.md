@@ -58,8 +58,6 @@ The prose obeys `/samuel:tldr`. An empty section is one line, not a heading with
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - **The three questions travel together.** Measured over 30 days: 41 of 109 sessions, 102 turns, always "what did we gain / is it visible / what's next". Answering one and waiting to be asked the other two is the failure this skill removes.
 - **"Visible" is the question a plain summary skips.** An internal refactor reported with enthusiasm reads as progress the owner then cannot find on screen. "Nothing visible" is a complete and correct answer — say it in those words when it is true.
 - **A PR title is testimony.** It says what the author set out to do, and a draft carries the same title as a merged PR. Read `state`, `mergedAt` and the diff before writing a verb in the past tense.

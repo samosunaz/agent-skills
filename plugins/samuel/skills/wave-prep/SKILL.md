@@ -53,8 +53,6 @@ Launching this skill grants exactly one write: `blockedBy` edges the human appro
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - File overlap is not a dependency — declaring edges from co-location serializes work that could run in parallel and pollutes the graph waves trusts. Soft conflicts are for the human's eyes.
 - GitHub does not reject dependency cycles — a cycle written here deadlocks waves' dispatch (no issue ever unblocks). Check the union graph at EDGE PLAN, before any write.
 - Exclude and report issues whose blocker list remains incomplete after the adapter's count check, because a missing edge can invalidate the cycle check.

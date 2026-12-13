@@ -47,8 +47,6 @@ Three passes, one run, one report: `/samuel:interrogate` deletes what should not
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - The owner re-typed "the same run, not two separate ones" across 21 sessions. Splitting the chain is not a smaller version of it: each half re-reads the whole diff and the second half re-litigates the first half's calls.
 - Native `/simplify` deadlocked twice waiting on reviewer sub-agents it had launched in the same turn, and the fix regressed once when the "end the turn after launching them" line was dropped from a dispatch. That line belongs in **every** dispatch, not just the first.
 - Seven simplify briefs went into ONE checkout inside 47 minutes — concurrent writers on a single tree. One worktree per run, and a live-run check on the branch before any dispatch.

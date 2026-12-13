@@ -57,8 +57,6 @@ Measured over thirty days of one owner's sessions: a single premise was re-argue
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - **A correction the human makes twice is a missing premise, not a misunderstanding.** One premise was argued in 5 sessions across three weeks before anyone wrote it down; the owner asked mid-argument whether a place to burn it in even existed, and five hours later a different session ran the same argument from scratch. Offer this skill at the second correction, not the fifth.
 - **Whatever is committed reads as canonical.** Test data, sample fixtures and seed content sitting next to real code get frozen by the next agent's tests and guardrails unless a file that agents load says they are disposable.
 - **A premise written only into a session's memory is invisible.** Every other session, every worker and every other engine starts from disk; a memory note helps exactly one session — the one that wrote it.

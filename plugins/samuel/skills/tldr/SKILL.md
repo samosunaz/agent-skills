@@ -82,8 +82,6 @@ It does NOT apply to: code, commit subjects (Conventional Commits owns those), t
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - `/samuel:tldr` with no argument targets the assistant's last message, not the user's.
 - The TL;DR block is a synthesis written **last**, so it is the one surface where the STE pass runs on text you just wrote yourself. Composing it first and rewriting it later produces a restated title, not a compression.
 - Protected spans include output quoted from another agent. Rewrite the prose around a Codex answer, never the answer itself.
