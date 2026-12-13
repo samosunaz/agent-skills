@@ -1,6 +1,6 @@
 # 0002. Single tracker — GitHub only; backlog demoted to local disector
 
-- **Status**: accepted — amended 2026-08-06 (see [Amendment](#amendment-2026-08-06))
+- **Status**: accepted — amended 2026-08-06 (see [Amendment](#amendment-2026-08-06)) and 2026-12-13 (see [Amendment](#amendment-2026-12-13))
 - **Date**: 2026-07-12
 
 ## Context
@@ -38,6 +38,13 @@ The disector carve-out is retired too. In the month since this ADR, no run ever 
 - Backlog.md is out of the pipeline entirely. `plugins/samuel/reference/backlog-operations.md` is deleted; the two pointers to it above are historical.
 - `implement` no longer declares `Bash(backlog *)` or the `mcp__backlog__*` tools.
 - The Decision section stands unchanged otherwise — GitHub remains the only source of truth, and the committed layer (Brief + Executor Plan, journal, `validation.md`) is still where durability lives.
+
+## Amendment (2026-12-13)
+
+Process records leave the tree. The spec, journal, validation report and handoff are marked comments on the item's Issue (`plugins/samuel/reference/process-records.md`), and no skill commits them. The "universal layer" bullet above and the 2026-08-06 amendment's last bullet are historical for those records: the committed layer is now ADRs, dossiers and the substrate files, and the Brief + Executor Plan stay in the Issue body.
+
+- `feature_dir` is gone from the task-context contract. Records committed under `docs/features/` before this amendment are read from Git history, never reposted.
+- `/samuel:done` accepts a validation record only for the item and the `HEAD` it is about, so a stale or missing verdict stops the close instead of warning.
 
 ## References
 

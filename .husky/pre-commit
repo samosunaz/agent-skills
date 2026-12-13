@@ -27,3 +27,10 @@ if ! bun run check:run-metadata; then
   echo "Fix the reported coverage or exclusion errors before committing."
   exit 1
 fi
+
+if ! bun run check:records; then
+  echo
+  echo "Process-record contract check failed."
+  echo "Spec, journal, validation and handoff records belong on the Issue, never in the tree."
+  exit 1
+fi

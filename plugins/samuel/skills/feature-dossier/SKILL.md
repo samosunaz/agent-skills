@@ -22,7 +22,6 @@ Generate and maintain a **living dossier** per platform capability: enriched mar
 - Catalog present: !`test -d docs/product && echo "present" || echo "absent"`
 - Existing dossiers: !`ls docs/product 2>/dev/null || echo "NO_CATALOG"`
 - Feature: !`awk -v k=feature_slug -v d=NO_FEATURE 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_FEATURE"`
-- Feature dir: !`awk -v k=feature_dir -v d=NO_DIR 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_DIR"`
 
 ## Critical Rules
 
@@ -65,7 +64,7 @@ Generate and maintain a **living dossier** per platform capability: enriched mar
 
 **Goal**: gather the real state of the capability. Priority: pipeline artifacts → git → live code.
 
-1. **Pipeline artifacts** (in `{feature_dir}` — `docs/features/<slug>/`): read the **Brief + Executor Plan** of the work item (Issue body via `gh issue view`), `spec.md` if present, `implementation-notes.md` (D/V/T/Q decisions), `validation.md`. Also recorded decisions (Issue comments) and any ADRs in `docs/decisions/` touching this capability.
+1. **Pipeline artifacts** (on the work item's Issue, `gh issue view --json body,comments`): the **Brief + Executor Plan** in the body, and the latest `samuel:spec`, `samuel:journal` (D/V/T/Q decisions) and `samuel:validation` records (`../../reference/process-records.md`). Also recorded decisions (Issue comments) and any ADRs in `docs/decisions/` touching this capability. Older items may hold these as files in Git history instead (§ Recovery there).
 2. **Git / releases**: `gh pr view`, `git log` of the feature range, `gh release view` if applicable — for key PRs and the changelog.
 3. **Live code — sub-agents** (retrievers, not analysts; spawn the ones the gaps left by steps 1-2 call for, in a **single message**):
 
@@ -149,7 +148,7 @@ Pending:
 
 It's **on-demand** and also **suggested at close**: `/samuel:validate` (Step 4, doc impact) and `/samuel:done` recommend creating/updating the dossier when a change alters product behavior. It never runs on its own — the user always triggers it.
 
-**Storage (don't confuse with the task's feature_dir):** the dossier lives in the **global product catalog** (`docs/product/<slug>/README.md`), versioned by *capability* — NOT in `docs/features/<task-slug>/` (that's task process: journal/validation). A capability evolves across many tasks; that's why it's global. Full map: `reference/tracker.md` (Storage map).
+**Storage (don't confuse with the task's process records):** the dossier lives in the **global product catalog** (`docs/product/<slug>/README.md`), versioned by *capability* — NOT on the task's Issue (that's task process: journal/validation). A capability evolves across many tasks; that's why it's global. Full map: `reference/tracker.md` (Storage map).
 
 **Close:**
 - **Interactive**: you run the dossier on the task branch → it's **committed and rides the same PR** (code + docs merge atomically), along with the README/CLAUDE.md pointer.

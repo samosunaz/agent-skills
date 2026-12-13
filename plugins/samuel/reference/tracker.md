@@ -47,26 +47,26 @@ When `repo` resolves to `NO_REPO`, ask once and persist the answer to `.claude/s
 
 ## Storage map — three axes, three homes
 
-Committed artifacts live by **scope**, not lumped under one dir. Three orthogonal axes:
+Artifacts live by **scope**, not lumped under one dir. Three orthogonal axes:
 
 | Axis | Answers | Home | Lifetime |
 |---|---|---|---|
-| **Work** (per task) | "how I built *this*" | `feature_dir` — `docs/features/<slug>/` | local; historical after merge |
+| **Work** (per task) | "how I built *this*" | the item's Issue — marked process records (`reference/process-records.md`) | the Issue timeline; never in the tree |
 | **Architecture** (chronological) | "why we decided *X*" | `docs/decisions/NNNN-slug.md` (ADRs) | durable, git-versioned, supersedible |
 | **Product** (per capability) | "what *Y* does & how it works" | `docs/product/<capability>/README.md` (dossiers) | living, spans many tasks |
 
-The rule that keeps them apart: **task-scoped → `feature_dir` (or an ephemeral Issue comment); project-scoped → a global committed collection.** A decision or capability that outlives the task does **not** go under `features/<task-slug>/` — that buries it where no other task can find it.
+The rule that keeps them apart: **task-scoped → the item's Issue; project-scoped → a global committed collection.** A decision or capability that outlives the task does **not** stay in a task's comments — that buries it where no other task can find it.
 
-- `feature_dir` holds **process** artifacts: the journal (`implementation-notes.md`, schema in `reference/implementation-notes.md`), validation. Derive it from `task-context.md`; never re-type it. (The Issue body holds the Brief + Executor Plan.)
+- The Issue holds **process** artifacts: the Brief + Executor Plan in its body, and the spec, journal (schema in `reference/implementation-notes.md`), validation report and handoff as marked comments (`reference/process-records.md`). None of them is committed.
 - `docs/decisions/` holds **ADRs** — the durable decision index. Format: `github-operations.md`.
 - `docs/product/` holds **dossiers** — one per capability, versioned. Owned by `/samuel:feature-dossier`.
 - `CLAUDE.md` (root / module / `.claude.local.md`) holds **operating guidance for agents** — project-wide gotchas, discovered commands, config/env quirks, conventions or re-architectures that change *how* future sessions work here.
 - `README.md` holds the **human front door** — what the project is, how to install / configure / run / use it. Structure + philosophy + promotion filter: `reference/readme-guidelines.md`.
 - `REVIEW.md` / `CONSTITUTION.md` (root) hold the **substrate rules** — reviewer overrides (schema v1) and non-negotiable principles. The pipeline reads them at its gates. At close, `/samuel:done` may *propose* a REVIEW.md bullet on the branch; constitution amendments always route through `/samuel:update-constitution` (semver + Sync Impact Report), never a drive-by edit.
 
-Each home answers a different question: an ADR records a *decision* (why), a dossier describes a *capability* (what), `CLAUDE.md` *instructs the agent* (how to work here), `README.md` *onboards a human* (how to start), `REVIEW.md`/`CONSTITUTION.md` *bind the reviewer and the pipeline* (what may not slip). `/samuel:done` scans the journal + session at close and proposes promotions to the right home (forced checkpoint, never auto-edit; autonomous runs only list candidates).
+Each home answers a different question: an ADR records a *decision* (why), a dossier describes a *capability* (what), `CLAUDE.md` *instructs the agent* (how to work here), `README.md` *onboards a human* (how to start), `REVIEW.md`/`CONSTITUTION.md` *bind the reviewer and the pipeline* (what may not slip). `/samuel:done` scans the journal record + session at close and proposes promotions to the right home (forced checkpoint, never auto-edit; autonomous runs only list candidates).
 
-What stays in the tracker (never a file): **ephemeral, task-scoped** signals — status labels, the Brief + Executor Plan (Issue body), task-level decision comments, the validation-summary comment. The durable layer is always committed to the repo.
+What stays in the tracker (never a file): **task-scoped** state — status labels, the Brief + Executor Plan (Issue body), task-level decision comments, and the process records. The durable layer is always committed to the repo.
 
 **Discovery (the roadmap)** also lives in the tracker: bets are `roadmap:now|next|later` issues — *they* are the SoT for "what to build next" (mutually exclusive with `pipeline:*` on an issue; committing a bet swaps `roadmap:*` for `pipeline:triage`). An optional `docs/product/ROADMAP.md` is a **projection** regenerated from those issues, never the source. Owned by `/samuel:roadmap`; mindset in `reference/product-ownership.md`.
 
@@ -78,7 +78,7 @@ A `.claude/task-context/{item}.md` (or `.claude/samuel.md`) whose `tracker` key 
 
 1. Resolve `repo` + `item` from `.claude/task-context/{item}.md` (or `.claude/samuel.md` pre-task) — surface them in `## Context`.
 2. Open `reference/github-operations.md` for the exact `gh` invocation.
-3. The *process* (plan → implement → validate → done, human checkpoints, the committed journal) is the pipeline's; the adapter only says where state lives.
+3. The *process* (plan → implement → validate → done, human checkpoints, the journal record) is the pipeline's; the adapter only says where state lives.
 
 ## Gotchas
 
@@ -87,4 +87,4 @@ _Add a line each time Claude trips on something._
 - `gh` needs `repo` (owner/name) explicitly — the SSH alias breaks origin parsing. See `github-operations.md`.
 - No `gh` available or unauthenticated: stop and tell the user to install/auth `gh`. There is no offline tracker fallback (ADR 0002) — offline work continues on the branch; item state syncs when back online.
 - Don't store `repo` only in `task-context.md` — pre-task skills (`next`, `kickoff`) need it from `.claude/samuel.md`.
-- The journal and `validation.md` are **committed files** — a skill that writes them into the tracker is wrong. Files are the durable layer; the tracker holds only ephemeral, task-scoped state.
+- The spec, journal, validation report and handoff are **Issue records**, never committed files. A skill that writes one into the tree is wrong: the tree holds only what outlives the task (`reference/process-records.md`).

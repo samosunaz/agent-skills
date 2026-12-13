@@ -35,7 +35,7 @@ Alternatives considered. **Stay non-conformant** — the two clients we actually
 **Costs / accepted trade-offs:**
 - **Breaking for external path references.** Anything pointing at `plugins/samuel/skills/<group>/<name>/` breaks; skill invocation does not. Shipped as `feat(plugins)!`, which takes the repo to 4.0.0.
 - The group taxonomy now lives only in prose, so it can drift from the directory listing. Accepted: it is a reading aid, and a wrong one is a documentation bug, not a load failure.
-- Committed feature artifacts under `docs/features/` keep the old paths. They are a record of what was true when written and were left alone.
+- Committed feature artifacts under `docs/features/` keep the old paths. They are a record of what was true when written and were left alone. (They were later removed from the tree; `plugins/samuel/reference/process-records.md` § Recovery reads them from Git.)
 - The reference adoption in `lizos-music/agent-skills` (ADR 0008 there) was unmerged when this landed. If its review changes the pattern, this repo inherits the divergence — knowingly.
 
 ## References

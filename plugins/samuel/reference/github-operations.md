@@ -56,7 +56,7 @@ Size chip on an Issue doubles as a split signal: **S** = 1–2 files, local, no 
 - **Restating the title.** The reader just read it. Add the thing the title couldn't fit.
 - **Listing files or steps.** That's the Executor Plan / the diff, two scrolls down.
 - **Opening with "This PR implements…" / "This issue seeks to…".** Start at the change itself.
-- **Writing it first.** It's a *synthesis*: compose the body, then compress downward. On a PR that means after the journal and `validation.md` are read, not before.
+- **Writing it first.** It's a *synthesis*: compose the body, then compress downward. On a PR that means after the journal and validation records are read, not before.
 - **A `Caveat:` that needs two lines.** That's not a warning, that's an unscoped item — split it or plan it.
 
 No HTML marker of its own: on an Issue it's the first block *inside* `<!-- samuel:brief -->`, on a PR it's the first block of the body. Skills that splice a section already carry it along verbatim.
@@ -273,7 +273,7 @@ After reusing a local branch and setting its upstream, compare it with `origin/{
 - Diverged: stop and report. Never reset.
 - Ahead or equal: keep it.
 
-`feature_slug` and `feature_dir` come from the `docs/features/<slug>/` directory the branch already adds: the first path segment after `docs/features/` in `git diff --name-only origin/{default}...origin/{branch} -- docs/features/`. Only when it adds none is the slug derived from the title.
+`feature_slug` comes from the resumed branch name: the part after `{item}-` in `{type}/{item}-{slug}`. Only when the name has no such part is the slug derived from the title. The item's process records are already on the Issue (`process-records.md`), so a resume needs no files from the branch.
 
 ### Link: create the remote branch through the issue
 
@@ -311,7 +311,7 @@ A cold agent gets **everything** from one call — no branch, no path, no chat h
 ```bash
 gh issue view N -R owner/repo --json number,title,body,labels,comments
 ```
-The `body` contains Brief + Executor Plan. The `comments` contain recorded decisions, `Upstream decision` impact notices (§ Blast radius), and the validation summary. This single command is the contract that makes issue-as-SoT work for headless pickup — `comments` is part of it, not an extra.
+The `body` contains Brief + Executor Plan. The `comments` contain recorded decisions, `Upstream decision` impact notices (§ Blast radius), and the process records — spec, journal, validation, handoff (`process-records.md`). This single command is the contract that makes issue-as-SoT work for headless pickup — `comments` is part of it, not an extra.
 
 ### Create a work item
 
@@ -362,7 +362,7 @@ AC live as a task-list in the Brief. To check one, fetch the body, flip `- [ ]` 
 
 GitHub has no native durable-decision index — Issue comments die when the Issue closes. So route decisions by **how long they matter**:
 
-1. **Sub-threshold** (D/V/T/Q) → the committed **journal** `{feature_dir}/implementation-notes.md` (Read/Edit/Write directly). Schema: `reference/implementation-notes.md`.
+1. **Sub-threshold** (D/V/T/Q) → the **journal** record on the Issue, drafted in scratch and posted at phase close. Schema: `reference/implementation-notes.md`; record contract: `reference/process-records.md`.
 2. **Task-level** (plan-reality mismatch, an approach pivot inside the task) → an **Issue comment**, visible in the timeline and folded into the PR body by `/samuel:done`:
    ```bash
    gh issue comment N -R owner/repo --body "**Decision (phase: {phase}):** {what} — **Why:** {why}."
@@ -393,13 +393,13 @@ GitHub has no native durable-decision index — Issue comments die when the Issu
 
 Number sequentially (`0001-…`); the `docs/decisions/` directory is the index (GitHub renders it, `ls`/grep find it) — the durable layer for architectural decisions.
 
-### Validation summary
+### Validation record
 
-Post the `/samuel:validate` PASS/FAIL + manual checklist as an Issue comment, so the timeline tells the whole story.
+`/samuel:validate` posts its full report as a `samuel:validation` record (`process-records.md`), with the reviewed SHA, the checks it ran and their limits, so the timeline tells the whole story and `/samuel:done` can reject a stale verdict.
 
 ## Blast radius — propagating decisions across issues
 
-A recorded decision sometimes constrains work **outside its own Issue**: sibling sub-issues under the same parent, or issues whose Brief declares `Depends on:` the current one. Comments and journals are per-issue surfaces — without an explicit push, the affected issues execute plans the decision just invalidated. `/samuel:implement`'s blast-radius step (e.1) owns the push; these are its recipes.
+A recorded decision sometimes constrains work **outside its own Issue**: sibling sub-issues under the same parent, or issues whose Brief declares `Depends on:` the current one. Comments and journal records are per-issue surfaces — without an explicit push, the affected issues execute plans the decision just invalidated. `/samuel:implement`'s blast-radius step (e.1) owns the push; these are its recipes.
 
 ### Discover the affected set
 
@@ -478,7 +478,7 @@ gh pr create -R owner/repo --base main --head {branch} \
 > `4 files · +120/-30` · `risk low` · `review ~5 min`
 
 ## Summary
-{synthesized from journal + brief + commits}
+{synthesized from the journal record + brief + commits}
 
 ## Changes
 {key files}
@@ -527,10 +527,10 @@ On any GitHub-rendered surface (issue bodies, comments, PR bodies), `#{n}` is a 
 |---|---|---|
 | Review findings (severity in the ID) | `B{n}` `I{n}` `N{n}` (Blocker · Important · Nit) | validation report, PR comments |
 | Brief Acceptance Criteria | `AC{n}` — issues born before 2026-07 carry `SC-{n}`; both readable | Issue body |
-| Spec | `FR-###` (functional requirements) · `SC-###` (success criteria) | spec.md (committed) |
-| Journal | `D-NNN` `V-NNN` `T-NNN` `Q-NNN` | implementation-notes.md (committed) |
+| Spec | `FR-###` (functional requirements) · `SC-###` (success criteria) | spec record (Issue comment) |
+| Journal | `D-NNN` `V-NNN` `T-NNN` `Q-NNN` | journal record (Issue comment) |
 | Unknowns audit | `U{n}` (unknowns) · `Q{n}` (quiz questions) | find-unknowns output |
-| User Story priority | `P1` `P2` `P3` | spec.md |
+| User Story priority | `P1` `P2` `P3` | spec record |
 
 ## Linking — references that never rot
 
@@ -543,7 +543,6 @@ Dense linking is what makes the Issue-as-SoT navigable years later. The rules, b
 | The delivering PR → its Issue | `Closes #N` — only in that PR | auto-close on merge; anything else uses plain `#N` |
 | Code cited in **durable docs** (ADRs, dossiers) | **permalink with SHA** (recipe below) | a `blob/main/...` link rots when the file moves; the SHA link points at the exact code that motivated the decision, forever |
 | Code cited on **GitHub conversational surfaces** (Issue Briefs & comments, PR bodies, review findings) | **permalink with SHA** when the commit is on the remote; plain `path:line` only while it isn't | plain text isn't clickable and rots silently; a permalink on its own line renders the snippet inline in the thread |
-| Code in **living docs** (feature dir, journal) | `path/to/file.ts:42` relative | these ride the branch and should follow it |
 
 ```bash
 # permalink to file:line at the current commit (durable docs + GitHub surfaces); line ranges: #L42-L57
@@ -551,7 +550,7 @@ echo "https://github.com/{owner}/{repo}/blob/$(git rev-parse HEAD)/path/to/file.
 # human shortcut: open the file on GitHub and press "y" (canonicalizes the URL to the SHA)
 ```
 
-Two guards on the permalink rule: the SHA must be **on the remote** — a permalink to an unpushed commit 404s, so pre-push surfaces (e.g. the `/samuel:validate` summary comment) fall back to plain `path:line`. And the Executor Plan's `### Relevant code` is the deliberate exception: plain relative paths, because the pickup drift check machine-reads them (`plan-templates.md`).
+Two guards on the permalink rule: the SHA must be **on the remote** — a permalink to an unpushed commit 404s, so pre-push surfaces (e.g. the `/samuel:validate` record) fall back to plain `path:line`. And the Executor Plan's `### Relevant code` is the deliberate exception: plain relative paths, because the pickup drift check machine-reads them (`plan-templates.md`).
 
 ## CI as the merge gate
 
@@ -567,8 +566,8 @@ A repo may retire a CI job whose only work is re-running what checkpoint 1 alrea
 Three rules, because a signed check and an executed check are indistinguishable on the PR page:
 
 - **Sign only what ran.** The command names the contexts the local gate covers and nothing else. A job that still runs remotely — a browser e2e suite, a cross-platform matrix — keeps its own required check. Signing that one locally swaps a real verification for a claim about it, and nothing on the PR shows the swap.
-- **Sign only the gated SHA.** `/samuel:validate` records the SHA its gate ran against; `/samuel:done` refuses to sign when `HEAD` has moved past it. Otherwise the status attests a commit no gate ever saw.
-- **A signed check is not independent evidence.** Whoever verifies work they did not do — the human at merge, the waves coordinator at `worker_done` — reads the checks that actually executed. An agent signing its own PR has asserted, not verified; the assertion is worth exactly the gate output recorded in `validation.md` behind it.
+- **Sign only the gated SHA.** `/samuel:validate` records the SHA its gate ran against as the validation record's `Reviewed SHA`; `/samuel:done` refuses to sign when `HEAD` has moved past it. Otherwise the status attests a commit no gate ever saw.
+- **A signed check is not independent evidence.** Whoever verifies work they did not do — the human at merge, the waves coordinator at `worker_done` — reads the checks that actually executed. An agent signing its own PR has asserted, not verified; the assertion is worth exactly the gate output recorded in the validation record behind it.
 
 ## Run metadata — who produced this artifact
 
@@ -589,7 +588,7 @@ worker: audit codex gpt-6.2-astra xhigh
 -->
 ```
 
-- **`phase`** (required): one of `plan | implement | audit | address | simplify | validate | done | conductor | waves | coordinate | cascade | kickoff | next | roadmap | premise | repo-audit | api-contract | api-request | tldr | biz-tldr | create-review-md | find-unknowns | session-handoff`. Extend only when a posting skill needs another value.
+- **`phase`** (required): one of `spec | plan | implement | audit | address | simplify | validate | done | conductor | waves | coordinate | cascade | kickoff | next | roadmap | premise | repo-audit | api-contract | api-request | tldr | biz-tldr | create-review-md | find-unknowns | session-handoff`. Extend only when a posting skill needs another value.
 - **`agent`** (required): `claude | codex | opencode` — the engine, not the harness.
 - **`model`** and **`effort`** (required) follow the field resolution below.
 - **`sha`** (required): the short HEAD SHA at the moment of posting.

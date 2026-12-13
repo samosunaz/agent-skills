@@ -4,11 +4,11 @@ Visual reference for the `samuel` plugin pipeline. These Mermaid diagrams are th
 
 Bracketed steps `[ ]` are **optional gates** (`spec`, `analyze`). The pipeline degrades gracefully when they — and `CONSTITUTION.md` — are absent.
 
-Related contracts: `tracker.md` (GitHub as SoT), `task-context.md` (frontmatter + phase), `plan-templates.md` (Brief + Executor Plan), `implementation-notes.md` (the journal), `github-operations.md` (the adapter).
+Related contracts: `tracker.md` (GitHub as SoT), `task-context.md` (frontmatter + phase), `plan-templates.md` (Brief + Executor Plan), `implementation-notes.md` (the journal), `process-records.md` (records on the Issue), `github-operations.md` (the adapter).
 
 ## 1. Entry points — where to start
 
-The `feature dir` and `phase` tracking are bootstrapped by `/samuel:start-task`. Without a task there is no `task-context.md`, so skills run **standalone** (no phase). Pick the entry that matches your situation.
+The `phase` tracking is bootstrapped by `/samuel:start-task`. Without a task there is no `task-context.md`, so skills run **standalone** (no phase). Pick the entry that matches your situation.
 
 ```mermaid
 flowchart TD
@@ -33,7 +33,7 @@ flowchart TD
 
 > **Discovery vs delivery.** `/samuel:roadmap` is upstream of everything else: it decides *what* to build (bets as `roadmap:*` issues). Committing a bet promotes it to `pipeline:triage`, where delivery begins. `/samuel:kickoff` seeds the first bets at project start; `/samuel:roadmap` keeps the direction fresh after.
 
-> Anti-pattern: researching and planning at length in standalone mode, then trying to fold it into the pipeline. You end up reconciling loose docs against the feature dir. A one-line task up front avoids it.
+> Anti-pattern: researching and planning at length in standalone mode, then trying to fold it into the pipeline. You end up reconciling loose notes against the Issue. A one-line task up front avoids it.
 
 ## 2. Full pipeline — [S] → P → [A] → I → V
 
@@ -84,12 +84,12 @@ stateDiagram-v2
 
 ## 4. Implementation Notes journal lifecycle
 
-`/samuel:implement` opens a living journal for sub-threshold choices that don't reach a recorded Issue decision. `/samuel:validate` resolves and seals it; `/samuel:done` synthesizes it into the PR body. Schema: `implementation-notes.md`.
+`/samuel:implement` opens a living journal for sub-threshold choices that don't reach a recorded Issue decision. `/samuel:validate` resolves and seals it; `/samuel:done` synthesizes it into the PR body. Schema: `implementation-notes.md`; it lives on the Issue as `samuel:journal` records (`process-records.md`).
 
 ```mermaid
 stateDiagram-v2
-    [*] --> living: /samuel:implement Step 0 creates it
-    living --> living: append D/V/T/Q entries per phase
+    [*] --> living: /samuel:implement Step 0 opens the draft
+    living --> living: append D/V/T/Q, post a record per phase
     living --> resolving: /samuel:validate Step 0
     resolving --> sealed: PASS, no blocking open Qs, no reviewer Blocker
     resolving --> living: FAIL, back to implement
@@ -97,8 +97,8 @@ stateDiagram-v2
     note right of living
         D-NNN decisions, T-NNN tradeoffs,
         V-NNN deviations, Q-NNN open questions.
-        Committed file; Status:living in the
-        body callout, append-only.
+        Issue comment, never committed;
+        the latest record wins.
     end note
     classDef ok fill:#dcfce7,stroke:#16a34a,color:#14532d
     class sealed ok
@@ -137,11 +137,11 @@ flowchart TD
     classDef fail fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
 ```
 
-> Every unattended assumption is recorded to the Issue (comment) + the journal + a final handoff — that trail is the morning review. Ship mode opens a PR only on `Overall: PASS` — a red gate **or** a Step 2.5 reviewer Blocker yields a handoff instead.
+> Every unattended assumption is recorded to the Issue (comment) + the journal record + a final handoff record — that trail is the morning review. Ship mode opens a PR only on `Overall: PASS` — a red gate **or** a Step 2.5 reviewer Blocker yields a handoff instead.
 
-## 6. Feature dir artifacts — who writes what
+## 6. Process records — who writes what
 
-The **Brief + Executor Plan** live in the Issue body. The **journal and validation are committed files** under `feature_dir` (`docs/features/<slug>/`), derived from `task-context.md`. `/samuel:done` reads them all to synthesize the PR.
+The **Brief + Executor Plan** live in the Issue body. The **spec, journal, validation and handoff** are marked comments on the same Issue (`process-records.md`); none is committed. `/samuel:done` accepts the validation record only for the current `HEAD`, then reads them all to synthesize the PR.
 
 ```mermaid
 flowchart LR
@@ -149,16 +149,20 @@ flowchart LR
       brief[("🗂️ Brief, human")]:::db
       plan[("🗂️ Executor Plan<br/>/samuel:plan")]:::db
     end
-    spec["⚙️ /samuel:spec"]:::svc --> s["📄 spec.md, optional"]:::doc
-    implement["⚙️ /samuel:implement"]:::svc --> j["📄 implementation-notes.md<br/>journal · committed"]:::doc
-    validate["⚙️ /samuel:validate"]:::svc --> v["📄 validation.md<br/>committed"]:::doc
+    subgraph records["Work item — Issue comments"]
+      s[("🗂️ samuel:spec, optional")]:::db
+      j[("🗂️ samuel:journal<br/>per phase · sealed")]:::db
+      v[("🗂️ samuel:validation<br/>Reviewed SHA")]:::db
+    end
+    spec["⚙️ /samuel:spec"]:::svc --> s
+    implement["⚙️ /samuel:implement"]:::svc --> j
+    validate["⚙️ /samuel:validate"]:::svc --> v
     done["⚙️ /samuel:done"]:::svc -.->|"reads all → PR body · Closes the item"| brief
     done -.-> plan
     done -.-> j
     done -.-> v
     classDef svc fill:#e0e7ff,stroke:#4f46e5,color:#312e81
     classDef db fill:#ccfbf1,stroke:#0d9488,color:#134e4a
-    classDef doc fill:#f5f5f4,stroke:#78716c,color:#292524
 ```
 
 ## The unknowns seam (`find-unknowns`)

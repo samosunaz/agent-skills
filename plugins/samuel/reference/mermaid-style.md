@@ -42,7 +42,7 @@ Diagrams *about the workflow* (`pipeline.md`, skill docs, RFCs about process) ne
 | Role | Shape | Syntax | Emoji | Class |
 |------|-------|--------|-------|-------|
 | Skill / command | Rect | `P["⚙️ /samuel:plan"]` | ⚙️ | `svc` |
-| Committed artifact | Rect | `J["📄 validation.md"]` | 📄 | `doc` |
+| Committed artifact | Rect | `J["📄 CONSTITUTION.md"]` | 📄 | `doc` |
 | Tracker surface (Issue/PR body) | Cylinder | `I[("🗂️ Issue body")]` | 🗂️ | `db` |
 | Automatic trigger (GitHub-side) | Rect (dashed) | `T["🌐 schedule"]` | 🌐 | `ext` |
 | Human step | Stadium | `H(["👤 Merge"])` | 👤 | `actor` |

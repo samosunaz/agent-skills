@@ -1,8 +1,8 @@
 # Implementation Notes — Schema & Lifecycle
 
-The `implementation-notes.md` is a **living journal** kept alongside `validation.md` (and any `spec.md`) inside `{feature_dir}/` — `docs/features/<slug>/`. It captures the small, high-context choices made during implementation that don't reach the threshold of a recorded **Issue decision**.
+The Implementation Notes **journal** is a living record of the small, high-context choices made during implementation that don't reach the threshold of a recorded **Issue decision**.
 
-It is a **plain committed file** — created and edited with `Write`/`Edit`, committed on the feature branch so a resuming (or headless) session reads it directly. Created by `/samuel:implement` on entry, populated proactively during execution, read and sealed by `/samuel:validate`, synthesized into the PR body by `/samuel:done`.
+It is a **process record** on the item's Issue: a comment that opens with `<!-- samuel:journal -->` (contract: `process-records.md`). The draft grows in private scratch, `.claude/scratch/{item}/journal.md`, and each phase close posts it as a new record, so a resuming (or headless) session reads the latest one. Opened by `/samuel:implement` on entry, populated proactively during execution, read and sealed by `/samuel:validate`, synthesized into the PR body by `/samuel:done`. It is never a committed file.
 
 ## Why this exists
 
@@ -17,10 +17,12 @@ This file is the surface for all of them — one place per feature, append-only 
 
 ## Doc-level state lives in the body callout
 
-The journal is self-contained: its status and counters live in a **blockquote callout** at the top of the body (not in any external tag/frontmatter — there's nothing to wipe it). This callout is the canonical source.
+The journal is self-contained: its status and counters live in a **blockquote callout** under the record header (not in any external tag/frontmatter — there's nothing to wipe it). This callout is the canonical source.
 
 ```markdown
-# Implementation Notes: {feature_slug}
+<!-- samuel:journal -->
+### Journal record · #{item} — {feature_slug}
+- **Item**: #{item}  ·  **Base**: `{base} @ {short SHA}`  ·  **Reviewed SHA**: `{HEAD SHA at posting}`  ·  **Status**: living | sealed
 
 > **Item**: #{item}  ·  **Plan**: {Issue body plan section}  ·  **Constitution**: {x.y.z or none}
 > **Counters**: D:{n} V:{n} T:{n} Q:{n_total} (open_remaining: {n_open})
@@ -33,7 +35,7 @@ Parsing recipe (for skills):
 - `Counters`: regex `D:(\d+) V:(\d+) T:(\d+) Q:(\d+) \(open_remaining: (\d+)\)`.
 - `Status`: `living` while implementing, `sealed` after a passing `/samuel:validate`. **Canonical** — no external tag.
 - `Flags`: `has-open-questions` while any `Q-NNN` is `open`; `has-deviations` if any applied `V-NNN` exists. Recompute at phase close.
-- `Item`, `Plan`, `Constitution` are static after creation.
+- `Item`, `Plan`, `Constitution` are static after creation. The header's `Status` repeats the callout's, so `process-records.md` § Accept or reject reads one line.
 
 ## Section layout
 
@@ -126,7 +128,7 @@ IDs are sequential within their section, zero-padded to 3 digits, never reused.
 - **Phase**: us3
 - **Step**: 6
 - **When**: 2026-05-14
-- **Spec ref**: {spec.md FR-007 / Brief AC}
+- **Spec ref**: {spec record FR-007 / Brief AC}
 - **Question**: {full question}
 - **Impact if wrong**: {what breaks if assumed wrong}
 - **Suggested resolution**: {your best guess}
@@ -146,27 +148,31 @@ Open Question lifecycle:
 
 ```
 /samuel:implement (on entry)
-  → Write the stub file at {feature_dir}/implementation-notes.md  →  Status: living
+  → latest samuel:journal record exists → rebuild scratch from it (resume)
+  → none → Write the stub to .claude/scratch/{item}/journal.md  →  Status: living
 
 /samuel:implement (per phase)
-  → append D/V/T/Q entries proactively to the body
-  → at phase close: re-render the callout (counters + flags), commit the file with the step
+  → append D/V/T/Q entries proactively to the scratch draft
+  → at phase close: re-render the callout (counters + flags), post the draft as a new
+    samuel:journal record, read it back (process-records.md § Write, then read back)
 
 /samuel:validate (Step 0)
-  → parse Q-NNN with Status: open; present them; answer/defer before sealing
+  → read the latest record; parse Q-NNN with Status: open; answer/defer before sealing
   → cross-check V-NNN against recorded Issue decisions
 
 /samuel:validate (on PASS / PASS WITH NOTES, no Blocking:yes open Qs)
-  → Edit the callout: Status: sealed, drop has-open-questions
+  → Status: sealed, drop has-open-questions, post the sealed record
 
 /samuel:done
-  → journal is a primary source for the PR body synthesis
+  → the latest record must be sealed; it is a primary source for the PR body synthesis
 ```
 
 ## Stub on create
 
 ```markdown
-# Implementation Notes: {feature_slug}
+<!-- samuel:journal -->
+### Journal record · #{item} — {feature_slug}
+- **Item**: #{item}  ·  **Base**: `{base} @ {short SHA}`  ·  **Reviewed SHA**: `{HEAD SHA}`  ·  **Status**: living
 
 > **Item**: #{item}  ·  **Plan**: {Issue body plan section}  ·  **Constitution**: {x.y.z or none}
 > **Counters**: D:0 V:0 T:0 Q:0 (open_remaining: 0)
@@ -208,22 +214,24 @@ No duplication: the journal is the notebook; the **Issue decision** (a comment) 
 
 ## Filtering recipes (for humans + agents)
 
-The journal is an on-disk markdown file under the feature dir — grep is the discovery surface:
+The journal is an Issue comment, so `gh` is the discovery surface:
 
 | Goal | Command |
 |---|---|
-| All journals across features | `grep -rl '^# Implementation Notes:' docs/features 2>/dev/null` |
-| Features awaiting confirmation | `grep -rl 'has-open-questions' docs/features 2>/dev/null` |
-| Features with deviations | `grep -rl 'has-deviations' docs/features 2>/dev/null` |
-| One feature's journal | `{feature_dir}/implementation-notes.md` |
+| One item's journal | the read in `process-records.md` § Read, with `<!-- samuel:journal -->` |
+| Items awaiting confirmation | `gh search issues --repo {repo} --state open '"Journal record" has-open-questions' --json number,title` |
+| Items with deviations | `gh search issues --repo {repo} '"Journal record" has-deviations' --json number,title` |
+| A journal committed before this contract | `process-records.md` § Recovery |
+
+Search hits are candidates: confirm each against that item's latest record, because a superseded record still matches.
 
 ## Gotchas
 
 _Add a line each time Claude trips on something._
 
-- The journal is a **plain committed file** — `Write` the stub, `Edit` to append.
+- The journal is a **process record**, never a committed file — `Write` the stub to scratch, `Edit` to append, post at phase close.
 - Doc-level state (Status, Counters, Flags) lives in the **body callout** — it is canonical. There is no external tag.
-- Commit the journal on the feature branch as you go, so a resuming/headless session reads it. An uncommitted journal is invisible to the next session.
+- Post the journal at every phase close, so a resuming/headless session reads it. Scratch that was never posted is invisible to the next session.
 - Entry IDs are append-only. Obsolete entry → set `Status: superseded` and add a new one; never renumber.
 - Open questions with `Blocking: yes` + `Status: open` are hard blockers for `/samuel:validate` — don't seal or PASS until answered/deferred.
 - `Linked decision` is mandatory for any deviation that triggered a tracker decision. Without it, the journal and the decision drift apart.

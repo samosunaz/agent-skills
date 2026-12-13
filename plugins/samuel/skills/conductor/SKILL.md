@@ -50,15 +50,15 @@ If launched non-interactively, assume the operator set a committed **deny list**
 
 ## Process (intent, not prescription)
 
-1. **Resolve state.** Read `phase`. If a recent handoff exists and `phase` looks stale, prefer `/samuel:session-handoff resume` to rehydrate. If bootstrapping from an item id, run `/samuel:start-task {item}` first.
+1. **Resolve state.** Read `phase`. If the Issue has a `samuel:handoff` record newer than the last phase change and `phase` looks stale, prefer `/samuel:session-handoff resume {item}` to rehydrate (`../../reference/process-records.md`). If bootstrapping from an item id, run `/samuel:start-task {item}` first.
 2. **Pick the next step** from the phase map, honoring `spec_required` and the constitution.
 3. **Dispatch the matching `/samuel:*` skill** via the Skill tool. Let it own its work and advance `phase`. Don't duplicate phase logic.
 4. **Run through gates.** Phases that normally pause (spec, plan, implement) proceed on sensible defaults — but every assumption, deferred clarification, and deviation MUST be recorded (a `gh issue comment` for hard STOPs; the journal D/V/T/Q for everything else) and surfaced in the handoff. On genuinely ambiguous + high-impact choices, take the conservative option and flag it; never invent product requirements.
 5. **FIC checkpoint.** Before context pressure degrades quality (long phase, large diff, natural boundary), invoke `/samuel:session-handoff create` so a fresh session resumes cleanly.
-6. **Advance** until `phase` reaches `validate` with a real validation report (gate run, evidence printed).
+6. **Advance** until `phase` reaches `validate` with a real validation report (gate run, evidence printed) posted as the Issue's latest `samuel:validation` record.
 7. **Terminate by mode:**
    - **Review**: final handoff, print the resume command, exit. Never open a PR.
-   - **Ship**: confirm the validation report's **`Overall: PASS`** (objective gate green **and** the independent reviewer raised no Blocker); if FAIL, do NOT open a PR — hand off the failure (a reviewer Blocker is a handoff, same as a red gate). If PASS, dispatch `/samuel:done --draft`, then exit reporting the PR URL.
+   - **Ship**: accept the latest validation record (`../../reference/process-records.md` § Accept or reject — this item, `Reviewed SHA` = `HEAD`) and confirm its **`Overall: PASS`** (objective gate green **and** the independent reviewer raised no Blocker); if FAIL, do NOT open a PR — hand off the failure (a reviewer Blocker is a handoff, same as a red gate). If PASS, dispatch `/samuel:done --draft`, then exit reporting the PR URL.
 
 ## Escalation channel (optional, non-blocking)
 
@@ -92,7 +92,7 @@ Reason:     [review-gate | shipped-draft-pr | turn-budget | safety-abort | block
 Item:       [id]
 Phase:      [phase reached]
 PR:         [draft url | none]
-Handoff:    [doc-id]   (resume: /samuel:session-handoff resume [doc-id])
+Handoff:    [handoff record URL]   (resume: /samuel:session-handoff resume [item])
 Journal:    D:[n] V:[n] T:[n] Q:[open]
 Next human step: [review draft PR & merge | review artifacts then /samuel:done]
 ```
@@ -125,7 +125,7 @@ _Add a line each time Claude trips on something._
 
 - Refuse on a *local* `main`/non-worktree checkout — isolation is non-negotiable. The one exception is a CI runner (`GITHUB_ACTIONS=true` + non-main branch), which is equivalent isolation (`../../reference/automated-trigger.md`).
 - Review mode never pushes or opens PRs. Ship mode opens a **draft** PR only, never merges, never a ready PR.
-- Ship mode requires the validation report's **`Overall: PASS`** (gate green + no reviewer Blocker) — don't open a PR off an unverified/red gate or an unresolved reviewer Blocker.
+- Ship mode requires the validation record's **`Overall: PASS`** (gate green + no reviewer Blocker) for the current `HEAD` — don't open a PR off an unverified/red gate, a stale record, or an unresolved reviewer Blocker.
 - `/samuel:plan` and `/samuel:implement` are built around human checkpoints; driving them trades review for a recorded-assumptions trail — the explicit cost of autonomy.
 - FIC before, not after, quality degrades — a handoff from a drifted context inherits the drift.
 - Open questions with `Blocking: yes` in the journal are a stop signal — hand off, don't guess past them.

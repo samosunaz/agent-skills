@@ -8,7 +8,7 @@ A **dossier** is a *living, canonical, technical+product reference* for one plat
 
 ## Storage & Catalog Conventions
 
-Dossiers live in the **product repo**, versioned alongside the code — not in the skills repo. They sit in the **global product catalog** (`docs/product/`), organized by *capability* — deliberately separate from `docs/features/<task-slug>/` (a task's process artifacts: journal/validation). A capability evolves across many tasks, so it can't live under any single task dir. Full reasoning: the **Storage map** in `reference/tracker.md`.
+Dossiers live in the **product repo**, versioned alongside the code — not in the skills repo. They sit in the **global product catalog** (`docs/product/`), organized by *capability* — deliberately separate from a task's process records (journal/validation, on its Issue — `reference/process-records.md`). A capability evolves across many tasks, so it can't live on any single task's Issue. Full reasoning: the **Storage map** in `reference/tracker.md`.
 
 ```
 docs/product/
