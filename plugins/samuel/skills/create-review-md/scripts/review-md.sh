@@ -121,7 +121,7 @@ process_records() {
   fi
   local out
   out="$(gh issue list -R "$REPO" --state closed --limit 15 --json number,title,comments --jq '
-    def latest($m): [.comments[] | select((.authorAssociation | IN("OWNER","MEMBER","COLLABORATOR")) and (.body | startswith($m)))] | last;
+    def latest($m): [.comments[] | select((.viewerDidAuthor or (.authorAssociation | IN("OWNER","MEMBER","COLLABORATOR"))) and (.body | startswith($m)))] | last;
     .[] | (latest("<!-- samuel:validation -->")) as $v | (latest("<!-- samuel:journal -->")) as $j
     | select($v != null or $j != null)
     | "### #\(.number) — \(.title)",

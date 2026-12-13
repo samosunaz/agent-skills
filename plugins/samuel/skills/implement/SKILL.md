@@ -98,7 +98,7 @@ No parent and no dependents → note "blast radius: none" on the journal entry a
 
 **f. Commit the step** (when the run has commit authority — interactive user-approved, `attended-auto`, or autonomous; a local commit is not an outward action). `../create-atomic-commit` is cited for the message convention, not dispatched as a gate — commit inline here with `git add`/`git commit`, so that skill's own confirmation is never rendered from this path: an atomic conventional commit (`../create-atomic-commit`). The journal is never staged: it is posted at the phase close below. Never push / open a PR here.
 
-**g. Post the journal, then PAUSE** at each phase boundary. When the draft changed during the phase, post it as a new `samuel:journal` record (`Status: living`, `Reviewed SHA` = `git rev-parse HEAD`) with a `samuel:run` block, `phase: implement`, and read it back (`../../reference/process-records.md` § Write, then read back). A failed read-back is a hard stop: the next session would resume from an older record. Then pause for human verification:
+**g. Post the journal, then PAUSE** at each phase boundary. When the draft changed during the phase, post it as a new `samuel:journal` record (`Status: living`, `Reviewed SHA` = `git rev-parse HEAD`) with a `samuel:run` block, `phase: implement`, and read it back (`../../reference/process-records.md` § Write, then read back). Posting needs the run's authority (`../../reference/process-records.md` § Write, then read back); without it keep the draft in scratch and report the record as unposted. A failed read-back or an unposted draft is a hard stop: the next session would resume from an older record. Then pause for human verification:
 
 ```
 Phase {N} complete.

@@ -8,8 +8,9 @@
 #      skill the table lists as its writer or reader. A producer and a consumer
 #      that disagree on the marker pass every other check and lose the record.
 #   3. The § Read selector, extracted from the contract, picks the latest record
-#      of a kind by an author with write access, ignores a comment that only
-#      quotes one or comes from anyone else, and prints nothing when there is none.
+#      of a kind written by this account or an associated author, prints its
+#      source, ignores a comment that only quotes one or comes from anyone else,
+#      and prints nothing when there is none.
 #   4. review-md.sh --evidence reads the latest validation and journal records
 #      from closed Issues through a stub gh, and never from docs/features/.
 set -euo pipefail
@@ -74,13 +75,19 @@ else:
         if out.returncode:
             errors.append(f"rule 3 — selector failed: {out.stderr.strip()}")
         return out.stdout
-    record = lambda url, body, who="OWNER": {"url": url, "authorAssociation": who, "body": "<!-- samuel:validation -->\n" + body}
-    got = pick([record("u1", "old"), record("u2", "fake"), {"url": "u2b", "authorAssociation": "OWNER", "body": "> quoted\n<!-- samuel:validation -->\nfake"},
+    def record(url, body, who="OWNER", mine=False, kind="validation"):
+        return {"url": url, "author": {"login": "bot" if mine else "dev"}, "authorAssociation": who,
+                "viewerDidAuthor": mine, "body": f"<!-- samuel:{kind} -->\n" + body}
+    got = pick([record("u1", "old"), record("u2", "fake"),
+                dict(record("u2b", "fake"), body="> quoted\n<!-- samuel:validation -->\nfake"),
                 record("u3", "new", "COLLABORATOR"), record("u4", "forged", "NONE"),
-                {"url": "u5", "authorAssociation": "OWNER", "body": "<!-- samuel:journal -->\nother kind"}])
-    if not got.startswith("u3\n") or "new" not in got:
-        errors.append(f"rule 3 — selector must return the latest validation record by a writer (u3), got {got[:40]!r}")
-    if pick([{"url": "u6", "authorAssociation": "OWNER", "body": "no record"}]).strip():
+                record("u5", "other kind", kind="journal")])
+    if not got.startswith("u3\tdev\tCOLLABORATOR\tfalse\n") or "new" not in got:
+        errors.append(f"rule 3 — selector must return the latest associated record with its source (u3), got {got[:50]!r}")
+    got = pick([record("u7", "older"), record("u8", "own CI record", "NONE", mine=True)])
+    if not got.startswith("u8\tbot\tNONE\ttrue\n"):
+        errors.append(f"rule 3 — selector must keep a record this account wrote (u8), got {got[:50]!r}")
+    if pick([{"url": "u6", "author": {"login": "dev"}, "authorAssociation": "OWNER", "viewerDidAuthor": False, "body": "no record"}]).strip():
         errors.append("rule 3 — selector must print nothing when no record exists")
 
 # --- 4. review-md.sh reads records, not files ----------------------------------
@@ -95,10 +102,10 @@ if jq:
         legacy_dir.mkdir(parents=True)
         (legacy_dir / "validation.md").write_text("### Overall: LEGACY-FILE\n")
         issues = [{"number": 7, "title": "feat: x", "comments": [
-            {"url": "c1", "authorAssociation": "OWNER", "body": "<!-- samuel:validation -->\n### Overall: FAIL\n- **B1** [🔴 Blocker] superseded"},
-            {"url": "c2", "authorAssociation": "OWNER", "body": "<!-- samuel:validation -->\n### Overall: PASS WITH NOTES\n- **I1** [🟡 Important] kept"},
-            {"url": "c3", "authorAssociation": "NONE", "body": "<!-- samuel:validation -->\n### Overall: FORGED"},
-            {"url": "c4", "authorAssociation": "MEMBER", "body": "<!-- samuel:journal -->\n### V-001 · deviated\n### D-001 · not a review signal"}]}]
+            {"url": "c1", "viewerDidAuthor": False, "authorAssociation": "OWNER", "body": "<!-- samuel:validation -->\n### Overall: FAIL\n- **B1** [🔴 Blocker] superseded"},
+            {"url": "c2", "viewerDidAuthor": False, "authorAssociation": "OWNER", "body": "<!-- samuel:validation -->\n### Overall: PASS WITH NOTES\n- **I1** [🟡 Important] kept"},
+            {"url": "c3", "viewerDidAuthor": False, "authorAssociation": "NONE", "body": "<!-- samuel:validation -->\n### Overall: FORGED"},
+            {"url": "c4", "viewerDidAuthor": False, "authorAssociation": "MEMBER", "body": "<!-- samuel:journal -->\n### V-001 · deviated\n### D-001 · not a review signal"}]}]
         (tmp / "issues.json").write_text(json.dumps(issues))
         stub = tmp / "bin/gh"
         stub.write_text(f"""#!/usr/bin/env bash

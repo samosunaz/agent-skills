@@ -235,7 +235,7 @@ EOF
 Return to main? 1) Yes (PR is open)   2) Stay on the branch for post-review changes
 ```
 
-If yes: `git checkout main && git pull origin main 2>/dev/null || true`. In both cases delete `.claude/task-context/{item}.md` and `.claude/scratch/{item}/` now — the PR is the surviving record, the file holds nothing but this item, and a leftover is exactly the orphaned context Step 1 guards against. Never delete the branch/worktree without explicit confirmation. (attended-auto: take option 1 and say so — the PR is open, so the branch is preserved either way and the choice is reversible with one `git checkout`. Branch/worktree deletion keeps its confirmation at every level.)
+If yes: `git checkout main && git pull origin main 2>/dev/null || true`. In both cases delete `.claude/task-context/{item}.md` now, and `.claude/scratch/{item}/` only when every draft in it matches a record you read back; an unposted draft stays and is named in the summary (`../../reference/process-records.md` § Scratch) — the PR is the surviving record, the file holds nothing but this item, and a leftover is exactly the orphaned context Step 1 guards against. Never delete the branch/worktree without explicit confirmation. (attended-auto: take option 1 and say so — the PR is open, so the branch is preserved either way and the choice is reversible with one `git checkout`. Branch/worktree deletion keeps its confirmation at every level.)
 
 ### Final summary
 

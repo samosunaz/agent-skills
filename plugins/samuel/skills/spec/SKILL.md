@@ -94,7 +94,7 @@ Run the Spec Quality Checklist: no implementation details, focused on user value
 
 ## Phase 5: PERSIST
 
-Post the spec as a new `samuel:spec` record: `gh issue comment {item} -R {repo} --body-file .claude/scratch/{item}/spec.md`, with a trailing `samuel:run` block, `phase: spec` (`../../reference/github-operations.md` § Run metadata). Read it back (`../../reference/process-records.md` § Write, then read back) so plan, analyze, validate and any headless session read the same text. Iterate mode posts a new record; the previous one stays as history. Nothing is committed.
+Post the spec as a new `samuel:spec` record: `gh issue comment {item} -R {repo} --body-file .claude/scratch/{item}/spec.md`, with a trailing `samuel:run` block, `phase: spec` (`../../reference/github-operations.md` § Run metadata). Read it back (`../../reference/process-records.md` § Write, then read back) so plan, analyze, validate and any headless session read the same text. Iterate mode posts a new record; the previous one stays as history. Nothing is committed. Posting needs the run's authority (`../../reference/process-records.md` § Write, then read back); without it keep the draft in scratch and report the record as unposted.
 
 Update `.claude/task-context/{item}.md` frontmatter via Edit: `phase: spec`, `last_updated: {today}`.
 

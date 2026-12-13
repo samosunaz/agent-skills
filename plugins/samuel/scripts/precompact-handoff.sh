@@ -44,8 +44,9 @@ self-contained handoff, not a recap. Structure it with these sections and rules:
    numbers, IDs, URLs, commands already run and their relevant outcomes. Never paraphrase
    an identifier.
 4. Work in flight — uncommitted changes, background tasks/agents still running, pending
-   verifications or user approvals, and any journal or spec draft in .claude/scratch/
-   not yet posted to the Issue as a samuel:* record.
+   verifications or user approvals, and any journal, spec or handoff draft in
+   .claude/scratch/ not yet posted to the Issue as a samuel:* record (name its path:
+   it is the only copy).
 5. Resume protocol — the first actions for the resumed session, plus the sources of truth
    to reconcile against (git status/log, the GitHub Issue and its latest samuel:journal /
    samuel:handoff records, the tracker) instead of trusting this summary blindly.

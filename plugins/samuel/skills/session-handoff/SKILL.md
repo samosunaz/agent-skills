@@ -172,7 +172,7 @@ Append `samuel:run` with `phase: session-handoff` per [Run metadata](../../refer
 gh issue comment [item] -R [repo] --body-file .claude/scratch/[item]/handoff.md
 ```
 
-The read-back must return the URL just printed, `Item: #[item]` and the `HEAD` SHA. A failed read-back is a failed handoff: say so, and do not recommend a new session until it is posted.
+Posting needs the run's authority (`../../reference/process-records.md` § Write, then read back); without it keep the draft in scratch and report the record as unposted. The read-back must return the URL just printed, `Item: #[item]` and the `HEAD` SHA. A failed read-back or an unposted draft is a failed handoff: say so, name the draft's path, and do not recommend a new session until it is posted.
 
 ## Step 5: Present to User
 
