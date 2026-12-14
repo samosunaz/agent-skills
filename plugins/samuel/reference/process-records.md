@@ -88,7 +88,7 @@ record.sh scratch  --repo R --item N [--clean]            # § Journal
 - `status` prints `SOURCE kind=… state=indexed|fallback|legacy|missing|ambiguous surface=… ref=… url=… named=… [reason=…]` per kind. A failed lookup exits 5; it is never absence.
 - `read` prints `RECORD kind=… surface=artifact|comment|legacy ref=… url=… revision=… base=… digest=… source=… ancestry=… author=… editor=… verified=yes|legacy|no status=…`, then the record, or writes only its body to `--out`. `source` (`{surface}:{ref}:{digest}`, or `none`) is the identity of what the read saw. A record whose `Item` is another Issue exits 4. With `--current` it exits 0 only for a `verified` (`yes` or `legacy`) record whose `Reviewed SHA` is `HEAD`; an indexed validation must also have the current merge-base as `Base`.
 - `publish` prints `RECORD kind=… surface=… ref=… url=… source=…` after the readback matched what was sent. A republish of an artifact is a new **version** of it; an identical record already indexed is reported without a new version.
-- `--expect` (required for journal and handoff) is the `source=` of the writer's last read, or `none` after a missing one. A different source exits 8 and writes nothing, unless it already holds exactly this record (the writer's own retry). It is optimistic detection, not a lock.
+- `--expect` (required for journal and handoff, passed by `/samuel:validate` for validation) is the `source=` of the writer's last read, or `none` after a missing one. A different source exits 8 and writes nothing, unless it already holds exactly this record (the writer's own retry). It is optimistic detection, not a lock.
 
 ## Authority to publish
 

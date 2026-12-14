@@ -622,6 +622,14 @@ check "journal sync rejects --take-over" 2 bash "$SCRIPT" journal sync --repo "$
 R=acme/widget
 rm -rf "$work/scratch"/*
 
+# --- validation publishes with --expect from the run's read (L2) ----------------
+fresh expect-validation
+BODY_FILE="$work/other.md" pub validation FAIL stop > /dev/null
+check "expect: a PASS that expected no record conflicts with a concurrent FAIL" 8 pub validation PASS stop --expect none
+check "expect: the FAIL still stands" 4 bash "$SCRIPT" gate --repo "$R" --item 7
+has "expect: status reason" "$work/out" "reason=status"
+check "expect: a PASS with the current source publishes" 0 pub validation PASS stop --expect "$(src_of validation)"
+
 # --- gate stops always print a GATE line; index pending names its cause (nits) ---
 fresh nits
 pub validation PASS stop > /dev/null
