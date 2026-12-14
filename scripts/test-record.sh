@@ -17,6 +17,7 @@ cat > "$work/bin/gh" <<'MOCK'
 # GH_MOCK_LOGIN (default bot), GH_MOCK_ASSOC (default MEMBER), GH_MOCK_VERSION
 # (default 2.107.0), GH_MOCK_NOART=1 (artifacts unsupported), GH_MOCK_FAIL=sub[:n][:after],...
 # GH_MOCK_CANON (owner/name GitHub reports as the Issue's canonical repository; default -R).
+# GH_MOCK_DENY=create: every artifact create is refused with an HTTP 403.
 # GH_MOCK_RACE=login: the next artifact edit first lands that login's version
 # (s/Local/Concurrent/ of the caller's body), then fails for the caller.
 set -euo pipefail
@@ -94,7 +95,8 @@ case "${1-} ${2-}" in
       view) fail_when artifact-view before
         [ -d "$d/artifacts/$m" ] || { echo "fake gh: no artifact $m" >&2; exit 1; }
         artifact_json "$d/artifacts/$m" | pick | emit ;;
-      create) fail_when artifact-create before
+      create) [ "${GH_MOCK_DENY:-}" != create ] || { echo "HTTP 403: Resource not accessible by integration (https://api.mock.invalid/graphql)" >&2; exit 1; }
+        fail_when artifact-create before
         m=$(( $(ls "$d/artifacts" | sort -n | tail -1 || echo 0) + 1 )); mkdir -p "$d/artifacts/$m"
         cp "$body_file" "$d/artifacts/$m/v1.md"; t=$(tick)
         jq -n --argjson m "$m" --arg nm "$name" --arg l "$LOGIN" --arg t "$t" --arg u "https://github.com/$repo/issues/$n/artifacts/$m" \
@@ -116,7 +118,7 @@ esac
 MOCK
 chmod +x "$work/bin/gh"
 export PATH="$work/bin:$PATH" GH_HOST=mock.invalid GH_CONFIG_DIR="$work/ghconfig" GH_TOKEN= GITHUB_TOKEN= SAMUEL_SCRATCH_ROOT="$work/scratch"
-unset GH_MOCK_FAIL GH_MOCK_LOGIN GH_MOCK_ASSOC GH_MOCK_VERSION GH_MOCK_NOART GH_MOCK_CANON
+unset GH_MOCK_FAIL GH_MOCK_LOGIN GH_MOCK_ASSOC GH_MOCK_VERSION GH_MOCK_NOART GH_MOCK_CANON GH_MOCK_DENY
 [ "$(command -v gh)" = "$work/bin/gh" ] || { echo "test-record: gh does not resolve to the fake"; exit 1; }
 # Inside a git hook GIT_DIR points at the repo being committed; never write there.
 unset $(git rev-parse --local-env-vars)
@@ -481,8 +483,72 @@ has "race validation: verified=no" "$work/out" "editor=stranger verified=no"
 fresh create-fail
 GH_MOCK_FAIL=artifact-create:1 check "first publish: create fails while artifacts list → exit 5, no fallback" 5 pub spec draft comment
 eq "first publish: nothing written" "$(arts):$(ncomments):$(idx Spec)" 0:0:0
+has "first publish: a transient failure asks for the same publish again" "$work/err" "publish the same record again"
 check "first publish: the same publish again creates and indexes it" 0 pub spec draft comment
 eq "first publish: one artifact, indexed" "$(arts):$(ncomments):$(idx Spec)" 1:0:1
+
+# --- a refused create is named as persistent (L2) -------------------------------
+fresh deny
+cp "$work/body.md" "$work/deny.keep"
+GH_MOCK_DENY=create check "denied create: exit 5" 5 pub spec draft comment
+has "denied create: named as a rejection" "$work/err" "rejected: GitHub refused"
+has "denied create: says to stop retrying" "$work/err" "stop retrying"
+hasnt "denied create: never asks for the same publish again" "$work/err" "publish the same record again"
+eq "denied create: nothing written, no comment, no index" "$(arts):$(ncomments):$(idx Spec)" 0:0:0
+cmp -s "$work/body.md" "$work/deny.keep" && ok "denied create: the draft is kept" || bad "denied create: draft changed"
+
+# --- owner take-over of an artifact a login it cannot trust created (M1) --------
+fresh takeover
+R=alice/widget
+GH_MOCK_LOGIN=ci check "take-over: a CI login creates a PASS validation" 0 pub validation PASS stop
+GH_MOCK_LOGIN=alice check "take-over: the owner's gate stops on it" 4 bash "$SCRIPT" gate --repo "$R" --item 7
+has "take-over: unverified reason" "$work/out" "reason=unverified"
+has "take-over: the gate names the remedy" "$work/err" "--take-over"
+GH_MOCK_LOGIN=alice check "take-over: a plain publish still refuses it" 8 pub validation FAIL stop
+has "take-over: the refusal names the remedy" "$work/err" "--take-over"
+cp "$(D)/artifacts/1/v1.md" "$work/ci.v1"
+GH_MOCK_LOGIN=alice check "take-over: the owner publishes a new artifact" 0 pub validation FAIL stop --take-over
+has "take-over: the new artifact is the record" "$work/out" "surface=artifact ref=2"
+eq "take-over: two artifacts, old one unversioned, one index" "$(arts):$(vers 1):$(vers 2):$(idx Validation)" 2:1:1:1
+cmp -s "$work/ci.v1" "$(D)/artifacts/1/v1.md" && ok "take-over: the old artifact is untouched history" || bad "take-over: the old artifact changed"
+has "take-over: the index points to the new artifact" "$(D)/body.md" "> **Validation record:** artifact 2 · "
+GH_MOCK_LOGIN=alice check "take-over: the CI PASS is not inherited" 4 bash "$SCRIPT" gate --repo "$R" --item 7
+has "take-over: the gate sees the owner's FAIL" "$work/out" "reason=status"
+GH_MOCK_LOGIN=alice check "take-over: read" 0 rd validation
+has "take-over: verified owner record" "$work/out" "author=alice editor=alice verified=yes status=FAIL"
+GH_MOCK_LOGIN=alice check "take-over: the next publish edits the new artifact" 0 pub validation PASS stop --take-over
+eq "take-over: no third artifact" "$(arts):$(vers 2)" 2:2
+GH_MOCK_LOGIN=alice check "take-over: a PASS re-earned by the owner passes the gate" 0 bash "$SCRIPT" gate --repo "$R" --item 7
+fresh takeover-retry
+GH_MOCK_LOGIN=ci pub validation PASS stop > /dev/null
+GH_MOCK_LOGIN=alice GH_MOCK_FAIL=issue-edit:1 check "take-over: index edit fails after create" 5 pub validation FAIL stop --take-over
+GH_MOCK_LOGIN=alice check "take-over: the same publish again reuses its artifact" 0 pub validation FAIL stop --take-over
+eq "take-over: still two artifacts, indexed to the second" "$(arts):$(vers 2):$(grep -c 'artifact 2 · ' "$(D)/body.md")" 2:1:1
+GH_MOCK_LOGIN=ci BODY_FILE="$work/other.md" EXPECT=none pub handoff implement stop > /dev/null
+hsrc=$(GH_MOCK_LOGIN=alice src_of handoff)
+EXPECT=artifact:3:$(printf '0%.0s' {1..64}) GH_MOCK_LOGIN=alice check "take-over: a stale --expect still conflicts" 8 pub handoff implement stop --take-over
+eq "take-over: the stale expect wrote nothing" "$(arts)" 3
+GH_MOCK_LOGIN=alice EXPECT=$hsrc check "take-over: a handoff with --expect of the untrusted source" 0 pub handoff implement stop --take-over
+eq "take-over: a new handoff artifact" "$(arts)" 4
+check "take-over: publish-only flag" 2 bash "$SCRIPT" read --repo "$R" --item 7 --kind spec --take-over
+R=acme/widget
+
+# --- an unpublished newer validation blocks an older PASS at the gate (N2) ------
+fresh n2
+rm -rf "$work/scratch"/*
+vd=$(bash "$SCRIPT" draft --repo "$R" --item 7 --kind validation)
+cp "$work/body.md" "$vd"
+BODY_FILE=$vd check "n2: PASS published from its draft" 0 pub validation PASS stop
+check "n2: the gate goes while the draft is the published body" 0 bash "$SCRIPT" gate --repo "$R" --item 7
+cp "$work/other.md" "$vd"
+GH_MOCK_FAIL=artifact-edit BODY_FILE=$vd check "n2: the newer FAIL cannot be published" 5 pub validation FAIL stop
+check "n2: the older PASS no longer passes the gate" 4 bash "$SCRIPT" gate --repo "$R" --item 7
+has "n2: reason" "$work/out" "reason=unpublished-draft"
+has "n2: names the draft" "$work/err" "$vd"
+BODY_FILE=$vd check "n2: the FAIL publishes" 0 pub validation FAIL stop
+check "n2: the gate stops on the FAIL itself" 4 bash "$SCRIPT" gate --repo "$R" --item 7
+has "n2: status reason" "$work/out" "reason=status"
+rm -rf "$work/scratch"/*
 
 # --- a dropped index line is named with its exact remedy ------------------------
 fresh dropped

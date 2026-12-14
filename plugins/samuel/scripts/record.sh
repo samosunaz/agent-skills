@@ -7,7 +7,7 @@
 #   record.sh publish  --repo O/R --item N --kind K --status S --body-file F
 #                      --phase P --agent A --model M --effort E [--run-id ID] [--worker W]...
 #                      [--checks C] [--evidence E] [--limits L] --on-fail comment|stop
-#                      [--expect SOURCE] [validation: --tested SHA --tested-base SHA]
+#                      [--expect SOURCE] [validation: --tested SHA --tested-base SHA] [--take-over]
 #   record.sh baseline --repo O/R --item N
 #   record.sh gate     --repo O/R --item N
 #   record.sh draft    --repo O/R --item N --kind spec|validation|handoff
@@ -55,7 +55,7 @@ KINDS='spec journal validation handoff'
 
 repo= item= kind= status= body_file= on_fail= out= expect= tested= tested_base=
 phase= agent= model= effort= run_id= checks= evidence= limits=
-current=0 clean=0 rebased=0 workers=()
+current=0 clean=0 rebased=0 take_over=0 workers=()
 while [ $# -gt 0 ]; do
   case "$1" in
     --repo|--item|--kind|--status|--body-file|--on-fail|--out|--expect|--tested|--tested-base|--phase|--agent|--model|--effort|--run-id|--worker|--checks|--evidence|--limits)
@@ -71,12 +71,14 @@ while [ $# -gt 0 ]; do
     --current) current=1; shift ;;
     --clean) clean=1; shift ;;
     --rebased) rebased=1; shift ;;
+    --take-over) take_over=1; shift ;;
     *) die 2 "unknown argument '$1'" ;;
   esac
 done
 
 printf '%s' "$repo" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' || die 2 "--repo must be owner/name"
 printf '%s' "$item" | grep -Eq '^[1-9][0-9]*$' || die 2 "--item must be an Issue number"
+[ "$take_over" = 0 ] || [ "$mode" = publish ] || die 2 "--take-over applies to publish only"
 case "$mode" in scratch|journal) kind=journal ;; baseline|gate) kind=validation ;; esac
 [ "$mode" = status ] || set_kind "$kind" || die 2 "--kind must be one of: $KINDS"
 
@@ -191,12 +193,17 @@ tested_mismatch() { # head base
 }
 
 # --- private scratch: outside Git, one directory per repo, item and workspace ---
-scratch_dir() {
-  local workspace root phys inside
-  workspace=$(git rev-parse --absolute-git-dir 2>/dev/null) || die 5 "scratch unavailable: not a Git checkout"
+# Sets sd to the scratch path without creating it; fails when it cannot exist.
+scratch_path() {
+  local root
+  workspace=$(git rev-parse --absolute-git-dir 2>/dev/null) || { why_sd="not a Git checkout"; return 1; }
   root=${SAMUEL_SCRATCH_ROOT:-${HOME:+$HOME/.cache/samuel}}
-  case "$root" in /*) ;; *) die 5 "scratch unavailable: the root '${root:-unset}' is not absolute; set SAMUEL_SCRATCH_ROOT to a private directory" ;; esac
+  case "$root" in /*) ;; *) why_sd="the root '${root:-unset}' is not absolute; set SAMUEL_SCRATCH_ROOT to a private directory"; return 1 ;; esac
   sd="${root%/}/$(printf '%s\n%s\n%s\n' "$repo" "$item" "$workspace" | sha256)"
+}
+scratch_dir() {
+  local phys inside
+  scratch_path || die 5 "scratch unavailable: $why_sd"
   ( umask 077; mkdir -p "$sd" ) 2>/dev/null || die 5 "scratch unavailable: cannot create $sd; set SAMUEL_SCRATCH_ROOT"
   { [ ! -L "$sd" ] && [ -O "$sd" ] && chmod 700 "$sd" 2>/dev/null; } || die 5 "scratch unsafe: $sd is a symlink or not yours"
   phys=$(cd "$sd" && pwd -P)
@@ -433,7 +440,13 @@ if [ "$mode" = read ] || [ "$mode" = gate ]; then
   fi
   if [ "$mode" = gate ]; then
     [ "$src_verified" != legacy ] || gate_stop legacy "$meta" "the validation of #$item predates indexed records; run /samuel:validate to publish one"
-    [ "$src_verified" = yes ] || gate_stop unverified "$meta" "the validation of #$item has no trusted author and editor, or no valid shape"
+    [ "$src_verified" = yes ] || gate_stop unverified "$meta" "the validation of #$item has no trusted author and editor, or no valid shape. If a login you cannot trust created it (a CI token), validate again and publish with --take-over"
+    # A validation draft in this workspace's scratch that is not the published
+    # body is a newer result that never landed (a FAIL whose publish failed).
+    if scratch_path && [ -f "$sd/validation.md" ]; then
+      body_of "$tmp/src.md" > "$tmp/pub.v"
+      same "$tmp/pub.v" "$sd/validation.md" || gate_stop unpublished-draft "$meta" "the validation draft $sd/validation.md is not the published record: a newer result was never published. Publish it, or delete the draft if it was abandoned, then run the gate again"
+    fi
     [ "$src_status" = PASS ] || gate_stop status "$meta" "the validation of #$item is $src_status; an autonomous close needs exactly PASS"
     [ "$src_rev" = "$head_sha" ] || gate_stop stale-head "$meta" "STALE: the validation describes $src_rev, HEAD is $head_sha; validate again"
     cur_base=$(merge_base)
@@ -742,7 +755,7 @@ resolve
 
 # Optimistic conflict check against the source the writer last read.
 if [ -n "$expect" ]; then
-  [ "$src_surface" = none ] || [ "$src_verified" != no ] \
+  [ "$src_surface" = none ] || [ "$src_verified" != no ] || { [ "$take_over" = 1 ] && [ "$src_surface" = artifact ]; } \
     || die 8 "CONFLICT: the $kind source of #$item is unverified; nothing was written, the draft stays in $body_file"
   if [ "$(identity)" != "$expect" ]; then
     if [ "$src_verified" = yes ]; then
@@ -778,13 +791,22 @@ fi
 [ "$src_surface" != comment ] || publish_comment
 
 # An indexed artifact keeps every version: it is edited or nothing is written.
-# It never moves to a comment and is never replaced by another artifact.
+# It never moves to a comment. Only --take-over replaces it, and only when this
+# login cannot trust it: a new artifact from this record alone, the index moved
+# to it, the old one left untouched as history.
 target= act=
-if [ "$src_surface" = artifact ]; then
-  trusted "$src_author" && trusted "$src_editor" \
-    && [ "$(head -1 "$tmp/src.md" | tr -d '\r')" = "$marker" ] && [ "$src_item" = "#$item" ] \
-    || die 8 "CONFLICT: UNVERIFIED: indexed artifact $src_m on #$item (author=${src_author:-unknown} editor=${src_editor:-unknown}) has an author or last editor this login cannot trust, or is not this item's record; nothing was written, the index is unchanged and the draft stays in $body_file. If the author is a collaborator of another account, one comment of theirs on the Issue is the evidence; otherwise a trusted login restores the artifact, then publish again"
+if [ "$src_surface" = artifact ] && trusted "$src_author" && trusted "$src_editor" \
+    && [ "$(head -1 "$tmp/src.md" | tr -d '\r')" = "$marker" ] && [ "$src_item" = "#$item" ]; then
   target=$src_m act=edit
+elif [ "$src_surface" = artifact ]; then
+  [ "$take_over" = 1 ] || die 8 "CONFLICT: UNVERIFIED: indexed artifact $src_m on #$item (author=${src_author:-unknown} editor=${src_editor:-unknown}) has an author or last editor this login cannot trust, or is not this item's record; nothing was written, the index is unchanged and the draft stays in $body_file. Editing it cannot change its creator. Publish with --take-over to start a new $kind artifact from this record and move the index to it; artifact $src_m stays as history"
+  list_named || die 5 "pre-write failure: listing the artifacts of #$item failed, which --take-over needs ($(gherr)); nothing was written, the draft stays in $body_file"
+  # The rerun of a take-over whose index edit failed reuses its own artifact.
+  target=$(jq -r --argjson m "$src_m" --arg me "$login" --rawfile s "$tmp/record.md" "$WHO"'
+    [.[] | select(.number != $m and ((.creator | who) == $me)
+      and ((.body | gsub("\r"; "") | sub("\n+$"; "")) == ($s | sub("\n+$"; ""))))] | last // empty | .number' "$tmp/named.json")
+  if [ -n "$target" ]; then act=reuse; else act=create; fi
+  echo "record: TAKE_OVER: artifact $src_m (author=${src_author:-unknown} editor=${src_editor:-unknown}) stays as history; the index moves to this login's artifact" >&2
 else
   # First publication: artifacts that cannot be listed are unsupported here.
   list_named || prewrite_failed "listing the artifacts of #$item failed ($(gherr))"
@@ -812,6 +834,9 @@ if [ "$act" = create ]; then
       and ((.body | gsub("\r"; "") | sub("\n+$"; "")) == ($s | sub("\n+$"; ""))))] | last // empty | .number' "$tmp/after.json")
   if [ -z "$target" ]; then
     [ "$ok" = 0 ] || die 5 "uncertain write: create succeeded but no new '$name' artifact with this content is listed on #$item"
+    # A refusal of the login is persistent, and nothing landed: say so, never ask for a retry.
+    printf '%s' "$why" | grep -Eiq 'HTTP 40[13]|forbidden|not accessible|permission|must have [a-z ]*access|unauthori[sz]ed' \
+      && die 5 "rejected: GitHub refused to create artifact '$name' on #$item for $login ($why); nothing was written and no comment was posted. A retry with this login fails the same way: stop retrying. The draft stays in $body_file; publish it from a login that may write artifacts on $repo, or after this one is granted that access"
     # Artifacts were listable, so the failure may be transient or the artifact not
     # listed yet: no comment fallback. The exact retry reuses it if it landed.
     die 5 "uncertain write: creating artifact '$name' on #$item failed ($why) and no such artifact is listed yet; nothing is reported as published and no comment was posted. The draft stays in $body_file; publish the same record again"
