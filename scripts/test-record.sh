@@ -17,7 +17,8 @@ cat > "$work/bin/gh" <<'MOCK'
 # GH_MOCK_LOGIN (default bot), GH_MOCK_ASSOC (default MEMBER), GH_MOCK_VERSION
 # (default 2.107.0), GH_MOCK_NOART=1 (artifacts unsupported), GH_MOCK_FAIL=sub[:n][:after],...
 # GH_MOCK_CANON (owner/name GitHub reports as the Issue's canonical repository; default -R).
-# GH_MOCK_DENY=create: every artifact create is refused with an HTTP 403.
+# GH_MOCK_DENY=create|ratelimit: every artifact create fails with an HTTP 403
+# (a permission refusal, or a secondary rate limit).
 # GH_MOCK_RACE=login: the next artifact edit first lands that login's version
 # (s/Local/Concurrent/ of the caller's body), then fails for the caller.
 set -euo pipefail
@@ -96,6 +97,7 @@ case "${1-} ${2-}" in
         [ -d "$d/artifacts/$m" ] || { echo "fake gh: no artifact $m" >&2; exit 1; }
         artifact_json "$d/artifacts/$m" | pick | emit ;;
       create) [ "${GH_MOCK_DENY:-}" != create ] || { echo "HTTP 403: Resource not accessible by integration (https://api.mock.invalid/graphql)" >&2; exit 1; }
+        [ "${GH_MOCK_DENY:-}" != ratelimit ] || { echo "HTTP 403: You have exceeded a secondary rate limit. Please wait a few minutes before you try again." >&2; exit 1; }
         fail_when artifact-create before
         m=$(( $(ls "$d/artifacts" | sort -n | tail -1 || echo 0) + 1 )); mkdir -p "$d/artifacts/$m"
         cp "$body_file" "$d/artifacts/$m/v1.md"; t=$(tick)
@@ -260,10 +262,34 @@ has "names the pending index" "$work/err" "index pending"
 check "read refuses a pending index" 5 rd spec
 check "status reports it" 0 bash "$SCRIPT" status --repo "$R" --item 7
 has "status: unindexed artifact" "$work/out" "SOURCE kind=spec state=ambiguous surface=none ref=none url=none named=1 reason=unindexed-artifacts"
-BODY_FILE="$work/other.md" check "a different record stops on it" 5 pub spec draft stop
-eq "different record: nothing new" "$(arts):$(vers 1):$(idx Spec)" 1:1:0
 check "the exact retry indexes it" 0 pub spec draft stop
 eq "retry: one artifact, one version, indexed" "$(arts):$(vers 1):$(idx Spec)" 1:1:1
+
+# --- a changed record after a failed index edit adopts its own artifact (M1) ----
+fresh adopt
+rm -rf "$work/scratch"/*
+JRUN=(--phase implement --agent claude --model m --effort e)
+bash "$SCRIPT" journal open --repo "$R" --item 7 > "$work/o" 2>&1
+jf=$(sed -nE 's/^JOURNAL .* path=([^ ]+) .*/\1/p' "$work/o")
+printf '> **Status**: living\n\n### D-001 · first\n' > "$jf"
+GH_MOCK_FAIL=issue-edit:1 check "adopt: the first journal sync loses its index edit" 5 bash "$SCRIPT" journal sync --repo "$R" --item 7 "${JRUN[@]}" --on-fail stop
+printf '\n### D-002 · written before the rerun\n' >> "$jf"
+check "adopt: the next sync of a changed journal adopts its artifact" 0 bash "$SCRIPT" journal sync --repo "$R" --item 7 "${JRUN[@]}" --on-fail stop
+has "adopt: says so" "$work/err" "adopting this login's unindexed artifact 1"
+eq "adopt: one journal artifact, two versions, indexed" "$(arts):$(vers 1):$(idx Journal)" 1:2:1
+check "adopt: the journal opens again" 0 bash "$SCRIPT" journal open --repo "$R" --item 7
+GH_MOCK_FAIL=issue-edit:1 check "adopt: a validation FAIL loses its index edit" 5 pub validation FAIL comment
+g commit -q --allow-empty -m fix
+check "adopt: a PASS at a new HEAD adopts and indexes it" 0 pub validation PASS comment
+eq "adopt: one validation artifact, two versions, indexed" "$(arts):$(vers 2):$(idx Validation)" 2:2:1
+check "adopt: the gate goes on the adopted record" 0 bash "$SCRIPT" gate --repo "$R" --item 7
+g reset -q --hard HEAD~1
+printf '<!-- samuel:spec -->\nnot mine\n' > "$work/foreign.md"
+GH_MOCK_LOGIN=stranger gh issue artifact create 7 -R "$R" --name "samuel spec" --type generic --body-file "$work/foreign.md"
+check "adopt: another login's unindexed artifact is never adopted" 5 pub spec draft stop
+has "adopt: names it" "$work/err" "not this login's own record"
+eq "adopt: the foreign artifact is untouched" "$(vers 3):$(idx Spec)" 1:0
+rm -rf "$work/scratch"/*
 
 fresh after
 GH_MOCK_FAIL=artifact-create:after check "create fails after writing: classified by readback" 0 pub spec draft comment
@@ -292,7 +318,11 @@ GH_MOCK_VERSION=2.90.0 check "old gh + comment: fallback" 0 pub spec draft comme
 eq "old gh: comment, no artifact" "$(ncomments):$(arts)" 1:0
 GH_MOCK_VERSION=2.90.0 check "old gh: validation falls back too" 0 pub validation PASS comment
 GH_MOCK_VERSION=2.90.0 check "old gh: the gate accepts an indexed fallback PASS" 0 bash "$SCRIPT" gate --repo "$R" --item 7
-GH_MOCK_VERSION=2.90.0 check "old gh: an indexed artifact cannot be gated" 7 bash "$SCRIPT" gate --repo "$R" --item 8
+fresh lowgh-art
+pub validation PASS stop > /dev/null
+GH_MOCK_VERSION=2.90.0 check "old gh: an indexed artifact cannot be gated" 7 bash "$SCRIPT" gate --repo "$R" --item 7
+has "old gh: gate reason" "$work/out" "reason=gh-low"
+GH_MOCK_VERSION=2.90.0 check "old gh: reading the indexed artifact exits 7" 7 rd validation
 fresh pending
 GH_MOCK_NOART=1 GH_MOCK_FAIL=issue-edit:1 check "fallback posted, index edit fails" 5 pub spec draft comment
 check "read refuses a pending fallback" 5 rd spec
@@ -550,6 +580,12 @@ check "take-over: publish-only flag" 2 bash "$SCRIPT" read --repo "$R" --item 7 
 R=acme/widget
 
 # --- an unpublished newer validation blocks an older PASS at the gate (N2) ------
+# --- a secondary rate limit is transient, not a rejection (L3) -----------------
+fresh ratelimit
+GH_MOCK_DENY=ratelimit check "rate limit: exit 5" 5 pub spec draft comment
+has "rate limit: asks for the same publish again" "$work/err" "publish the same record again"
+hasnt "rate limit: not called a rejection" "$work/err" "rejected"
+
 # --- an untrusted journal and validation from a CI login (I1) -------------------
 fresh ci-journal
 R=alice/widget
@@ -585,6 +621,26 @@ has "ci journal: status reason" "$work/out" "reason=status"
 check "journal sync rejects --take-over" 2 bash "$SCRIPT" journal sync --repo "$R" --item 7 "${JRUN[@]}" --on-fail stop --take-over
 R=acme/widget
 rm -rf "$work/scratch"/*
+
+# --- gate stops always print a GATE line; index pending names its cause (nits) ---
+fresh nits
+pub validation PASS stop > /dev/null
+GH_MOCK_FAIL=issue-view check "gate: an unreadable Issue" 5 bash "$SCRIPT" gate --repo "$R" --item 7
+has "gate: GATE line on an unreadable Issue" "$work/out" "GATE result=stop reason=issue-unreadable"
+line=$(grep '^> \*\*Validation record:\*\* ' "$(D)/body.md")
+awk -v l="$line" '$0 == "<!-- samuel:plan -->" {print l; print ""} {print}' "$(D)/body.md" > "$work/amb.md"; cp "$work/amb.md" "$(D)/body.md"
+check "gate: an ambiguous index" 5 bash "$SCRIPT" gate --repo "$R" --item 7
+has "gate: GATE line on an ambiguous index" "$work/out" "GATE result=stop reason=index-ambiguous"
+fresh lost-index
+mkdir -p "$work/wrap"; cat > "$work/wrap/gh" <<'W'
+#!/usr/bin/env bash
+"$REALGH" "$@"; rc=$?
+case "$*" in "issue edit"*) cp "$STALE" "$GH_MOCK_STATE/issues/7/body.md" ;; esac
+exit $rc
+W
+chmod +x "$work/wrap/gh"
+REALGH="$work/bin/gh" STALE="$work/body0.md" PATH="$work/wrap:$PATH" check "index pending: a body replaced right after the edit" 5 pub spec draft stop
+has "index pending: names the cause" "$work/err" "another edit replaced the Brief"
 
 fresh n2
 rm -rf "$work/scratch"/*

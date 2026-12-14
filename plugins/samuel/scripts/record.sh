@@ -241,7 +241,7 @@ lc() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 # repository (case-insensitive); an organization owner matches no actor login.
 fetch_issue() {
   gh issue view "$item" -R "$repo" --json body,comments,url > "$tmp/issue.json" 2>"$tmp/err" \
-    || die 5 "gh issue view failed; a failed lookup is not absence: $(gherr)"
+    || idx_stop issue-unreadable "gh issue view failed; a failed lookup is not absence: $(gherr)"
   jq -r .body "$tmp/issue.json" > "$tmp/base.md"
   onenl "$tmp/base.md"
   { printf '%s\n' "${login-}"
@@ -275,7 +275,7 @@ resolve() {
   src_surface=none src_ref= src_url= src_time= src_author= src_editor= src_verified=no src_m=
   src_status= src_rev= src_base= src_item=
   local line word trust_ok=0
-  [ "$(index_count "$tmp/base.md")" -le 1 ] || die 5 "index ambiguous: more than one '$prefix' line in the Brief of #$item; keep one by hand"
+  [ "$(index_count "$tmp/base.md")" -le 1 ] || idx_stop index-ambiguous "index ambiguous: more than one '$prefix' line in the Brief of #$item; keep one by hand"
   line=$(index_line "$tmp/base.md")
   [ -n "$line" ] || return 0
   line=${line#"$prefix"}
@@ -285,7 +285,7 @@ resolve() {
     artifact)
       src_m=$(printf '%s' "$line" | awk '{print $2}')
       printf '%s' "$src_m" | grep -Eq '^[1-9][0-9]*$' || die 5 "index line for $kind on #$item is malformed: $line"
-      [ "$gh_low" = 0 ] || die 7 "gh $gh_ver is older than $MIN_GH and the $kind record of #$item is an artifact"
+      [ "$gh_low" = 0 ] || { [ "$mode" != gate ] || echo "GATE result=stop reason=gh-low item=#$item"; die 7 "gh $gh_ver is older than $MIN_GH and the $kind record of #$item is an artifact"; }
       gh issue artifact view "$item" "$src_m" -R "$repo" --json number,name,body,creator,updatedByActor,url,updatedAt \
         > "$tmp/src.json" 2>"$tmp/err" || die 5 "reading indexed artifact $src_m on #$item failed: $(gherr)"
       jq -r .body "$tmp/src.json" > "$tmp/src.md"
@@ -715,8 +715,9 @@ write_index() { # line
       gh issue edit "$item" -R "$repo" --body-file "$tmp/new.md" > /dev/null 2>"$tmp/err" || return 1
       gh issue view "$item" -R "$repo" --json body -q .body > "$tmp/now.md" 2>"$tmp/err" || return 1
       onenl "$tmp/now.md"
-      [ "$(index_line "$tmp/now.md")" = "$1" ] && [ "$(index_count "$tmp/now.md")" = 1 ]
-      return
+      [ "$(index_line "$tmp/now.md")" = "$1" ] && [ "$(index_count "$tmp/now.md")" = 1 ] && return 0
+      echo "the Issue body read back after the edit does not hold exactly this index line (another edit replaced the Brief)" > "$tmp/err"
+      return 1
     fi
     cp "$tmp/now.md" "$tmp/base.md"
   done
@@ -831,14 +832,19 @@ else
   # First publication: artifacts that cannot be listed are unsupported here.
   list_named || prewrite_failed "listing the artifacts of #$item failed ($(gherr))"
   others=$(jq -c '.' "$tmp/named.json")
-  # An unindexed artifact is reused only when it is this login's earlier write of exactly this record.
+  # An unindexed artifact is adopted only when it is this login's own earlier
+  # write for this item (an index edit that failed): reused when it is exactly
+  # this record, else edited to it as a new version. Then the index is written.
   case "$(jq length <<<"$others")" in
     0) act=create ;;
     1) jq -r '.[0].body' <<<"$others" > "$tmp/o.md"
        o_m=$(jq -r '.[0].number' <<<"$others") o_url=$(jq -r '.[0].url' <<<"$others")
-       [ "$(jq -r "$WHO .[0].creator | who" <<<"$others")" = "$login" ] && same "$tmp/o.md" "$tmp/record.md" \
-         || die 5 "unindexed write: artifact $o_m named '$name' on #$item is not indexed and is not this exact record; nothing was written. Publish its exact record again, or index it by hand ($prefix""artifact $o_m · $o_url) and publish again"
-       target=$o_m act=reuse ;;
+       [ "$(jq -r "$WHO .[0].creator | who" <<<"$others")" = "$login" ] && [ "$(jq -r "$WHO .[0].updatedByActor | who" <<<"$others")" = "$login" ] \
+         && [ "$(head -1 "$tmp/o.md" | tr -d '\r')" = "$marker" ] && [ "$(field Item "$tmp/o.md")" = "#$item" ] \
+         || die 5 "unindexed write: artifact $o_m named '$name' on #$item is not indexed and is not this login's own record of this item; nothing was written. Index it by hand ($prefix""artifact $o_m · $o_url) and publish again"
+       target=$o_m
+       if same "$tmp/o.md" "$tmp/record.md"; then act=reuse
+       else act=edit; cp "$tmp/o.md" "$tmp/src.md"; echo "record: adopting this login's unindexed artifact $o_m (an earlier index edit failed): a new version, then the index" >&2; fi ;;
     *) die 5 "ambiguous write: artifacts $(jq -r '[.[].number] | join(", ")' <<<"$others") named '$name' on #$item are not indexed; nothing was written. Index the right one by hand and publish again" ;;
   esac
 fi
@@ -854,9 +860,12 @@ if [ "$act" = create ]; then
       and ((.body | gsub("\r"; "") | sub("\n+$"; "")) == ($s | sub("\n+$"; ""))))] | last // empty | .number' "$tmp/after.json")
   if [ -z "$target" ]; then
     [ "$ok" = 0 ] || die 5 "uncertain write: create succeeded but no new '$name' artifact with this content is listed on #$item"
-    # A refusal of the login is persistent, and nothing landed: say so, never ask for a retry.
-    printf '%s' "$why" | grep -Eiq 'HTTP 40[13]|forbidden|not accessible|permission|must have [a-z ]*access|unauthori[sz]ed' \
-      && die 5 "rejected: GitHub refused to create artifact '$name' on #$item for $login ($why); nothing was written and no comment was posted. A retry with this login fails the same way: stop retrying. The draft stays in $body_file; publish it from a login that may write artifacts on $repo, or after this one is granted that access"
+    # A refusal of the login is persistent, and nothing landed: say so, never ask
+    # for a retry. A rate limit (GitHub answers some with 403) is transient.
+    if ! printf '%s' "$why" | grep -Eiq 'rate limit|abuse' \
+      && printf '%s' "$why" | grep -Eiq 'HTTP 40[13]|forbidden|not accessible|permission|must have [a-z ]*access|unauthori[sz]ed'; then
+      die 5 "rejected: GitHub refused to create artifact '$name' on #$item for $login ($why); nothing was written and no comment was posted. A retry with this login fails the same way: stop retrying. The draft stays in $body_file; publish it from a login that may write artifacts on $repo, or after this one is granted that access"
+    fi
     # Artifacts were listable, so the failure may be transient or the artifact not
     # listed yet: no comment fallback. The exact retry reuses it if it landed.
     die 5 "uncertain write: creating artifact '$name' on #$item failed ($why) and no such artifact is listed yet; nothing is reported as published and no comment was posted. The draft stays in $body_file; publish the same record again"
@@ -883,5 +892,5 @@ jq -r .body "$tmp/back.json" > "$tmp/back.md"
 same "$tmp/record.md" "$tmp/back.md" || die 5 "uncertain write: readback of artifact $target differs from what was sent"
 aurl=$(jq -r .url "$tmp/back.json")
 write_index "${prefix}artifact $target · $aurl" \
-  || die 5 "artifact $target published, index pending: $(gherr); publish the same record again to index it"
+  || die 5 "artifact $target published, index pending: $(gherr); publish again (this record or a newer one) to index it"
 done_record artifact "$target" "$aurl" "$tmp/record.md"
