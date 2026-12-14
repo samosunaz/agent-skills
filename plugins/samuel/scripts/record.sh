@@ -12,7 +12,7 @@
 #   record.sh gate     --repo O/R --item N
 #   record.sh draft    --repo O/R --item N --kind spec|validation|handoff
 #   record.sh scratch  --repo O/R --item N [--clean]
-#   record.sh journal open|sync --repo O/R --item N [open: --rebased]
+#   record.sh journal open|sync --repo O/R --item N [open: --rebased] [open: --take-over]
 #                      [sync: run flags as publish, --on-fail, [--status S]]
 #
 # Runs only `gh version`, `gh auth status`, `gh issue view|edit|comment` and
@@ -78,7 +78,7 @@ done
 
 printf '%s' "$repo" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' || die 2 "--repo must be owner/name"
 printf '%s' "$item" | grep -Eq '^[1-9][0-9]*$' || die 2 "--item must be an Issue number"
-[ "$take_over" = 0 ] || [ "$mode" = publish ] || die 2 "--take-over applies to publish only"
+[ "$take_over" = 0 ] || [ "$mode" = publish ] || [ "$mode$action" = journalopen ] || die 2 "--take-over applies to publish and journal open only"
 case "$mode" in scratch|journal) kind=journal ;; baseline|gate) kind=validation ;; esac
 [ "$mode" = status ] || set_kind "$kind" || die 2 "--kind must be one of: $KINDS"
 
@@ -477,16 +477,19 @@ if [ "$mode" = scratch ] || [ "$mode" = journal ]; then
   st_head= st_source= st_key=
   key=$(printf '%s %s %s' "$repo" "$item" "$ws")
   load_state() {
-    st_head= st_source= st_key=
+    st_head= st_source= st_key= st_take=
     [ -f "$stf" ] || return 0
     st_head=$(awk -F= '$1 == "head" {print $2}' "$stf"); st_source=$(awk -F= '$1 == "source" {print $2}' "$stf")
     st_key=$(awk '/^key=/ {sub(/^key=/, ""); print}' "$stf")
+    st_take=$(awk -F= '$1 == "takeover" {print $2}' "$stf")
   }
   load_state
   same_key() { [ "$st_key" = "$key" ]; }
   unsynced() { [ -f "$jf" ] && ! { [ -f "$sf" ] && same "$jf" "$sf"; }; }
   preserved() { find "$sd" -maxdepth 1 -name 'unsynced-*.md' 2>/dev/null | sort; }
-  save_state() { printf 'key=%s\nhead=%s\nsource=%s\n' "$key" "$1" "$2" > "$stf.tmp" && mv "$stf.tmp" "$stf"; }
+  # takeover=1: the working copy was loaded from an untrusted source by
+  # journal open --take-over; its next sync publishes with --take-over.
+  save_state() { { printf 'key=%s\nhead=%s\nsource=%s\n' "$key" "$1" "$2"; [ -z "${3:-}" ] || printf 'takeover=%s\n' "$3"; } > "$stf.tmp" && mv "$stf.tmp" "$stf"; }
   # The published journal, verified or legacy: sets pub_id and $tmp/pub.md.
   published() {
     preflight; active_login; fetch_issue
@@ -494,7 +497,7 @@ if [ "$mode" = scratch ] || [ "$mode" = journal ]; then
     : > "$tmp/pub.md"; pub_rev= pub_base=
     if [ "$src_surface" != none ]; then
       [ "$src_item" = "#$item" ] || die 4 "WRONG_ITEM: the journal source names '${src_item:-nothing}', not #$item; scratch untouched"
-      [ "$src_verified" != no ] || die 4 "UNVERIFIED: the journal of #$item has no trusted author or no valid shape; scratch untouched"
+      [ "$src_verified" != no ] || [ "$take_over" = 1 ] || die 4 "UNVERIFIED: the journal of #$item has no trusted author or no valid shape; scratch untouched. Run journal open --take-over: the next sync publishes a new journal record and the old one stays as history"
       body_of "$tmp/src.md" > "$tmp/pub.md"
       pub_rev=$src_rev pub_base=$src_base
     fi
@@ -543,13 +546,16 @@ if [ "$mode" = scratch ] || [ "$mode" = journal ]; then
     # Own commits since open move HEAD forward; anything else is a rewrite.
     git merge-base --is-ancestor "$st_head" "$head_sha" 2>/dev/null \
       || die 8 "CONFLICT: HEAD_MOVED: HEAD $head_sha does not descend from $st_head, where the journal was opened; run journal open. Nothing was written"
+    [ "$st_take" != 1 ] || take_over=1
     if [ -z "$status" ]; then
       if [ "$st_source" = none ]; then status=living
       else
         published
         [ "$pub_id" = "$st_source" ] || die 8 "CONFLICT: REMOTE_CHANGED: the journal source of #$item is $pub_id, the working copy was opened on $st_source; run journal open and reconcile. Nothing was written"
-        unsynced || { echo "JOURNAL state=unchanged path=$jf head=$head_sha source=$st_source"; exit 0; }
+        [ "$take_over" = 1 ] || unsynced || { echo "JOURNAL state=unchanged path=$jf head=$head_sha source=$st_source"; exit 0; }
         status=${src_status:-living}
+        # A taken-over journal never inherits a seal.
+        [ "$take_over" = 0 ] || status=living
         printf '%s' "$status" | grep -Eqx 'living|sealed' || status=living
       fi
     fi
@@ -559,7 +565,7 @@ if [ "$mode" = scratch ] || [ "$mode" = journal ]; then
     "$BASH" "${BASH_SOURCE[0]}" publish --repo "$repo" --item "$item" --kind journal --status "$status" \
       --phase "$phase" --agent "$agent" --model "$model" --effort "$effort" ${run_id:+--run-id "$run_id"} "${wargs[@]+"${wargs[@]}"}" \
       ${checks:+--checks "$checks"} ${evidence:+--evidence "$evidence"} ${limits:+--limits "$limits"} \
-      --body-file "$tmp/snap.md" --on-fail "$on_fail" --expect "${st_source:-none}" > "$tmp/pub.out"
+      --body-file "$tmp/snap.md" --on-fail "$on_fail" --expect "${st_source:-none}" ${st_take:+--take-over} > "$tmp/pub.out"
     rc=$?
     set -e
     cat "$tmp/pub.out"
@@ -574,6 +580,12 @@ if [ "$mode" = scratch ] || [ "$mode" = journal ]; then
   # open: resume on the exact key, else load the published journal after
   # setting aside any unsynced working copy.
   published
+  if [ "$take_over" = 1 ]; then
+    [ "$src_surface" != none ] && [ "$src_verified" = no ] \
+      || die 2 "TAKE_OVER refused: the journal source of #$item is $pub_id (verified=$src_verified), not one this login cannot trust; there is nothing to recover. Run journal open without --take-over"
+    echo "record: TAKE_OVER kind=journal old=$src_surface:$src_ref author=${src_author:-unknown} editor=${src_editor:-unknown}: its body is loaded as the working copy; the next sync publishes it as $login's new record with status living, the old record stays as history, and no seal is inherited" >&2
+    rm -f "$stf"
+  fi
   anc=$(ancestry "$pub_rev" "$pub_base")
   [ "$pub_id" = none ] || case "$anc" in
     missing-commit) die 8 "CONFLICT: MISSING_COMMIT: the published journal describes $pub_rev, which this checkout lacks; check out the Issue's branch, fetch or pull it, then journal open again. Scratch untouched" ;;
@@ -602,7 +614,7 @@ if [ "$mode" = scratch ] || [ "$mode" = journal ]; then
     fi
     if [ "$pub_id" = none ]; then : > "$sf"; else cp "$tmp/pub.md" "$sf"; [ -f "$jf" ] || cp "$tmp/pub.md" "$jf"; fi
     [ "$pub_id" != none ] || [ -s "$jf" ] || st=new
-    save_state "$head_sha" "$pub_id"
+    save_state "$head_sha" "$pub_id" "${take_over#0}"
   fi
   echo "JOURNAL state=$st path=$jf head=$head_sha source=$pub_id surface=$src_surface status=${src_status:-none} ancestry=$anc${why:+ reason=$why}"
   preserved | sed 's/^/PRESERVED /'
@@ -755,7 +767,7 @@ resolve
 
 # Optimistic conflict check against the source the writer last read.
 if [ -n "$expect" ]; then
-  [ "$src_surface" = none ] || [ "$src_verified" != no ] || { [ "$take_over" = 1 ] && [ "$src_surface" = artifact ]; } \
+  [ "$src_surface" = none ] || [ "$src_verified" != no ] || { [ "$take_over" = 1 ] && [ "$src_surface" != legacy ]; } \
     || die 8 "CONFLICT: the $kind source of #$item is unverified; nothing was written, the draft stays in $body_file"
   if [ "$(identity)" != "$expect" ]; then
     if [ "$src_verified" = yes ]; then
@@ -788,7 +800,9 @@ fi
 # Take-over recovers only an indexed artifact this login cannot trust.
 art_trusted() { trusted "$src_author" && trusted "$src_editor" \
   && [ "$(head -1 "$tmp/src.md" | tr -d '\r')" = "$marker" ] && [ "$src_item" = "#$item" ]; }
-if [ "$take_over" = 1 ] && { [ "$src_surface" != artifact ] || art_trusted; }; then
+# An untrusted indexed comment is replaced by a new comment on the sticky path below.
+if [ "$take_over" = 1 ] && ! { [ "$src_surface" = artifact ] && ! art_trusted; } \
+    && ! { [ "$src_surface" = comment ] && [ "$src_verified" = no ]; }; then
   die 2 "TAKE_OVER refused: the $kind source of #$item is $(identity) (author=${src_author:-none} verified=$src_verified), not an indexed artifact this login cannot trust; there is nothing to recover. Nothing was written; publish without --take-over"
 fi
 

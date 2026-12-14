@@ -209,7 +209,7 @@ Use `Item` from Context. `NO_ITEM` → run the keyword search above without a ke
 
 ## Step 2: Verify Current State
 
-Don't assume the handoff state is current. Accept the record first (`../../reference/process-records.md` § Accept or reject): a non-zero read, another item, or `verified=no` stops the resume. Then run `record.sh journal open` in this checkout to load the published journal into its own scratch (exit 8 names what to reconcile), and use the read's `ancestry` plus "Commits since main", "Git status" and `git log --oneline {Reviewed SHA}..HEAD` to compare:
+Don't assume the handoff state is current. Accept the record first (`../../reference/process-records.md` § Accept or reject): a non-zero read, another item, or `verified=no` stops the resume. Then run `record.sh journal open` in this checkout to load the published journal into its own scratch (exit 8 names what to reconcile; exit 4 `UNVERIFIED` → `journal open --take-over`, announced in one line, § Recovery), and use the read's `ancestry` plus "Commits since main", "Git status" and `git log --oneline {Reviewed SHA}..HEAD` to compare:
 - Are completed tasks still Done?
 - Did the current task status change?
 - Were there commits after the handoff?

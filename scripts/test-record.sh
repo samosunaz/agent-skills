@@ -550,6 +550,42 @@ check "take-over: publish-only flag" 2 bash "$SCRIPT" read --repo "$R" --item 7 
 R=acme/widget
 
 # --- an unpublished newer validation blocks an older PASS at the gate (N2) ------
+# --- an untrusted journal and validation from a CI login (I1) -------------------
+fresh ci-journal
+R=alice/widget
+rm -rf "$work/scratch"/*
+JRUN=(--phase implement --agent claude --model m --effort e)
+GH_MOCK_LOGIN=ci bash "$SCRIPT" journal open --repo "$R" --item 7 > "$work/o" 2>&1
+jf=$(sed -nE 's/^JOURNAL .* path=([^ ]+) .*/\1/p' "$work/o")
+printf '> **Status**: sealed\n\n### D-001 · by ci\n' > "$jf"
+GH_MOCK_LOGIN=ci bash "$SCRIPT" journal sync --repo "$R" --item 7 "${JRUN[@]}" --on-fail stop --status sealed > /dev/null
+GH_MOCK_LOGIN=ci pub validation PASS stop > /dev/null
+cp "$(D)/artifacts/1/v1.md" "$work/ci-journal.v1"
+rm -rf "$work/scratch"/*
+GH_MOCK_LOGIN=alice check "ci journal: the owner's gate stops unverified" 4 bash "$SCRIPT" gate --repo "$R" --item 7
+GH_MOCK_LOGIN=alice check "ci journal: journal open stops unverified" 4 bash "$SCRIPT" journal open --repo "$R" --item 7
+has "ci journal: names journal open --take-over" "$work/err" "journal open --take-over"
+GH_MOCK_LOGIN=alice check "ci journal: journal open --take-over loads it" 0 bash "$SCRIPT" journal open --repo "$R" --item 7 --take-over
+has "ci journal: one announcement line" "$work/err" "TAKE_OVER kind=journal old=artifact:1 author=ci editor=ci"
+has "ci journal: no seal inherited" "$work/err" "no seal is inherited"
+jf=$(sed -nE 's/^JOURNAL .* path=([^ ]+) .*/\1/p' "$work/out")
+has "ci journal: ci's notes are the working copy" "$jf" "D-001 · by ci"
+GH_MOCK_LOGIN=alice check "ci journal: the unchanged copy still syncs as a take-over" 0 bash "$SCRIPT" journal sync --repo "$R" --item 7 "${JRUN[@]}" --on-fail stop
+eq "ci journal: a new journal artifact, the old one untouched" "$(arts):$(vers 1):$(vers 3)" 3:1:1
+cmp -s "$work/ci-journal.v1" "$(D)/artifacts/1/v1.md" && ok "ci journal: old journal byte-identical" || bad "ci journal: old journal changed"
+has "ci journal: index on the new journal" "$(D)/body.md" "> **Journal record:** artifact 3 · "
+GH_MOCK_LOGIN=alice check "ci journal: read" 0 rd journal
+has "ci journal: verified, living" "$work/out" "author=alice editor=alice verified=yes status=living"
+GH_MOCK_LOGIN=alice check "ci journal: validate Step 0 now opens it" 0 bash "$SCRIPT" journal open --repo "$R" --item 7
+GH_MOCK_LOGIN=alice check "ci journal: take-over refused once trusted" 2 bash "$SCRIPT" journal open --repo "$R" --item 7 --take-over
+has "ci journal: nothing to recover" "$work/err" "nothing to recover"
+GH_MOCK_LOGIN=alice check "ci journal: the validation take-over follows" 0 pub validation FAIL stop --take-over
+GH_MOCK_LOGIN=alice check "ci journal: the gate sees the owner's FAIL" 4 bash "$SCRIPT" gate --repo "$R" --item 7
+has "ci journal: status reason" "$work/out" "reason=status"
+check "journal sync rejects --take-over" 2 bash "$SCRIPT" journal sync --repo "$R" --item 7 "${JRUN[@]}" --on-fail stop --take-over
+R=acme/widget
+rm -rf "$work/scratch"/*
+
 fresh n2
 rm -rf "$work/scratch"/*
 vd=$(bash "$SCRIPT" draft --repo "$R" --item 7 --kind validation)

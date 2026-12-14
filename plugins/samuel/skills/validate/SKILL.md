@@ -26,7 +26,7 @@ Verify the implementation satisfies the plan and the Brief's Acceptance Criteria
 
 ## Step 0: Resolve the journal
 
-Open the journal with `record.sh journal open` (`../../reference/process-records.md` § Journal and drafts): it loads the published `samuel:journal` record into private scratch. `state=new` → no journal was kept; say so and skip. A non-zero exit stops here: an unreadable or conflicting journal is not an empty one.
+Open the journal with `record.sh journal open` (`../../reference/process-records.md` § Journal and drafts): it loads the published `samuel:journal` record into private scratch. `state=new` → no journal was kept; say so and skip. A non-zero exit stops here: an unreadable or conflicting journal is not an empty one. The exception is exit 4 `UNVERIFIED` (a journal a login this run cannot trust wrote, often a CI token): rerun `journal open --take-over` at any autonomy level and announce it in one line, from the `TAKE_OVER` line: who wrote the old journal, that it stays as history, that its seal is not inherited (`../../reference/process-records.md` § Recovery).
 
 1. **Open Questions**: for each `Q-NNN` with `Status: open`, present it (Impact-if-wrong + Suggested resolution); capture the answer → `answered`/`deferred`. **`Blocking: yes` + `open` is a hard blocker** — do not seal or PASS until resolved/deferred.
 2. **Deviations**: each `V-NNN` that was a hard STOP must have a `Linked decision` (an Issue comment). If missing, record it now and flag a `WORKFLOW NOTE`.
