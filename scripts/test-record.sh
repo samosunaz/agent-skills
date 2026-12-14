@@ -509,6 +509,8 @@ has "take-over: the refusal names the remedy" "$work/err" "--take-over"
 cp "$(D)/artifacts/1/v1.md" "$work/ci.v1"
 GH_MOCK_LOGIN=alice check "take-over: the owner publishes a new artifact" 0 pub validation FAIL stop --take-over
 has "take-over: the new artifact is the record" "$work/out" "surface=artifact ref=2"
+has "take-over: announces the old creator, history and no inheritance" "$work/err" "TAKE_OVER kind=validation old=artifact:1 author=ci editor=ci: the old validation record stays as history"
+has "take-over: says no verdict is inherited" "$work/err" "no verdict is inherited"
 eq "take-over: two artifacts, old one unversioned, one index" "$(arts):$(vers 1):$(vers 2):$(idx Validation)" 2:1:1:1
 cmp -s "$work/ci.v1" "$(D)/artifacts/1/v1.md" && ok "take-over: the old artifact is untouched history" || bad "take-over: the old artifact changed"
 has "take-over: the index points to the new artifact" "$(D)/body.md" "> **Validation record:** artifact 2 · "
@@ -516,7 +518,10 @@ GH_MOCK_LOGIN=alice check "take-over: the CI PASS is not inherited" 4 bash "$SCR
 has "take-over: the gate sees the owner's FAIL" "$work/out" "reason=status"
 GH_MOCK_LOGIN=alice check "take-over: read" 0 rd validation
 has "take-over: verified owner record" "$work/out" "author=alice editor=alice verified=yes status=FAIL"
-GH_MOCK_LOGIN=alice check "take-over: the next publish edits the new artifact" 0 pub validation PASS stop --take-over
+GH_MOCK_LOGIN=alice check "take-over: refused once the indexed record is trusted" 2 pub validation PASS stop --take-over
+has "take-over: nothing to recover" "$work/err" "nothing to recover"
+eq "take-over: the refusal wrote nothing" "$(arts):$(vers 2)" 2:1
+GH_MOCK_LOGIN=alice check "take-over: the next publish edits the new artifact" 0 pub validation PASS stop
 eq "take-over: no third artifact" "$(arts):$(vers 2)" 2:2
 GH_MOCK_LOGIN=alice check "take-over: a PASS re-earned by the owner passes the gate" 0 bash "$SCRIPT" gate --repo "$R" --item 7
 fresh takeover-retry
@@ -530,6 +535,17 @@ EXPECT=artifact:3:$(printf '0%.0s' {1..64}) GH_MOCK_LOGIN=alice check "take-over
 eq "take-over: the stale expect wrote nothing" "$(arts)" 3
 GH_MOCK_LOGIN=alice EXPECT=$hsrc check "take-over: a handoff with --expect of the untrusted source" 0 pub handoff implement stop --take-over
 eq "take-over: a new handoff artifact" "$(arts)" 4
+fresh takeover-none
+GH_MOCK_LOGIN=alice check "take-over: refused with no indexed record" 2 pub spec draft stop --take-over
+eq "take-over: no source, nothing written" "$(arts):$(ncomments)" 0:0
+# An autonomous rerun: the run's bot meets a validation an untrusted login created.
+GH_MOCK_LOGIN=mallory pub validation PASS stop > /dev/null
+check "autonomous take-over: the run's publish hits UNVERIFIED" 8 pub validation FAIL stop
+has "autonomous take-over: the exit names the remedy" "$work/err" "CONFLICT: UNVERIFIED"
+check "autonomous take-over: the same publish with --take-over" 0 pub validation FAIL stop --take-over
+has "autonomous take-over: one announcement line" "$work/err" "TAKE_OVER kind=validation old=artifact:1 author=mallory"
+check "autonomous take-over: mallory's PASS is not inherited" 4 bash "$SCRIPT" gate --repo "$R" --item 7
+has "autonomous take-over: gate sees the run's FAIL" "$work/out" "reason=status"
 check "take-over: publish-only flag" 2 bash "$SCRIPT" read --repo "$R" --item 7 --kind spec --take-over
 R=acme/widget
 

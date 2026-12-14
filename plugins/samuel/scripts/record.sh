@@ -440,7 +440,7 @@ if [ "$mode" = read ] || [ "$mode" = gate ]; then
   fi
   if [ "$mode" = gate ]; then
     [ "$src_verified" != legacy ] || gate_stop legacy "$meta" "the validation of #$item predates indexed records; run /samuel:validate to publish one"
-    [ "$src_verified" = yes ] || gate_stop unverified "$meta" "the validation of #$item has no trusted author and editor, or no valid shape. If a login you cannot trust created it (a CI token), validate again and publish with --take-over"
+    [ "$src_verified" = yes ] || gate_stop unverified "$meta" "the validation of #$item has no trusted author and editor, or no valid shape. Validate again and publish with --take-over: a new record replaces it in the index, nothing is inherited"
     # A validation draft in this workspace's scratch that is not the published
     # body is a newer result that never landed (a FAIL whose publish failed).
     if scratch_path && [ -f "$sd/validation.md" ]; then
@@ -785,6 +785,13 @@ if [ "$src_verified" = yes ]; then
   [ "$src_surface" != comment ] || ! same "$tmp/src.md" "$tmp/fallback.md" || done_record comment "$src_ref" "$src_url" "$tmp/src.md"
 fi
 
+# Take-over recovers only an indexed artifact this login cannot trust.
+art_trusted() { trusted "$src_author" && trusted "$src_editor" \
+  && [ "$(head -1 "$tmp/src.md" | tr -d '\r')" = "$marker" ] && [ "$src_item" = "#$item" ]; }
+if [ "$take_over" = 1 ] && { [ "$src_surface" != artifact ] || art_trusted; }; then
+  die 2 "TAKE_OVER refused: the $kind source of #$item is $(identity) (author=${src_author:-none} verified=$src_verified), not an indexed artifact this login cannot trust; there is nothing to recover. Nothing was written; publish without --take-over"
+fi
+
 # Sticky fallback: an indexed comment keeps the record in comments; so does a gh
 # without artifacts.
 [ "$gh_low" = 0 ] || publish_comment
@@ -795,18 +802,17 @@ fi
 # login cannot trust it: a new artifact from this record alone, the index moved
 # to it, the old one left untouched as history.
 target= act=
-if [ "$src_surface" = artifact ] && trusted "$src_author" && trusted "$src_editor" \
-    && [ "$(head -1 "$tmp/src.md" | tr -d '\r')" = "$marker" ] && [ "$src_item" = "#$item" ]; then
+if [ "$src_surface" = artifact ] && art_trusted; then
   target=$src_m act=edit
 elif [ "$src_surface" = artifact ]; then
-  [ "$take_over" = 1 ] || die 8 "CONFLICT: UNVERIFIED: indexed artifact $src_m on #$item (author=${src_author:-unknown} editor=${src_editor:-unknown}) has an author or last editor this login cannot trust, or is not this item's record; nothing was written, the index is unchanged and the draft stays in $body_file. Editing it cannot change its creator. Publish with --take-over to start a new $kind artifact from this record and move the index to it; artifact $src_m stays as history"
+  [ "$take_over" = 1 ] || die 8 "CONFLICT: UNVERIFIED: indexed artifact $src_m on #$item (author=${src_author:-unknown} editor=${src_editor:-unknown}) has an author or last editor this login cannot trust, or is not this item's record; nothing was written, the index is unchanged and the draft stays in $body_file. Editing it cannot change its creator. Publish the same record with --take-over to start a new $kind artifact from it and move the index there; artifact $src_m stays as history and no verdict is inherited"
   list_named || die 5 "pre-write failure: listing the artifacts of #$item failed, which --take-over needs ($(gherr)); nothing was written, the draft stays in $body_file"
   # The rerun of a take-over whose index edit failed reuses its own artifact.
   target=$(jq -r --argjson m "$src_m" --arg me "$login" --rawfile s "$tmp/record.md" "$WHO"'
     [.[] | select(.number != $m and ((.creator | who) == $me)
       and ((.body | gsub("\r"; "") | sub("\n+$"; "")) == ($s | sub("\n+$"; ""))))] | last // empty | .number' "$tmp/named.json")
   if [ -n "$target" ]; then act=reuse; else act=create; fi
-  echo "record: TAKE_OVER: artifact $src_m (author=${src_author:-unknown} editor=${src_editor:-unknown}) stays as history; the index moves to this login's artifact" >&2
+  echo "record: TAKE_OVER kind=$kind old=artifact:$src_m author=${src_author:-unknown} editor=${src_editor:-unknown}: the old $kind record stays as history, the index moves to $login's new artifact, and no verdict is inherited" >&2
 else
   # First publication: artifacts that cannot be listed are unsupported here.
   list_named || prewrite_failed "listing the artifacts of #$item failed ($(gherr))"

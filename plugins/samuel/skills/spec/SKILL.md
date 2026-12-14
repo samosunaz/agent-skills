@@ -94,7 +94,7 @@ Run the Spec Quality Checklist: no implementation details, focused on user value
 
 ## Phase 5: PERSIST
 
-Publish the draft as the `samuel:spec` record: `record.sh publish --kind spec --status draft|clarified --phase spec` plus the run flags (`samuel:run`, `../../reference/github-operations.md` § Run metadata) and `--on-fail` (`../../reference/process-records.md` § Commands, § Authority to publish). The script reads it back, so plan, analyze, validate and any headless session read the same text. Iterate mode publishes a new version of the same record. Nothing is committed. Without authority to publish, keep the draft and report it as unposted with its path.
+Publish the draft as the `samuel:spec` record: `record.sh publish --kind spec --status draft|clarified --phase spec` plus the run flags (`samuel:run`, `../../reference/github-operations.md` § Run metadata) and `--on-fail` (`../../reference/process-records.md` § Commands, § Authority to publish). The script reads it back, so plan, analyze, validate and any headless session read the same text. Iterate mode publishes a new version of the same record. Nothing is committed. Without authority to publish, keep the draft and report it as unposted with its path. Exit 8 `CONFLICT: UNVERIFIED` (an indexed spec this login cannot trust): rerun the same publish with `--take-over` and announce it in one line (old creator, kept as history, nothing inherited), § Recovery.
 
 Update `.claude/task-context/{item}.md` frontmatter via Edit: `phase: spec`, `last_updated: {today}`.
 

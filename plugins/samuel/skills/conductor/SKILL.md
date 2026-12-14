@@ -58,7 +58,7 @@ If launched non-interactively, assume the operator set a committed **deny list**
 6. **Advance** until `phase` reaches `validate` with a real validation report (gate run, evidence printed) published as the Issue's `samuel:validation` record.
 7. **Terminate by mode:**
    - **Review**: final handoff, print the resume command, exit. Never open a PR.
-   - **Ship**: run `record.sh gate` (`../../reference/process-records.md` § Close gate) and confirm `GATE result=go`: a verified, exactly **`PASS`** validation of this item at `HEAD` and the current merge-base, on a clean checkout (objective gate green **and** the independent reviewer raised no Blocker); any other result (FAIL, PASS WITH NOTES, stale, dirty, legacy or unverified) opens NO PR — hand off the failure with its `reason=` (a reviewer Blocker is a handoff, same as a red gate). If PASS, dispatch `/samuel:done --draft`, then exit reporting the PR URL.
+   - **Ship**: run `record.sh gate` (`../../reference/process-records.md` § Close gate) and confirm `GATE result=go`: a verified, exactly **`PASS`** validation of this item at `HEAD` and the current merge-base, on a clean checkout (objective gate green **and** the independent reviewer raised no Blocker); on `reason=unverified` (the indexed validation has a creator this run cannot trust) run `/samuel:validate` once more, whose publish takes the record over and announces it, then gate again; any other result (FAIL, PASS WITH NOTES, stale, dirty, legacy, or unverified a second time) opens NO PR — hand off the failure with its `reason=` (a reviewer Blocker is a handoff, same as a red gate). If PASS, dispatch `/samuel:done --draft`, then exit reporting the PR URL.
 
 ## Escalation channel (optional, non-blocking)
 

@@ -171,7 +171,7 @@ record.sh publish --repo [repo] --item [item] --kind handoff --status [phase] --
   --on-fail [comment|stop] --expect [source from the read above]
 ```
 
-Publishing needs the run's authority (`../../reference/process-records.md` § Authority to publish); without it keep the draft and report the record as unposted. Exit 8 means another session published a handoff after your read: read it, reconcile, and publish again. Any non-zero exit or an unposted draft is a failed handoff: say so, name the draft's path, and do not recommend a new session until it is published.
+Publishing needs the run's authority (`../../reference/process-records.md` § Authority to publish); without it keep the draft and report the record as unposted. Exit 8 means another session published a handoff after your read: read it, reconcile, and publish again. Exit 8 `CONFLICT: UNVERIFIED` instead means the indexed handoff has a creator or editor this login cannot trust: rerun the same publish (same `--expect`) with `--take-over` and announce it in one line (old creator, kept as history, nothing inherited), § Recovery. Any non-zero exit or an unposted draft is a failed handoff: say so, name the draft's path, and do not recommend a new session until it is published.
 
 ## Step 5: Present to User
 
