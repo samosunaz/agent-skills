@@ -135,7 +135,7 @@ process_records() {
       case "$rc" in
         0) ;;
         3) continue ;;
-        4) notes="$notes[skipped] #$n $kind: unverified"$'\n'; continue ;;
+        4) notes="$notes[skipped] #$n $kind: wrong item"$'\n'; continue ;;
         *) notes="$notes[unknown] #$n $kind: unreadable (record.sh exit $rc)"$'\n'; continue ;;
       esac
       case "$(printf '%s\n' "$rec" | sed -n 's/^RECORD .* verified=\([a-z]*\) .*/\1/p')" in

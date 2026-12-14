@@ -534,6 +534,14 @@ hasnt "digest: an unverified validation is skipped" "$work/section" "PASS forged
 has "digest: trusted journal beside it is kept" "$work/section" "### V-001 · trusted deviation"
 has "digest: older trusted history is kept" "$work/section" "### Overall: PASS"
 has "digest: the skip is named" "$work/section" "#9 validation: unverified"
+# Issue 10: a trusted legacy validation that names another item (L1).
+mkdir -p "$GH_MOCK_STATE/issues/10/comments"
+legacy validation 100 "$HEAD_SHA" FAIL > "$work/l10.md"
+GH_MOCK_LOGIN=owner GH_MOCK_ASSOC=OWNER gh issue comment 10 -R "$R" --body-file "$work/l10.md" > /dev/null
+( cd "$work/consumer" && bash "$DIGEST" --evidence ) > "$work/digest" 2> "$work/err" || bad "digest exited non-zero: $(head -3 "$work/err")"
+sed -n '/## Process records/,/^## [^P]/p' "$work/digest" > "$work/section"
+has "digest: a wrong-item record is named as such" "$work/section" "#10 validation: wrong item"
+hasnt "digest: a wrong-item record is not called unverified" "$work/section" "#10 validation: unverified"
 GH_MOCK_FAIL=issue-list bash -c 'cd "$1" && bash "$2" --evidence' _ "$work/consumer" "$DIGEST" > "$work/digest" 2> "$work/err" || true
 sed -n '/## Process records/,/^## [^P]/p' "$work/digest" > "$work/section"
 hasnt "digest: failed discovery claims no absence" "$work/section" "[none]"
