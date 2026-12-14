@@ -111,28 +111,51 @@ process_records() {
   # The solo repo's richest review history is the process records on its closed
   # Issues (reference/process-records.md): the validation record carries the
   # independent reviewer's verdict + Blocker/Important findings, the journal record
-  # carries deviations (V-) and open questions (Q-). Only the latest record of each
-  # kind counts — earlier ones were superseded. Recurrence across items is the
-  # signal DERIVE looks for. Records committed by older versions stay in Git history
-  # and are not read here.
+  # carries deviations (V-) and open questions (Q-). Each is read through the
+  # plugin's one record reader, so an indexed artifact and an older marked comment
+  # both count, but only when it reads verified=yes or legacy; an older revision
+  # is still history, so no --current. Recurrence across items is the signal
+  # DERIVE looks for.
   if [ -z "$REPO" ]; then
     echo "[none] no repo resolved (.claude/samuel.md repo: missing)"
     return
   fi
-  local out
-  out="$(gh issue list -R "$REPO" --state closed --limit 15 --json number,title,comments --jq '
-    def latest($m): [.comments[] | select((.viewerDidAuthor or (.authorAssociation | IN("OWNER","MEMBER","COLLABORATOR"))) and (.body | startswith($m)))] | last;
-    .[] | (latest("<!-- samuel:validation -->")) as $v | (latest("<!-- samuel:journal -->")) as $j
-    | select($v != null or $j != null)
-    | "### #\(.number) — \(.title)",
-      ($v // empty | .body | split("\n")[] | select(test("^### Overall|^- \\*\\*Verdict\\*\\*|^- \\*\\*[BI][0-9]+\\*\\*|^- \\[(🔴|🟡)"))),
-      ($j // empty | .body | split("\n")[] | select(test("^### (V|Q)-[0-9]+"))),
-      ""' 2>/dev/null || echo "")"
-  if [ -z "$out" ]; then
+  local reader issues n title kind body rec rc out="" notes=""
+  reader="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../scripts" && pwd)/record.sh"
+  if ! issues="$(gh issue list -R "$REPO" --state closed --limit 15 --json number,title --jq '.[] | "\(.number)\t\(.title)"' 2>/dev/null)"; then
+    echo "[unknown] the closed Issues could not be listed; no claim about their records"
+    return
+  fi
+  body="$(mktemp "${TMPDIR:-/tmp}/review-md.XXXXXX")"
+  while IFS="$(printf '\t')" read -r n title; do
+    [ -n "$n" ] || continue
+    local lines=""
+    for kind in validation journal; do
+      if rec="$(bash "$reader" read --repo "$REPO" --item "$n" --kind "$kind" --out "$body" 2>/dev/null)"; then rc=0; else rc=$?; fi
+      case "$rc" in
+        0) ;;
+        3) continue ;;
+        4) notes="$notes[skipped] #$n $kind: wrong item"$'\n'; continue ;;
+        *) notes="$notes[unknown] #$n $kind: unreadable (record.sh exit $rc)"$'\n'; continue ;;
+      esac
+      case "$(printf '%s\n' "$rec" | sed -n 's/^RECORD .* verified=\([a-z]*\) .*/\1/p')" in
+        yes|legacy) ;;
+        *) notes="$notes[skipped] #$n $kind: unverified"$'\n'; continue ;;
+      esac
+      case "$kind" in
+        validation) lines="$lines$(grep -E '^### Overall|^- \*\*Verdict\*\*|^- \*\*[BI][0-9]+\*\*|^- \[(🔴|🟡)' "$body" || true)"$'\n' ;;
+        journal) lines="$lines$(grep -E '^### (V|Q)-[0-9]+' "$body" || true)"$'\n' ;;
+      esac
+    done
+    lines="$(printf '%s' "$lines" | grep -v '^$' || true)"
+    [ -z "$lines" ] || out="$out### #$n — $title"$'\n'"$lines"$'\n\n'
+  done <<<"$issues"
+  rm -f "$body"
+  if [ -z "$out$notes" ]; then
     echo "[none] no samuel:validation or samuel:journal records on the last 15 closed Issues"
     return
   fi
-  printf '%s\n' "$out"
+  printf '%s%s' "$out" "$notes"
 }
 
 review_history() {

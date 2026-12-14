@@ -162,7 +162,7 @@ All skills live in the `samuel` plugin. Invoke as `/samuel:<skill-name>`.
 
 ### Core Pipeline: [S] → P → [A] → I → V
 
-A spec-driven pipeline with two optional gates (`[S]`pec and `[A]`nalyze) — bring them in when they de-risk the work, skip them for bugs and small features. State flows through `.claude/task-context/{item}.md`; per-repo config (`repo` for `gh`) lives in `.claude/samuel.md`. Process records (spec, journal, validation, handoff) are marked comments on the item's Issue, never committed files ([`process-records.md`](plugins/samuel/reference/process-records.md)).
+A spec-driven pipeline with two optional gates (`[S]`pec and `[A]`nalyze) — bring them in when they de-risk the work, skip them for bugs and small features. State flows through `.claude/task-context/{item}.md`; per-repo config (`repo` for `gh`) lives in `.claude/samuel.md`. Process records (spec, journal, validation, handoff) are issue artifacts on the item's Issue, indexed from its Brief, never committed files ([`process-records.md`](plugins/samuel/reference/process-records.md)).
 
 | Skill | Purpose |
 |-------|---------|

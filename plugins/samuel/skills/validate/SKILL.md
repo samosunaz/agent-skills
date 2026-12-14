@@ -1,7 +1,7 @@
 ---
 name: validate
 description: Validate the implementation against the plan, verify acceptance criteria, run the project gate, resolve & seal the journal, and analyze documentation impact. Mandatory final step before done.
-allowed-tools: Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git rev-parse *) Bash(git merge-base *) Bash(git check-ignore *) Bash(mkdir *) Bash(gh *) Bash(awk *) Bash(test *) Bash(bun *) Bash(npm *) Bash(pnpm *) Bash(node *) Bash(gitleaks *) Bash(semgrep *) Read Edit Write Agent AskUserQuestion
+allowed-tools: Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git rev-parse *) Bash(git merge-base *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" *) Bash(gh *) Bash(awk *) Bash(test *) Bash(bun *) Bash(npm *) Bash(pnpm *) Bash(node *) Bash(gitleaks *) Bash(semgrep *) Read Edit Write Agent AskUserQuestion
 ---
 
 # Validate
@@ -26,7 +26,7 @@ Verify the implementation satisfies the plan and the Brief's Acceptance Criteria
 
 ## Step 0: Resolve the journal
 
-Read the latest `samuel:journal` record on the Issue (`../../reference/process-records.md` § Read) into scratch, `.claude/scratch/{item}/journal.md`. No record → no journal was kept; say so and skip.
+Open the journal with `record.sh journal open` (`../../reference/process-records.md` § Journal and drafts): it loads the published `samuel:journal` record into private scratch. `state=new` → no journal was kept; say so and skip. A non-zero exit stops here: an unreadable or conflicting journal is not an empty one. The exception is exit 4 `UNVERIFIED` (a journal a login this run cannot trust wrote, often a CI token): rerun `journal open --take-over` at any autonomy level and announce it in one line, from the `TAKE_OVER` line: who wrote the old journal, that it stays as history, that its seal is not inherited (`../../reference/process-records.md` § Recovery).
 
 1. **Open Questions**: for each `Q-NNN` with `Status: open`, present it (Impact-if-wrong + Suggested resolution); capture the answer → `answered`/`deferred`. **`Blocking: yes` + `open` is a hard blocker** — do not seal or PASS until resolved/deferred.
 2. **Deviations**: each `V-NNN` that was a hard STOP must have a `Linked decision` (an Issue comment). If missing, record it now and flag a `WORKFLOW NOTE`.
@@ -51,7 +51,7 @@ A diff small enough to read in the main context needs neither.
 
 Before the gate, run `/samuel:interrogate` on the diff — surplus that ships past validation is never removed later, and a gate that passes on code that should not exist proves nothing about the change. A `delete`/`simplify` verdict lands as commits and the gate below runs on the result; a `keep`-only table costs one line. `implement` Step 3 already ran it once; this pass is the second look after the last fix, and "nothing to cut" is the usual and welcome answer.
 
-1. **Run the project gate** — the `Validation → Automated` command from the plan (e.g. `bun run gate`: typecheck+lint+build+guardrails). Capture real output **and the `HEAD SHA` it ran against** (Context). **This is the local merge gate** — a red gate blocks PASS. The SHA goes in the report: it is what `/samuel:done` compares against before emitting a `signoff` status, so a commit added after this step can never inherit this gate's verdict (adapter § Signed-off checks).
+1. **Run the project gate** — first take `record.sh baseline` (`../../reference/process-records.md` § Close gate): its `head=` and `base=` are the tree every check below describes, and a dirty tree stops here. In the same step run `record.sh read --kind validation` and keep its `source=` (`none` on exit 3; on any other non-zero exit keep nothing) as the `--expect` of the Step 5 publish, so a result another session published meanwhile exits 8 instead of being replaced. Then run the `Validation → Automated` command from the plan (e.g. `bun run gate`: typecheck+lint+build+guardrails) and capture its real output. **This is the local merge gate** — a red gate blocks PASS. The SHA goes in the report: it is what `/samuel:done` compares against before emitting a `signoff` status, so a commit added after this step can never inherit this gate's verdict (adapter § Signed-off checks).
 2. **Run the security scan** — `Security scan` in Context (from `.claude/samuel.md`, `../../reference/tracker.md`). A command → run it **exactly as written**; **non-zero exit = FAIL**, weighted like a red gate. `NO_SCAN` → skip **explicitly** ("no security scan configured — skipping"), the same degradable pattern as REVIEW.md below; never invent a command. Courtesy check on `NO_SCAN` only: if `.gitleaks.toml` / `.semgrep*` exists at the repo root, add an **informational** note — "scan config detected but not wired — add `security_scan:` to `.claude/samuel.md`" — and never gate on it.
 3. **Verify each Brief Acceptance Criterion** and the plan's DoD: run the check, record pass/fail with actual output. Flip satisfied AC `- [ ]`→`- [x]` in the Brief (fetch body → splice → `gh issue edit --body-file`; the splice replaces only the body's `validate` run block, `../../reference/github-operations.md` § Run metadata). If the plan declares an **e2e tier**: verify it was honored — the declared journey exists, runs green, and matches the tier (green/yellow/manual-only).
 4. **Manual criteria**: list what needs human testing, with steps.
@@ -79,19 +79,14 @@ The reviewer returns `APPROVE | REQUEST CHANGES` + findings (`severity · catego
 
 Use the reviewer's opening `Run:` line for the agent and model in `worker: review {agent} {model} {effort}`. Take effort from the agent definition's `effort:` under Claude Code or the `reasoning_effort` passed to `spawn_agent` under Codex.
 
-The report is the `samuel:validation` record (`../../reference/process-records.md` § Shape): the marker, the header, this body, the run block.
+The report is the body of the `samuel:validation` record, written to the draft `record.sh draft --kind validation` prints. The script writes the marker and header from these flags (`../../reference/process-records.md` § Shape):
+
+- `--status` PASS | PASS WITH NOTES | FAIL (= Overall) · `--tested {head} --tested-base {base}` from the Step 2 baseline
+- `--checks "`{gate command}` → PASS/FAIL · security → PASS/FAIL/SKIP · review → APPROVE/REQUEST CHANGES"`
+- `--evidence "gate and scan output quoted under Gate; reviewer verdict under Independent Review"`
+- `--limits "{what the gate and review cannot prove here — manual criteria, remote-only CI jobs, no objective gate}"`
 
 ```markdown
-<!-- samuel:validation -->
-### Validation record · #{item} — {title}
-- **Item**: #{item}
-- **Base**: `{base branch}` @ `{short merge-base SHA}`
-- **Reviewed SHA**: `{HEAD SHA at Step 2}`
-- **Status**: [PASS | PASS WITH NOTES | FAIL]
-- **Checks**: `{gate command}` → [PASS/FAIL] · security → [PASS/FAIL/SKIP] · review → [APPROVE/REQUEST CHANGES]
-- **Evidence**: gate and scan output quoted under Gate; reviewer verdict under Independent Review
-- **Limits**: {what the gate and review cannot prove here — manual criteria, remote-only CI jobs, "no objective gate"}
-
 ### Overall: [PASS | PASS WITH NOTES | FAIL]
 > Computed: red gate, **failing security scan**, **or** any reviewer Blocker → FAIL · reviewer Important (no Blocker) → PASS WITH NOTES · else PASS. A `SKIP`ped scan is neutral.
 
@@ -125,9 +120,11 @@ Check whether behavior changed in ways docs must follow: API/endpoints, env/conf
 
 ## Step 5: Present, persist, seal
 
-1. **Seal the journal** (only on PASS / PASS WITH NOTES, no `Blocking: yes` open questions, **and no unresolved reviewer Blocker**): edit the scratch draft → `Status: sealed` in the header and callout, drop `has-open-questions`, keep `has-deviations` if applicable, and post it as a new `samuel:journal` record. FAIL with answers recorded in Step 0 → post it still `living`, so the next implement pass resumes from them.
-2. **Post the report** as the `samuel:validation` record (`gh issue comment {item} -R {repo} --body-file …`). The body is never committed. Code refs follow the adapter § Linking: SHA permalinks if the branch is pushed, plain `path:line` otherwise (the usual case pre-`done` — don't push just to mint links). Append a `samuel:run` block (`phase: validate`, `agent`/`model`/`effort` from an injected launcher line or `unknown`, `sha` = the Reviewed SHA, and `worker: review {agent} {model} {effort}` for the Step 2.5 reviewer: use the values from Step 3) as its own trailing block — `../../reference/github-operations.md` § Run metadata.
-3. **Read both back** with the reader in `../../reference/process-records.md` § Read and verify the receipts per § Write, then read back: the latest validation record is the one just posted, for `#{item}` and the Reviewed SHA. Posting needs the run's authority (`../../reference/process-records.md` § Write, then read back); without it keep the draft in scratch and report the record as unposted. A failed read-back or an unposted report means `/samuel:done` has no proof to accept: report it and stop.
+Both writes need the run's authority (`../../reference/process-records.md` § Authority to publish); without it keep the drafts and report them as unposted with their paths. The run flags, which `record.sh` turns into the record's `samuel:run` block, are `--phase validate`, `--agent`/`--model`/`--effort` per `../../reference/github-operations.md` § Run metadata, and `--worker "review {agent} {model} {effort}"` for the Step 2.5 reviewer (values from Step 3).
+
+1. **Seal the journal** (only on PASS / PASS WITH NOTES, no `Blocking: yes` open questions, **and no unresolved reviewer Blocker**): edit `journal.md` → `Status: sealed` in the callout, drop `has-open-questions`, keep `has-deviations` if applicable, and `record.sh journal sync --status sealed`. FAIL with answers recorded in Step 0 → sync it still `living`, so the next implement pass resumes from them.
+2. **Publish the report**: `record.sh publish --kind validation` with the Step 3 flags and `--expect` from Step 2. The body is never committed. Code refs follow the adapter § Linking: SHA permalinks if the branch is pushed, plain `path:line` otherwise (the usual case pre-`done` — don't push just to mint links). Exit 8 means the tree, `HEAD` or base moved since the baseline, or another session published a validation since the Step 2 read: the report describes another tree or competes with another result, so read it and validate again. Exit 8 `CONFLICT: UNVERIFIED` is the exception: the indexed validation has a creator or editor this login cannot trust (often a CI token). Rerun the same publish with `--take-over` at any autonomy level and announce it in one line: the old record's creator, that it stays as history, that no verdict is inherited (`../../reference/process-records.md` § Recovery).
+3. A non-zero exit or an unposted report means `/samuel:done` has no proof to accept: report it and stop. The script already read both records back. The seal goes first so that no PASS is ever gateable over a `living` journal; a seal without its report only routes `done` back here. An unpublished result also leaves the **earlier** published report in place, which may be a PASS at this same `HEAD`: say so in the report, and run no `done` or `conductor --ship` until this result is published. Keep the draft: while it differs from the published record, `record.sh gate` stops with `unpublished-draft`.
 4. **Present** the report (+ doc updates).
 5. **Set phase**: `.claude/task-context/{item}.md` → `phase: validate`, `last_updated: {today}`.
 6. Recommend: PASS → `/samuel:done`; FAIL → fix, re-run; PASS WITH NOTES → address, then `/samuel:done`.
@@ -148,7 +145,7 @@ _Add a line each time Claude trips on something._
 - A failing security scan computes into `Overall` exactly like a red gate: it is a FAIL, not a note. A missing field is a `SKIP` and weighs nothing.
 - The scan command is repo-defined, so it won't match this skill's `allowed-tools` patterns beyond `gitleaks`/`semgrep`. Interactive runs prompt. An **autonomous** run launches in bypass mode behind a deny list, so the scan runs without an entry of its own as long as no deny rule matches its command (`../conductor/references/autonomous-run.md` § 2). In that run a `SKIP` means the field is absent from `.claude/samuel.md`, not that a permission blocked the scan.
 - The field read strips from the first `#` (trailing-comment removal), so a command containing `#` is truncated. Documented at the field: `template/samuel.md`.
-- The journal and the report are Issue records, never committed files. Sealing posts a new journal record; the old one stays as history.
+- The journal and the report are Issue records, never committed files. Sealing publishes a new version of the journal record; the artifact's history keeps the earlier ones.
 - Seal ONLY on PASS / PASS WITH NOTES with no `Blocking: yes` open question. FAIL leaves it living for the next implement pass.
 - The validation record is what makes the morning review legible and what `/samuel:done` checks against `HEAD` — don't skip it.
 - A green gate locally is necessary but not sufficient — remote CI re-runs on the PR. Don't claim "CI will pass", claim "local gate passed".

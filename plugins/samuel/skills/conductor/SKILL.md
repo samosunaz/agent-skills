@@ -1,7 +1,7 @@
 ---
 name: conductor
 description: "Drive the pipeline unattended phase-by-phase. Can bootstrap from an item id, drive setup→…→validate, and (in --ship mode) open a draft PR. Can be fired automatically by GitHub (schedule / issue-labeled) — see reference/automated-trigger.md. Trigger on 'conductor', 'run pipeline', 'run the pipeline unattended', overnight/autonomous runs paired with /goal."
-allowed-tools: Bash(git branch *) Bash(git rev-parse *) Bash(git worktree *) Bash(git status *) Bash(git add *) Bash(git commit *) Bash(git push *) Bash(gh *) Bash(bun *) Bash(npm *) Bash(pnpm *) Bash(node *) Bash(grep *) Bash(wc *) Bash(xargs *) Bash(test *) Bash(awk *) Bash(printenv *) Bash(date *) Bash(cat *) Bash(ls *) Read Edit Skill Agent PushNotification ListAgents SendMessage
+allowed-tools: Bash(git branch *) Bash(git rev-parse *) Bash(git worktree *) Bash(git status *) Bash(git add *) Bash(git commit *) Bash(git push *) Bash(gh *) Bash(bun *) Bash(npm *) Bash(pnpm *) Bash(node *) Bash(grep *) Bash(wc *) Bash(xargs *) Bash(test *) Bash(awk *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" *) Bash(printenv *) Bash(date *) Bash(cat *) Bash(ls *) Read Edit Skill Agent PushNotification ListAgents SendMessage
 ---
 
 # Conductor (Autonomous Pipeline Driver)
@@ -50,15 +50,15 @@ If launched non-interactively, assume the operator set a committed **deny list**
 
 ## Process (intent, not prescription)
 
-1. **Resolve state.** Read `phase`. If the Issue has a `samuel:handoff` record newer than the last phase change and `phase` looks stale, prefer `/samuel:session-handoff resume {item}` to rehydrate (`../../reference/process-records.md`). If bootstrapping from an item id, run `/samuel:start-task {item}` first.
+1. **Resolve state.** Read `phase`. If the Issue has a `samuel:handoff` record (`record.sh read --kind handoff`) newer than the last phase change and `phase` looks stale, prefer `/samuel:session-handoff resume {item}` to rehydrate (`../../reference/process-records.md`). If bootstrapping from an item id, run `/samuel:start-task {item}` first.
 2. **Pick the next step** from the phase map, honoring `spec_required` and the constitution.
 3. **Dispatch the matching `/samuel:*` skill** via the Skill tool. Let it own its work and advance `phase`. Don't duplicate phase logic.
 4. **Run through gates.** Phases that normally pause (spec, plan, implement) proceed on sensible defaults — but every assumption, deferred clarification, and deviation MUST be recorded (a `gh issue comment` for hard STOPs; the journal D/V/T/Q for everything else) and surfaced in the handoff. On genuinely ambiguous + high-impact choices, take the conservative option and flag it; never invent product requirements.
 5. **FIC checkpoint.** Before context pressure degrades quality (long phase, large diff, natural boundary), invoke `/samuel:session-handoff create` so a fresh session resumes cleanly.
-6. **Advance** until `phase` reaches `validate` with a real validation report (gate run, evidence printed) posted as the Issue's latest `samuel:validation` record.
+6. **Advance** until `phase` reaches `validate` with a real validation report (gate run, evidence printed) published as the Issue's `samuel:validation` record.
 7. **Terminate by mode:**
    - **Review**: final handoff, print the resume command, exit. Never open a PR.
-   - **Ship**: use the validation reader in `../../reference/process-records.md` § Read, apply § Accept or reject and confirm its **`Overall: PASS`** (objective gate green **and** the independent reviewer raised no Blocker); if FAIL, do NOT open a PR — hand off the failure (a reviewer Blocker is a handoff, same as a red gate). If PASS, dispatch `/samuel:done --draft`, then exit reporting the PR URL.
+   - **Ship**: run `record.sh gate` (`../../reference/process-records.md` § Close gate) and confirm `GATE result=go`: a verified, exactly **`PASS`** validation of this item at `HEAD` and the current merge-base, on a clean checkout (objective gate green **and** the independent reviewer raised no Blocker); on `reason=unverified` (the indexed validation has a creator this run cannot trust) run `/samuel:validate` once more, which takes over an unverified journal at open and the validation at publish and announces each, then gate again; any other result (FAIL, PASS WITH NOTES, stale, dirty, legacy, or unverified a second time) opens NO PR — hand off the failure with its `reason=` (a reviewer Blocker is a handoff, same as a red gate). If PASS, dispatch `/samuel:done --draft`, then exit reporting the PR URL.
 
 ## Escalation channel (optional, non-blocking)
 
@@ -125,7 +125,7 @@ _Add a line each time Claude trips on something._
 
 - Refuse on a *local* `main`/non-worktree checkout — isolation is non-negotiable. The one exception is a CI runner (`GITHUB_ACTIONS=true` + non-main branch), which is equivalent isolation (`../../reference/automated-trigger.md`).
 - Review mode never pushes or opens PRs. Ship mode opens a **draft** PR only, never merges, never a ready PR.
-- Ship mode requires the validation record's **`Overall: PASS`** (gate green + no reviewer Blocker) for the current `HEAD` — don't open a PR off an unverified/red gate, a stale record, or an unresolved reviewer Blocker.
+- Ship mode requires `record.sh gate` → `result=go`: a verified, exactly **`PASS`** validation (gate green + no reviewer Blocker) for the current `HEAD` and merge-base on a clean checkout — don't open a PR off an unverified/red gate, a stale or legacy record, or an unresolved reviewer Blocker.
 - `/samuel:plan` and `/samuel:implement` are built around human checkpoints; driving them trades review for a recorded-assumptions trail — the explicit cost of autonomy.
 - FIC before, not after, quality degrades — a handoff from a drifted context inherits the drift.
 - Open questions with `Blocking: yes` in the journal are a stop signal — hand off, don't guess past them.

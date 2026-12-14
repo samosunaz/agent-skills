@@ -51,6 +51,7 @@ agent-skills/
 │   │   ├── .claude-plugin/plugin.json   # Symlink → ../plugin.json
 │   │   ├── .codex-plugin/plugin.json    # Codex-only: skills string + interface
 │   │   ├── agents/               # Sub-agent definitions (7)
+│   │   ├── scripts/              # record.sh — the one process-record reader/writer (test: scripts/test-record.sh)
 │   │   ├── hooks/hooks.json      # PreCompact → scripts/precompact-handoff.sh: handoff rules + branch + the item's task-context frontmatter into every compaction (fails open)
 │   │   ├── reference/            # Shared reference docs (tracker, github-operations, task-context, process-records, implementation-notes, plan-templates, cross-session, orca-substrate)
 │   │   ├── evals/                # plugin-eval cases: tldr-rewrite, biz-tldr-retell, mermaid-standard, cascade-codex-routing, cascade-codex-receipts (§ Evals)
@@ -91,7 +92,7 @@ Register new plugins in **both** marketplaces (`.claude-plugin/marketplace.json`
 
 ## Core Pipeline: [S] → P → [A] → I → V
 
-A spec-driven pipeline with two optional gates (`[S]`pec and `[A]`nalyze) — bring them in when they de-risk the work, skip them for bugs and small features. State flows through `.claude/task-context/{item}.md` frontmatter (one file per item, named by the issue number — several sessions share a checkout, so a checkout-level file was a race) (`repo`, `item`, `phase`, `feature_slug`, `spec_required`, `constitution`); see `plugins/samuel/reference/task-context.md`. Per-repo config (`repo` for `gh`) lives in `.claude/samuel.md` — see `plugins/samuel/reference/tracker.md`. Process records (spec, journal, validation, handoff) are marked comments on the item's Issue, never committed files: `plugins/samuel/reference/process-records.md`.
+A spec-driven pipeline with two optional gates (`[S]`pec and `[A]`nalyze) — bring them in when they de-risk the work, skip them for bugs and small features. State flows through `.claude/task-context/{item}.md` frontmatter (one file per item, named by the issue number — several sessions share a checkout, so a checkout-level file was a race) (`repo`, `item`, `phase`, `feature_slug`, `spec_required`, `constitution`); see `plugins/samuel/reference/task-context.md`. Per-repo config (`repo` for `gh`) lives in `.claude/samuel.md` — see `plugins/samuel/reference/tracker.md`. Process records (spec, journal, validation, handoff) are issue artifacts on the item's Issue, indexed from its Brief and written and read only by `plugins/samuel/scripts/record.sh`, never committed files: `plugins/samuel/reference/process-records.md`.
 
 > **Flow diagrams**: `plugins/samuel/reference/pipeline.md` has Mermaid diagrams for entry points, the full pipeline, the phase state machine, the journal lifecycle, the autonomous conductor, and the process records. Read it before driving or extending the pipeline.
 
@@ -104,7 +105,7 @@ A spec-driven pipeline with two optional gates (`[S]`pec and `[A]`nalyze) — br
 
 ### The Implementation Notes journal
 
-`/samuel:implement` opens a per-item journal — drafted in private scratch and posted at each phase close as a `samuel:journal` record on the Issue, never committed — that captures choices below the decision threshold: silently-resolved ambiguities (`D-NNN`), rejected alternatives (`T-NNN`), small deviations (`V-NNN`, linked to a recorded decision when escalated), and open questions (`Q-NNN`). Escalated decisions are recorded as GitHub Issue comments. `/samuel:validate` resolves open questions and seals it; `/samuel:done` synthesizes it into the PR body. Schema: `plugins/samuel/reference/implementation-notes.md`.
+`/samuel:implement` opens a per-item journal — drafted in private scratch outside Git and synced at each phase close as the `samuel:journal` record on the Issue, never committed — that captures choices below the decision threshold: silently-resolved ambiguities (`D-NNN`), rejected alternatives (`T-NNN`), small deviations (`V-NNN`, linked to a recorded decision when escalated), and open questions (`Q-NNN`). Escalated decisions are recorded as GitHub Issue comments. `/samuel:validate` resolves open questions and seals it; `/samuel:done` synthesizes it into the PR body. Schema: `plugins/samuel/reference/implementation-notes.md`.
 
 ## Autonomous Runs: the Conductor
 
@@ -210,7 +211,7 @@ Work is tracked in **GitHub Issues + PRs** via the `gh` CLI (**no GitHub MCP**) 
 The work item's layer (on the Issue, never committed):
 - **Plan format** — TL;DR + Brief + Executor Plan (`reference/plan-templates.md`), in the Issue body.
 - **Acceptance Criteria / DoD** — Brief checkboxes in the Issue body.
-- **Process records** — spec, journal, validation report, handoff: comments that open with `<!-- samuel:{kind} -->`, latest wins, accepted only for the right item and revision (`reference/process-records.md`). Drafts live in ignored scratch, `.claude/scratch/{item}/`. Records committed by older versions are read with `git show`, never reposted.
+- **Process records** — spec, journal, validation report, handoff: one issue artifact per kind (a comment when artifacts are unavailable), named by an index line in the Brief, accepted only for the right item and revision; `plugins/samuel/scripts/record.sh` is their only writer and reader, and an unattended close needs its `gate` (`reference/process-records.md`). Marked comments from older versions stay readable until the first authorized write moves the kind to an artifact. Drafts live in private scratch outside Git (`$HOME/.cache/samuel`). Records committed by older versions are read with `git show`, never reposted.
 
 The committed layer is what outlives the task: code, ADRs, dossiers, `README.md`, `CLAUDE.md`, `REVIEW.md`, `CONSTITUTION.md`.
 

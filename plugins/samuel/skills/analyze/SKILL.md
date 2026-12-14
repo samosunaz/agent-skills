@@ -1,7 +1,7 @@
 ---
 name: analyze
 description: "Read-only cross-artifact consistency check across spec, plan, tasks, journal, and constitution. Severity-tagged findings, no auto-edits. Trigger on 'analyze', 'consistency check', before implementing a non-trivial feature."
-allowed-tools: Bash(gh *) Bash(which *) Bash(awk *) Bash(test *) Bash(date *) Bash(cat *) Bash(ls *) Read Agent
+allowed-tools: Bash(gh *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(which *) Bash(awk *) Bash(test *) Bash(date *) Bash(cat *) Bash(ls *) Read Agent
 ---
 
 # Analyze (Cross-Artifact Consistency)
@@ -41,7 +41,7 @@ A cross-artifact consistency pass over the work item (Brief + Executor Plan), an
 Resolve the plan and any spec from the Issue:
 
 - **Plan** — the `<!-- samuel:plan -->` section of `gh issue view {item} -R {repo} --json body`. **If no Executor Plan exists** (item still `pipeline:triage`), abort: `"No Executor Plan for {item}. Run /samuel:plan first, then come back."`
-- **Spec** (optional) — the latest `samuel:spec` record on the Issue (`../../reference/process-records.md` § Read). A record for another item is rejected, not read.
+- **Spec** (optional) — the `samuel:spec` record, read with `record.sh read --kind spec` (`../../reference/process-records.md` § Commands). A record for another item is rejected, not read.
 
 If `Feature: NO_FEATURE`, abort: `"No active feature in .claude/task-context/{item}.md. Run /samuel:start-task first."`
 
@@ -53,7 +53,7 @@ Load only the minimal necessary slice from each artifact (progressive disclosure
 |---|---|---|
 | Brief | item body `<!-- samuel:brief -->` | TL;DR, Scope, Acceptance Criteria (SC), type/priority |
 | Executor Plan | item body `<!-- samuel:plan -->` | Context, Approach, Steps, Guardrails, Validation/gate, DoD, Constitution Check |
-| Spec (optional) | latest `samuel:spec` record | User Stories with priorities, FR-###, SC-###, Edge Cases, Assumptions |
+| Spec (optional) | `samuel:spec` record | User Stories with priorities, FR-###, SC-###, Edge Cases, Assumptions |
 | Steps | inline plan Steps + AC | the granular units of work + their criteria |
 | Decisions | `gh issue view {item} --comments` | Accepted decisions tied to this item |
 | `CONSTITUTION.md` | Repo root | MUST and SHOULD principles |

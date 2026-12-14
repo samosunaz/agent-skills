@@ -51,13 +51,13 @@ Artifacts live by **scope**, not lumped under one dir. Three orthogonal axes:
 
 | Axis | Answers | Home | Lifetime |
 |---|---|---|---|
-| **Work** (per task) | "how I built *this*" | the item's Issue — marked process records (`reference/process-records.md`) | the Issue timeline; never in the tree |
+| **Work** (per task) | "how I built *this*" | the item's Issue — indexed process records (`reference/process-records.md`) | the Issue timeline; never in the tree |
 | **Architecture** (chronological) | "why we decided *X*" | `docs/decisions/NNNN-slug.md` (ADRs) | durable, git-versioned, supersedible |
 | **Product** (per capability) | "what *Y* does & how it works" | `docs/product/<capability>/README.md` (dossiers) | living, spans many tasks |
 
 The rule that keeps them apart: **task-scoped → the item's Issue; project-scoped → a global committed collection.** A decision or capability that outlives the task does **not** stay in a task's comments — that buries it where no other task can find it.
 
-- The Issue holds **process** artifacts: the Brief + Executor Plan in its body, and the spec, journal (schema in `reference/implementation-notes.md`), validation report and handoff as marked comments (`reference/process-records.md`). None of them is committed.
+- The Issue holds **process** artifacts: the Brief + Executor Plan in its body, and the spec, journal (schema in `reference/implementation-notes.md`), validation report and handoff as indexed records — issue artifacts, or comments where artifacts are unavailable (`reference/process-records.md`). None of them is committed.
 - `docs/decisions/` holds **ADRs** — the durable decision index. Format: `github-operations.md`.
 - `docs/product/` holds **dossiers** — one per capability, versioned. Owned by `/samuel:feature-dossier`.
 - `CLAUDE.md` (root / module / `.claude.local.md`) holds **operating guidance for agents** — project-wide gotchas, discovered commands, config/env quirks, conventions or re-architectures that change *how* future sessions work here.

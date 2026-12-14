@@ -97,8 +97,8 @@ stateDiagram-v2
     note right of living
         D-NNN decisions, T-NNN tradeoffs,
         V-NNN deviations, Q-NNN open questions.
-        Issue comment, never committed;
-        the latest record wins.
+        Issue record, never committed;
+        each sync is a new version.
     end note
     classDef ok fill:#dcfce7,stroke:#16a34a,color:#14532d
     class sealed ok
@@ -141,7 +141,7 @@ flowchart TD
 
 ## 6. Process records — who writes what
 
-The **Brief + Executor Plan** live in the Issue body. The **spec, journal, validation and handoff** are marked comments on the same Issue (`process-records.md`); none is committed. `/samuel:done` accepts the validation record only for the current `HEAD`, then reads them all to synthesize the PR.
+The **Brief + Executor Plan** live in the Issue body. The **spec, journal, validation and handoff** are records on the same Issue, each named by an index line in the Brief (`process-records.md`); none is committed. `/samuel:done` accepts the validation record only for the current `HEAD` (and, unattended, only an exact `PASS` through `record.sh gate`), then reads them all to synthesize the PR.
 
 ```mermaid
 flowchart LR
@@ -149,7 +149,7 @@ flowchart LR
       brief[("🗂️ Brief, human")]:::db
       plan[("🗂️ Executor Plan<br/>/samuel:plan")]:::db
     end
-    subgraph records["Work item — Issue comments"]
+    subgraph records["Work item — Issue records (artifacts)"]
       s[("🗂️ samuel:spec, optional")]:::db
       j[("🗂️ samuel:journal<br/>per phase · sealed")]:::db
       v[("🗂️ samuel:validation<br/>Reviewed SHA")]:::db

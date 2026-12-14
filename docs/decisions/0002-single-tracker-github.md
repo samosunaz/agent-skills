@@ -1,6 +1,6 @@
 # 0002. Single tracker — GitHub only; backlog demoted to local disector
 
-- **Status**: accepted — amended 2026-08-06 (see [Amendment](#amendment-2026-08-06)) and 2026-12-13 (see [Amendment](#amendment-2026-12-13))
+- **Status**: accepted — amended 2026-08-06 (see [Amendment](#amendment-2026-08-06)), 2026-12-13 (see [Amendment](#amendment-2026-12-13)) and 2026-12-14 (see [Amendment](#amendment-2026-12-14))
 - **Date**: 2026-07-12
 
 ## Context
@@ -45,6 +45,14 @@ Process records leave the tree. The spec, journal, validation report and handoff
 
 - `feature_dir` is gone from the task-context contract. Records committed under `docs/features/` before this amendment are read from Git history, never reposted.
 - `/samuel:done` accepts a validation record only for the item and the `HEAD` it is about, so a stale or missing verdict stops the close instead of warning.
+
+## Amendment (2026-12-14)
+
+Each process record is one issue artifact per kind, named by an index line in the Brief, with a marked comment as the fallback where artifacts are unavailable (`plugins/samuel/reference/process-records.md`). A republish is a new version of the artifact instead of a new comment, so "latest wins" across a timeline gives way to one indexed source per kind.
+
+- `plugins/samuel/scripts/record.sh` is the only reader and writer. Marked comments from the 2026-12-13 amendment stay readable; the first authorized write of a kind moves it to an artifact without rewriting them.
+- An unattended close (`/samuel:done` autonomous, `/samuel:conductor --ship`) proceeds only on `record.sh gate`: a verified, exactly `PASS` validation of the item at `HEAD` and the current merge-base, on a clean checkout. A legacy comment never satisfies it.
+- Drafts move from `.claude/scratch/` in the checkout to a private directory outside Git, so `git status` stays the tree a validation describes.
 
 ## References
 
