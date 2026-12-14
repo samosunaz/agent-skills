@@ -208,10 +208,6 @@ Read the item's latest `samuel:handoff` record (`../../reference/process-records
 
 Use `Item` from Context. `NO_ITEM` → run the keyword search above without a keyword and present the list.
 
-### Records from before this contract
-
-A handoff committed under `docs/features/*/handoff-*.md` by an older version is history: read it with `git show` (`../../reference/process-records.md` § Recovery) and do not repost it.
-
 ## Step 2: Verify Current State
 
 Don't assume the handoff state is current. Accept the record first (`../../reference/process-records.md` § Accept or reject): its `Item` must be the item being resumed. Then use "Commits since main", "Git status" and `git log --oneline {Reviewed SHA}..HEAD` to compare:

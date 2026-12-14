@@ -221,7 +221,6 @@ The journal is an Issue comment, so `gh` is the discovery surface:
 | One item's journal | the read in `process-records.md` § Read, with `<!-- samuel:journal -->` |
 | Items awaiting confirmation | `gh search issues --repo {repo} --state open '"Journal record" has-open-questions' --json number,title` |
 | Items with deviations | `gh search issues --repo {repo} '"Journal record" has-deviations' --json number,title` |
-| A journal committed before this contract | `process-records.md` § Recovery |
 
 Search hits are candidates: confirm each against that item's latest record, because a superseded record still matches.
 

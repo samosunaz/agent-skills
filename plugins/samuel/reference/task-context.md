@@ -108,8 +108,6 @@ Required pattern when updating:
 
 ## Compatibility
 
-**`feature_dir` key.** A context file written by an older plugin may still carry `feature_dir`. Nothing reads it; process records live on the Issue (`reference/process-records.md` § Recovery covers files that path once held).
-
 **Legacy single file.** A `.claude/task-context.md` left by an older plugin is read by the resolver as the last fallback and never written. `/samuel:start-task` migrates it on sight: move it to `.claude/task-context/{item}.md` (the `item:` inside names the target) and say so in one line. Nothing else reads the old path.
 
 Skills that predate this contract (or run standalone, outside a feature) MUST treat the frontmatter as optional. If no task-context resolves or it has no `feature_slug`, fall back to standalone behavior — resolve `repo` via `.claude/samuel.md` (see `reference/tracker.md`), and post process records to the Issue named by the skill's argument. With no Issue there is nowhere to post them: say so and keep the draft in the conversation.

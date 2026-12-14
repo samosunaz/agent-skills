@@ -54,7 +54,7 @@ Correct? (Y/N)
 
 ## Step 2: GATHER & SYNTHESIZE
 
-**Accept the proof first** (`../../reference/process-records.md` § Accept or reject). Read the latest `samuel:validation` and `samuel:journal` records on the Issue:
+**Accept the proof first.** Use the reader in `../../reference/process-records.md` § Read for `samuel:validation` and `samuel:journal` before applying § Accept or reject:
 
 - No validation record, an `Item` other than `#{item}`, or a `Reviewed SHA` that is not the `HEAD SHA` in Context → **stop**: the proof is missing or stale. Say which check failed and route to `/samuel:validate`. This binds at every autonomy level; a draft PR does not relax it.
 - Validation `FAIL` → a non-draft PR is refused. A draft is allowed only when the run was asked for one, and its TL;DR Caveat names the failure.

@@ -31,6 +31,6 @@ fi
 if ! bun run check:records; then
   echo
   echo "Process-record contract check failed."
-  echo "Spec, journal, validation and handoff records belong on the Issue, never in the tree."
+  echo "Check the record markers, reader and review digest."
   exit 1
 fi

@@ -1,6 +1,6 @@
 # Process Records — on the Issue, never in the tree
 
-A work item produces process records on its way to a PR: the spec, the implementation journal, the validation report and the session handoff. They live on the item's **GitHub Issue as marked comments**. The repository keeps only what outlives the task: code, tests, ADRs, dossiers, `README.md`, `CLAUDE.md`, `REVIEW.md` and `CONSTITUTION.md` (storage map: `tracker.md`). Records that older versions committed to the tree stay readable in Git history (§ Recovery). Nothing reposts them.
+A work item produces process records on its way to a PR: the spec, the implementation journal, the validation report and the session handoff. They live on the item's **GitHub Issue as marked comments**. The repository keeps only what outlives the task: code, tests, ADRs, dossiers, `README.md`, `CLAUDE.md`, `REVIEW.md` and `CONSTITUTION.md` (storage map: `tracker.md`).
 
 ## Kinds
 
@@ -56,14 +56,16 @@ Posting requires authorization to comment on this specific Issue. Approval of th
 
 ## Read — the latest record of a kind
 
+Run the reader from the target checkout with `spec`, `journal`, `validation` or `handoff`. Use the absolute path to the installed plugin directory (parent of this `reference/` directory) for `{plugin-root}`. The reader uses Git, `gh` and `jq`.
+
 ```bash
-gh issue view {item} -R {repo} --json comments \
-  --jq '[.comments[] | select((.viewerDidAuthor or (.authorAssociation | IN("OWNER","MEMBER","COLLABORATOR"))) and (.body | startswith("<!-- samuel:validation -->")))] | last // empty | "\(.url)\t\(.author.login)\t\(.authorAssociation)\t\(.viewerDidAuthor)\n\(.body)"'
+bash "{plugin-root}/scripts/read-record.sh" {repo} {item} {kind}
 ```
 
-- `startswith` matches only a comment that opens with the marker, so a review that quotes a record does not count as one.
+The reader returns the source and body of the latest marked record. A wrong item or a validation for a different `HEAD` stops the read before any verdict is printed. Never fall back to an older result.
+
 - **Source trust is a claim to report, not a proof.** `viewerDidAuthor: true` means the account this run uses wrote the record. `authorAssociation` says how the author relates to the repository; it does not prove write access. The filter drops comments from authors with no association, which on a public repo would otherwise forge a verdict. A record by another account is accepted only when the consumer expects that author, and the report names the login. A record the filter drops, such as one a CI bot posted under `github.token`, reads as absent here: re-run its producer rather than trust it.
-- **Incomplete retrieval is not absence.** `gh issue view --json comments` pages through every comment. A non-zero exit, a rate limit, or any error means the read is **unknown**: report it and stop. Only a successful read with empty output means there is no record.
+- **Incomplete retrieval is not absence.** `gh issue view --json comments` pages through every comment. On a read error, stop and report the cause. A failed GitHub request leaves the record **unknown**. Only a successful read with empty output means there is no record.
 
 ## Accept or reject
 
@@ -89,19 +91,6 @@ Scratch is never the source of truth, never committed, and never published anywh
 ## Captures
 
 A screenshot or recording that evidences a change goes onto the PR or Issue with `gh … --attach` (`github-operations.md` § Attaching captures). Until it is attached, it stays outside the tree, in scratch or `/tmp`. A transient capture is never committed. A dossier's `assets/` image is product documentation and stays committed.
-
-## Recovery
-
-Earlier versions committed records under `docs/features/<slug>/` (`implementation-notes.md`, `validation.md`, `spec.md`, `handoff-*.md`). Read them from Git. Do not repost them.
-
-```bash
-git log --oneline --all -- 'docs/features/<slug>/'    # the commits that touched them
-git show {sha}:docs/features/<slug>/validation.md     # a record as it was at {sha}
-```
-
-In this repository they, and the research notes under `docs/research/`, were removed after `c8f664857e1405db64423fcc5e79d166f7210fd1`. `git show c8f6648:docs/features/<slug>/<file>` or `git show c8f6648:docs/research/<file>` reads any of them.
-
-An open item whose branch still commits a journal or spec from before the change: say so and ask. With the human's approval, post its current content as the item's first record of that kind (§ Write, then read back) and only after the read-back `git rm` the file on that branch, so the PR does not ship it. Without approval, leave both the file and the Issue as they are and report the branch as unmigrated.
 
 ## Gotchas
 
