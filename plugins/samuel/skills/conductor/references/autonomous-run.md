@@ -45,7 +45,7 @@ One deny file per mode, both committed; each launch loads its own with `--settin
   "permissions": {
     "deny": [
       "Bash(git push *)", "Bash(gh pr *)",       // the review-mode ceiling, enforced not just stated
-      "Bash(gh issue close *)", "Bash(gh issue delete *)",
+      "Bash(gh issue close *)", "Bash(gh issue delete *)", "Bash(gh issue artifact delete *)",
       "Bash(gh api *)",
       "Bash(gh signoff install*)",               // rewrites branch protection — human-only
       "Bash(rm -rf *)",
@@ -58,7 +58,7 @@ One deny file per mode, both committed; each launch loads its own with `--settin
 }
 ```
 
-The dispatched skills write to the Issue with `gh issue view/edit/comment`, so the namespace stays reachable — but `close`/`delete` are denied (closing stays with the merged PR's `Closes #N`) and `gh api` is denied wholesale (arbitrary REST reaches the merge and delete endpoints; the pipeline's only use, setting the Issue Type, happens at capture, before any autonomous run).
+The dispatched skills write to the Issue with `gh issue view/edit/comment` and, through `record.sh`, `gh issue artifact list/view/create/edit`, so the namespace stays reachable — but `close`/`delete` are denied (an artifact's version history is the record of every earlier write) (closing stays with the merged PR's `Closes #N`) and `gh api` is denied wholesale (arbitrary REST reaches the merge and delete endpoints; the pipeline's only use, setting the Issue Type, happens at capture, before any autonomous run).
 
 ### Ship-mode variant (`--ship`)
 
@@ -72,7 +72,7 @@ Ship mode needs exactly two more capabilities — push the branch and open a **d
       "Bash(gh pr edit *)", "Bash(gh pr review *)",
       "Bash(git push --force*)", "Bash(git push -f *)",
       "Bash(git push * main*)", "Bash(git push * master*)",
-      "Bash(gh issue close *)", "Bash(gh issue delete *)",
+      "Bash(gh issue close *)", "Bash(gh issue delete *)", "Bash(gh issue artifact delete *)",
       "Bash(gh api *)",
       "Bash(gh signoff install*)",
       "Bash(rm -rf *)",
@@ -290,7 +290,7 @@ gh issue list --label conductor:log -R owner/repo     # the rolling log — last
 gh pr list --draft -R owner/repo                      # the night's output
 gh pr view <n> -R owner/repo                          # summary synthesized from the journal record
 gh pr checks <n> -R owner/repo                         # CI status (the remote gate)
-gh issue view <item> -R owner/repo --comments          # decisions + journal, validation and handoff records, in order
+gh issue view <item> -R owner/repo --comments          # decisions, in order; records: bash {plugin-root}/scripts/record.sh status --repo owner/repo --item <item>
 # resume a fresh session if something needs hands:
 /samuel:session-handoff resume <item>
 # when satisfied:

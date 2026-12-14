@@ -311,7 +311,7 @@ A cold agent gets **everything** from one call — no branch, no path, no chat h
 ```bash
 gh issue view N -R owner/repo --json number,title,body,labels,comments
 ```
-The `body` contains Brief + Executor Plan. The `comments` contain recorded decisions, `Upstream decision` impact notices (§ Blast radius), and the process records — spec, journal, validation, handoff (`process-records.md`). This single command is the contract that makes issue-as-SoT work for headless pickup — `comments` is part of it, not an extra.
+The `body` contains Brief + Executor Plan. The `comments` contain recorded decisions, `Upstream decision` impact notices (§ Blast radius), and legacy or fallback process records; the records themselves are read with `record.sh` from the index lines in the body (`process-records.md`). This single command is the contract that makes issue-as-SoT work for headless pickup — `comments` is part of it, not an extra.
 
 ### Create a work item
 
@@ -362,7 +362,7 @@ AC live as a task-list in the Brief. To check one, fetch the body, flip `- [ ]` 
 
 GitHub has no native durable-decision index — Issue comments die when the Issue closes. So route decisions by **how long they matter**:
 
-1. **Sub-threshold** (D/V/T/Q) → the **journal** record on the Issue, drafted in scratch and posted at phase close. Schema: `reference/implementation-notes.md`; record contract: `reference/process-records.md`.
+1. **Sub-threshold** (D/V/T/Q) → the **journal** record on the Issue, drafted in private scratch and synced at phase close. Schema: `reference/implementation-notes.md`; record contract: `reference/process-records.md`.
 2. **Task-level** (plan-reality mismatch, an approach pivot inside the task) → an **Issue comment**, visible in the timeline and folded into the PR body by `/samuel:done`:
    ```bash
    gh issue comment N -R owner/repo --body "**Decision (phase: {phase}):** {what} — **Why:** {why}."
@@ -395,7 +395,7 @@ Number sequentially (`0001-…`); the `docs/decisions/` directory is the index (
 
 ### Validation record
 
-`/samuel:validate` posts its full report as a `samuel:validation` record (`process-records.md`), with the reviewed SHA, the checks it ran and their limits, so the timeline tells the whole story and `/samuel:done` can reject a stale verdict.
+`/samuel:validate` publishes its full report as the `samuel:validation` record (`process-records.md`), with the reviewed SHA, the checks it ran and their limits, so the timeline tells the whole story and `/samuel:done` can reject a stale verdict.
 
 ## Blast radius — propagating decisions across issues
 
@@ -527,8 +527,8 @@ On any GitHub-rendered surface (issue bodies, comments, PR bodies), `#{n}` is a 
 |---|---|---|
 | Review findings (severity in the ID) | `B{n}` `I{n}` `N{n}` (Blocker · Important · Nit) | validation report, PR comments |
 | Brief Acceptance Criteria | `AC{n}` — issues born before 2026-07 carry `SC-{n}`; both readable | Issue body |
-| Spec | `FR-###` (functional requirements) · `SC-###` (success criteria) | spec record (Issue comment) |
-| Journal | `D-NNN` `V-NNN` `T-NNN` `Q-NNN` | journal record (Issue comment) |
+| Spec | `FR-###` (functional requirements) · `SC-###` (success criteria) | spec record (`process-records.md`) |
+| Journal | `D-NNN` `V-NNN` `T-NNN` `Q-NNN` | journal record (`process-records.md`) |
 | Unknowns audit | `U{n}` (unknowns) · `Q{n}` (quiz questions) | find-unknowns output |
 | User Story priority | `P1` `P2` `P3` | spec record |
 

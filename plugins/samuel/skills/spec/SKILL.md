@@ -1,7 +1,7 @@
 ---
 name: spec
 description: "Generate a Spec doc (User Stories P1/P2/P3, FR-### MUST, SC-### measurable, Edge Cases) with up to 5 clarifications. Optional — only when spec_required. Trigger on 'create spec', 'write the spec', or after /samuel:start-task when spec_required."
-allowed-tools: Bash(git rev-parse *) Bash(git branch *) Bash(git merge-base *) Bash(git check-ignore *) Bash(mkdir *) Bash(date *) Bash(awk *) Bash(cat *) Bash(gh *) Read Edit Write Agent AskUserQuestion
+allowed-tools: Bash(git rev-parse *) Bash(git branch *) Bash(git merge-base *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" *) Bash(date *) Bash(awk *) Bash(cat *) Bash(gh *) Read Edit Write Agent AskUserQuestion
 ---
 
 # Spec
@@ -43,10 +43,10 @@ Optional by design: only runs when `spec_required: true` in `.claude/task-contex
 
 If `Feature: NO_FEATURE`, abort: `"Cannot create spec: run /samuel:start-task first to bootstrap the feature."`
 
-If `Feature` is set, read the latest `samuel:spec` record on the Issue (`../../reference/process-records.md` § Read). If one exists, ask:
+If `Feature` is set, read the `samuel:spec` record with `record.sh read --kind spec` (`../../reference/process-records.md` § Commands). If one exists (any source, including a legacy comment), ask:
 
 ```
-A spec record already exists on #{item}: {comment URL}.
+A spec record already exists on #{item}: {url}.
   1. Iterate mode (read + propose surgical edits + confirm). [default]
   2. Overwrite (treat current as draft scrap).
   3. Abort.
@@ -76,7 +76,7 @@ Generate the spec following `references/spec-template.md` — frontmatter + User
 
 Scan for ambiguity across: functional scope, domain & data, interaction & UX, non-functional, integration, edge cases, constraints, terminology. For each `Partial`/`Missing` category, add a candidate question. Rank by (Impact × Uncertainty). Cap at 5.
 
-Present **one question at a time** (multiple-choice with a Recommended option, or short-answer ≤5 words). After each answer: validate it, update the spec inline in the matching section, and append the Q&A to `## Clarifications > ### Session {YYYY-MM-DD}`. Save the draft to scratch, `.claude/scratch/{item}/spec.md`, after each integration (`../../reference/process-records.md` § Scratch).
+Present **one question at a time** (multiple-choice with a Recommended option, or short-answer ≤5 words). After each answer: validate it, update the spec inline in the matching section, and append the Q&A to `## Clarifications > ### Session {YYYY-MM-DD}`. Save the body to the private draft that `record.sh draft --kind spec` prints, after each integration (`../../reference/process-records.md` § Journal and drafts).
 
 > Mirror of the interview technique in `../find-unknowns/SKILL.md` § The four quadrants — one question per turn, ranked by blast radius, because sequencing lets each answer reshape the next question.
 
@@ -94,14 +94,14 @@ Run the Spec Quality Checklist: no implementation details, focused on user value
 
 ## Phase 5: PERSIST
 
-Post the spec as a new `samuel:spec` record: `gh issue comment {item} -R {repo} --body-file .claude/scratch/{item}/spec.md`, with a trailing `samuel:run` block, `phase: spec` (`../../reference/github-operations.md` § Run metadata). Read it back (`../../reference/process-records.md` § Write, then read back) so plan, analyze, validate and any headless session read the same text. Iterate mode posts a new record; the previous one stays as history. Nothing is committed. Posting needs the run's authority (`../../reference/process-records.md` § Write, then read back); without it keep the draft in scratch and report the record as unposted.
+Publish the draft as the `samuel:spec` record: `record.sh publish --kind spec --status draft|clarified --phase spec` plus the run flags (`samuel:run`, `../../reference/github-operations.md` § Run metadata) and `--on-fail` (`../../reference/process-records.md` § Commands, § Authority to publish). The script reads it back, so plan, analyze, validate and any headless session read the same text. Iterate mode publishes a new version of the same record. Nothing is committed. Without authority to publish, keep the draft and report it as unposted with its path.
 
 Update `.claude/task-context/{item}.md` frontmatter via Edit: `phase: spec`, `last_updated: {today}`.
 
 ## Phase 6: PRESENT
 
 ```
-Spec record posted: {comment URL}
+Spec record published: {url}
 
 Summary:
 - User Stories: {N} (P1: {n}, P2: {n}, P3: {n})
@@ -117,7 +117,7 @@ Next: /samuel:plan — decomposes the spec into a technical plan with phases.
 ## Pipeline integration
 
 - **Read by**: `/samuel:plan` (UNDERSTAND), `/samuel:analyze` (consistency), `/samuel:validate` (independent verification).
-- **Modifies**: the Issue (one new `samuel:spec` comment), `.claude/task-context/{item}.md` frontmatter.
+- **Modifies**: the Issue (the `samuel:spec` record and its index line), `.claude/task-context/{item}.md` frontmatter.
 - **Triggered by**: `/samuel:start-task` when `spec_required: true`, or manual invocation.
 
 ## Gotchas

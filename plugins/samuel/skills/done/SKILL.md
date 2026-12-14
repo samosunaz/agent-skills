@@ -1,7 +1,7 @@
 ---
 name: done
 description: "Close the loop — open a PR (Closes #N), mark the item done, and clean up. Supports --draft for autonomous runs. Trigger on 'done', 'finished', 'ship it', 'open the PR'."
-allowed-tools: Bash(git branch *) Bash(git config *) Bash(git rev-parse *) Bash(git remote *) Bash(git log *) Bash(git diff *) Bash(git merge-base *) Bash(git checkout *) Bash(git push *) Bash(git pull *) Bash(gh pr *) Bash(gh issue *) Bash(gh label *) Bash(gh signoff *) Bash(awk *) Bash(rm *) Read Agent AskUserQuestion
+allowed-tools: Bash(git branch *) Bash(git config *) Bash(git rev-parse *) Bash(git remote *) Bash(git log *) Bash(git diff *) Bash(git merge-base *) Bash(git checkout *) Bash(git push *) Bash(git pull *) Bash(gh pr *) Bash(gh issue *) Bash(gh label *) Bash(gh signoff *) Bash(awk *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" *) Bash(rm *) Read Agent AskUserQuestion
 ---
 
 # Done — Close the Loop
@@ -54,12 +54,13 @@ Correct? (Y/N)
 
 ## Step 2: GATHER & SYNTHESIZE
 
-**Accept the proof first.** Use the reader in `../../reference/process-records.md` § Read for `samuel:validation` and `samuel:journal` before applying § Accept or reject:
+**Accept the proof first** with `record.sh` (`../../reference/process-records.md` § Accept or reject, § Close gate): `read --kind validation --current` (`samuel:validation`) and `read --kind journal` (`samuel:journal`).
 
-- No validation record, an `Item` other than `#{item}`, or a `Reviewed SHA` that is not the `HEAD SHA` in Context → **stop**: the proof is missing or stale. Say which check failed and route to `/samuel:validate`. This binds at every autonomy level; a draft PR does not relax it.
-- Validation `FAIL` → a non-draft PR is refused. A draft is allowed only when the run was asked for one, and its TL;DR Caveat names the failure.
+- **Autonomous**: the close proceeds only on `record.sh gate` → `GATE result=go`: a verified, exactly `PASS` validation of this item at `HEAD` and the current merge-base, on a clean checkout. Run it here and again immediately before `git push` in Step 3; any other result is a hard stop, reported with its `reason=`. A `FAIL` never ships unattended, draft or not.
+- **Interactive**: `--current` exits non-zero (missing, another item, unverified, or a `Reviewed SHA` that is not `HEAD`) → **stop**: the proof is missing or stale. Say which check failed and route to `/samuel:validate`. A draft PR does not relax it.
+- Validation `FAIL` (interactive) → a non-draft PR is refused. A draft is allowed only when the human asked for one, and its TL;DR Caveat names the failure.
 - Validation `PASS`/`PASS WITH NOTES` with a journal record still `living` → the seal never posted. Stop and route to `/samuel:validate`. No journal record at all → the item kept none; say so in the PR body.
-- **iaas Implement phase** (launched with an injected `Run metadata:` line, § Run metadata below): its contract runs `done --draft` with no validate, because the audit rounds that follow are the review. Open the draft without a validation record, write `Not validated: iaas audit rounds follow` in the TL;DR Caveat, and leave it unsigned (§ Signoff).
+- **iaas Implement phase** (launched with an injected `Run metadata:` line, § Run metadata below): its contract runs `done --draft` with no validate, because the audit rounds that follow are the review. It skips the gate, opens the draft without a validation record, writes `Not validated: iaas audit rounds follow` in the TL;DR Caveat, and leaves it unsigned (§ Signoff). This is the iaas Phase 1 contract only (`../iaas/references/phase-contracts.md` § Phase 1), not an autonomous close: the draft says `Part of #N` and closes nothing. A conductor, waves or coordinate run that carries the same line takes the gate above.
 
 Then build the PR body from, in priority order:
 
@@ -105,6 +106,8 @@ done
 ```
 
 A hit is a stop at every autonomy level: name the contained PRs and **WAIT** for one of two exits. Either retarget this PR onto that PR's branch (`--base {its headRefName}`), so the stack becomes declared, or state the absorption in the body (`Absorbs #N`) and close each contained PR with a link once this one is open.
+
+Autonomous (except the iaas Implement phase): run `record.sh gate` once more right before the push; anything but `result=go` stops before any outward action.
 
 ```bash
 git push -u origin {branch}
@@ -235,7 +238,7 @@ EOF
 Return to main? 1) Yes (PR is open)   2) Stay on the branch for post-review changes
 ```
 
-If yes: `git checkout main && git pull origin main 2>/dev/null || true`. In both cases delete `.claude/task-context/{item}.md` now, and `.claude/scratch/{item}/` only when every draft in it matches a record you read back; an unposted draft stays and is named in the summary (`../../reference/process-records.md` § Scratch) — the PR is the surviving record, the file holds nothing but this item, and a leftover is exactly the orphaned context Step 1 guards against. Never delete the branch/worktree without explicit confirmation. (attended-auto: take option 1 and say so — the PR is open, so the branch is preserved either way and the choice is reversible with one `git checkout`. Branch/worktree deletion keeps its confirmation at every level.)
+If yes: `git checkout main && git pull origin main 2>/dev/null || true`. In both cases delete `.claude/task-context/{item}.md` now, and run `record.sh scratch --clean`: it removes the private scratch only when the journal is synced and every draft equals its published record; on exit 8 the unposted draft stays and is named in the summary (`../../reference/process-records.md` § Journal and drafts) — the PR is the surviving record, the file holds nothing but this item, and a leftover is exactly the orphaned context Step 1 guards against. Never delete the branch/worktree without explicit confirmation. (attended-auto: take option 1 and say so — the PR is open, so the branch is preserved either way and the choice is reversible with one `git checkout`. Branch/worktree deletion keeps its confirmation at every level.)
 
 ### Final summary
 

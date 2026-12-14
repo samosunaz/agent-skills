@@ -1,7 +1,7 @@
 ---
 name: implement
 description: Execute a self-contained Executor Plan step-by-step with human verification between phases, keeping a living Implementation Notes journal. Use when ready to implement a planned item.
-allowed-tools: Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git status *) Bash(git add *) Bash(git commit *) Bash(git rev-parse *) Bash(git check-ignore *) Bash(mkdir *) Bash(gh *) Bash(awk *) Bash(test *) Read Edit Write Agent AskUserQuestion ListAgents SendMessage
+allowed-tools: Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git status *) Bash(git add *) Bash(git commit *) Bash(git rev-parse *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" journal *) Bash(gh *) Bash(awk *) Bash(test *) Read Edit Write Agent AskUserQuestion ListAgents SendMessage
 ---
 
 # Implement Plan
@@ -27,7 +27,7 @@ Execute the **Executor Plan** for the active item, step by step, with human veri
 1. **Load the Executor Plan** for the item: `gh issue view {item} -R {repo} --json body,title` → parse the `<!-- samuel:plan -->` section (Steps, guardrails, validation, DoD) and the `<!-- samuel:brief -->` AC.
 2. **Set phase**: edit `.claude/task-context/{item}.md` → `phase: implement`, `last_updated: {today}`.
 3. **Read `CONSTITUTION.md`** if present — a MUST violation is a hard STOP (record a decision + `V-NNN`).
-4. **Open the journal** in scratch, `.claude/scratch/{item}/journal.md` (`../../reference/process-records.md` § Scratch). When the Issue already has a `samuel:journal` record (§ Read), this is a resume: rebuild the draft from the latest record and report the commits since its `Reviewed SHA`. Otherwise `Write` the stub from `../../reference/implementation-notes.md`. Populate D/V/T/Q **proactively** as you work.
+4. **Open the journal** with `record.sh journal open` (`../../reference/process-records.md` § Journal and drafts); it prints the private `journal.md` path. `state=new` → `Write` the stub from `../../reference/implementation-notes.md` there. Any other state is a resume from the published `samuel:journal` record (a legacy comment included): report its `ancestry` and the commits since its `Reviewed SHA`. Exit 8 preserved unsynced notes: reconcile them into `journal.md` before going on. Populate D/V/T/Q **proactively** as you work.
 
 ## Step 1: Present the execution plan
 
@@ -98,7 +98,7 @@ No parent and no dependents → note "blast radius: none" on the journal entry a
 
 **f. Commit the step** (when the run has commit authority — interactive user-approved, `attended-auto`, or autonomous; a local commit is not an outward action). `../create-atomic-commit` is cited for the message convention, not dispatched as a gate — commit inline here with `git add`/`git commit`, so that skill's own confirmation is never rendered from this path: an atomic conventional commit (`../create-atomic-commit`). The journal is never staged: it is posted at the phase close below. Never push / open a PR here.
 
-**g. Post the journal, then PAUSE** at each phase boundary. When the draft changed during the phase, post it as a new `samuel:journal` record (`Status: living`, `Reviewed SHA` = `git rev-parse HEAD`) with a `samuel:run` block, `phase: implement`, and read it back (`../../reference/process-records.md` § Write, then read back). Posting needs the run's authority (`../../reference/process-records.md` § Write, then read back); without it keep the draft in scratch and report the record as unposted. A failed read-back or an unposted draft is a hard stop: the next session would resume from an older record. Then pause for human verification:
+**g. Sync the journal, then PAUSE** at each phase boundary: `record.sh journal sync --phase implement` plus the run flags (`samuel:run`) and `--on-fail` (`../../reference/process-records.md` § Journal and drafts, § Authority to publish). It publishes only when the draft changed, keeps `living`, and reads the record back. Without authority to publish, keep the draft and report it as unposted. A non-zero exit or an unposted draft is a hard stop: the next session would resume from an older record. Then pause for human verification:
 
 ```
 Phase {N} complete.
@@ -141,7 +141,7 @@ Create a handoff only at a phase boundary, and only when the harness has emitted
 
 _Add a line each time Claude trips on something._
 
-- The journal is an **Issue record** drafted in scratch — Write/Edit the draft, post it at phase close. Never commit it.
+- The journal is an **Issue record** drafted in private scratch — Write/Edit `journal.md`, sync it at phase close. Never commit it.
 - There is no per-step "Done" status — progress is the AC checkboxes + journal. The work item closes via the PR's `Closes #N`, not here.
 - Checking an AC replaces the whole Issue body — re-emit both marker sections.
 - Plan-reality mismatch is a HARD STOP. Surface it; record the resolution as a decision + `V-NNN`.

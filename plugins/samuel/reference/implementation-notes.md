@@ -2,7 +2,7 @@
 
 The Implementation Notes **journal** is a living record of the small, high-context choices made during implementation that don't reach the threshold of a recorded **Issue decision**.
 
-It is a **process record** on the item's Issue: a comment that opens with `<!-- samuel:journal -->` (contract: `process-records.md`). The draft grows in private scratch, `.claude/scratch/{item}/journal.md`, and each phase close posts it as a new record, so a resuming (or headless) session reads the latest one. Opened by `/samuel:implement` on entry, populated proactively during execution, read and sealed by `/samuel:validate`, synthesized into the PR body by `/samuel:done`. It is never a committed file.
+It is a **process record** on the item's Issue, the `samuel:journal` record (contract: `process-records.md`). The draft grows in private scratch outside Git (`record.sh journal open` prints its path), and each phase close syncs it as a new version of the record, so a resuming (or headless) session reads the current one. Opened by `/samuel:implement` on entry, populated proactively during execution, read and sealed by `/samuel:validate`, synthesized into the PR body by `/samuel:done`. It is never a committed file.
 
 ## Why this exists
 
@@ -20,10 +20,6 @@ This file is the surface for all of them — one place per feature, append-only 
 The journal is self-contained: its status and counters live in a **blockquote callout** under the record header (not in any external tag/frontmatter — there's nothing to wipe it). This callout is the canonical source.
 
 ```markdown
-<!-- samuel:journal -->
-### Journal record · #{item} — {feature_slug}
-- **Item**: #{item}  ·  **Base**: `{base} @ {short SHA}`  ·  **Reviewed SHA**: `{HEAD SHA at posting}`  ·  **Status**: living | sealed
-
 > **Item**: #{item}  ·  **Plan**: {Issue body plan section}  ·  **Constitution**: {x.y.z or none}
 > **Counters**: D:{n} V:{n} T:{n} Q:{n_total} (open_remaining: {n_open})
 > **Status**: living | sealed
@@ -35,7 +31,7 @@ Parsing recipe (for skills):
 - `Counters`: regex `D:(\d+) V:(\d+) T:(\d+) Q:(\d+) \(open_remaining: (\d+)\)`.
 - `Status`: `living` while implementing, `sealed` after a passing `/samuel:validate`. **Canonical** — no external tag.
 - `Flags`: `has-open-questions` while any `Q-NNN` is `open`; `has-deviations` if any applied `V-NNN` exists. Recompute at phase close.
-- `Item`, `Plan`, `Constitution` are static after creation. The header's `Status` repeats the callout's, so `process-records.md` § Accept or reject reads one line.
+- `Item`, `Plan`, `Constitution` are static after creation. `record.sh` writes the record header (marker, `Item`, SHAs, `Status`) above this callout; `journal sync` keeps the published `Status` unless `--status` changes it, so the callout and the header move together.
 
 ## Section layout
 
@@ -148,32 +144,28 @@ Open Question lifecycle:
 
 ```
 /samuel:implement (on entry)
-  → latest samuel:journal record exists → rebuild scratch from it (resume)
-  → none → Write the stub to .claude/scratch/{item}/journal.md  →  Status: living
+  → record.sh journal open: a published journal (or legacy comment) → loaded into scratch (resume)
+  → state=new → Write the stub to the printed journal.md  →  Status: living
 
 /samuel:implement (per phase)
   → append D/V/T/Q entries proactively to the scratch draft
-  → at phase close: re-render the callout (counters + flags), post the draft as a new
-    samuel:journal record, read it back (process-records.md § Write, then read back)
+  → at phase close: re-render the callout (counters + flags), record.sh journal sync
+    (publishes and reads back; process-records.md § Journal and drafts)
 
 /samuel:validate (Step 0)
-  → read the latest record; parse Q-NNN with Status: open; answer/defer before sealing
+  → journal open loads the record; parse Q-NNN with Status: open; answer/defer before sealing
   → cross-check V-NNN against recorded Issue decisions
 
 /samuel:validate (on PASS / PASS WITH NOTES, no Blocking:yes open Qs)
-  → Status: sealed, drop has-open-questions, post the sealed record
+  → Status: sealed, drop has-open-questions, journal sync --status sealed
 
 /samuel:done
-  → the latest record must be sealed; it is a primary source for the PR body synthesis
+  → the record must be sealed; it is a primary source for the PR body synthesis
 ```
 
 ## Stub on create
 
 ```markdown
-<!-- samuel:journal -->
-### Journal record · #{item} — {feature_slug}
-- **Item**: #{item}  ·  **Base**: `{base} @ {short SHA}`  ·  **Reviewed SHA**: `{HEAD SHA}`  ·  **Status**: living
-
 > **Item**: #{item}  ·  **Plan**: {Issue body plan section}  ·  **Constitution**: {x.y.z or none}
 > **Counters**: D:0 V:0 T:0 Q:0 (open_remaining: 0)
 > **Status**: living
@@ -214,21 +206,19 @@ No duplication: the journal is the notebook; the **Issue decision** (a comment) 
 
 ## Filtering recipes (for humans + agents)
 
-The journal is an Issue comment, so `gh` is the discovery surface:
-
 | Goal | Command |
 |---|---|
-| One item's journal | the read in `process-records.md` § Read, with `<!-- samuel:journal -->` |
+| One item's journal | `record.sh read --kind journal` (`process-records.md` § Commands) |
 | Items awaiting confirmation | `gh search issues --repo {repo} --state open '"Journal record" has-open-questions' --json number,title` |
 | Items with deviations | `gh search issues --repo {repo} '"Journal record" has-deviations' --json number,title` |
 
-Search hits are candidates: confirm each against that item's latest record, because a superseded record still matches.
+Issue search sees comment records (fallback or legacy) and may not index artifacts, so hits are candidates, never a complete list: confirm each with `record.sh read`, because a superseded record still matches.
 
 ## Gotchas
 
 _Add a line each time Claude trips on something._
 
-- The journal is a **process record**, never a committed file — `Write` the stub to scratch, `Edit` to append, post at phase close.
+- The journal is a **process record**, never a committed file — `Write` the stub to the scratch `journal.md`, `Edit` to append, sync at phase close.
 - Doc-level state (Status, Counters, Flags) lives in the **body callout** — it is canonical. There is no external tag.
 - Post the journal at every phase close, so a resuming/headless session reads it. Scratch that was never posted is invisible to the next session.
 - Entry IDs are append-only. Obsolete entry → set `Status: superseded` and add a new one; never renumber.

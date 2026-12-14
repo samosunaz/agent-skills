@@ -1,7 +1,7 @@
 ---
 name: plan
 description: Create a self-contained plan (human Brief + Executor Plan) through 5 interactive phases with forced human checkpoints. Writes to the GitHub Issue body. Use when planning a feature, refactor, or initiative before implementation.
-allowed-tools: Bash(gh *) Bash(which *) Bash(printf *) Bash(awk *) Bash(test *) Read Write Edit Agent ExitPlanMode AskUserQuestion Skill
+allowed-tools: Bash(gh *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(which *) Bash(printf *) Bash(awk *) Bash(test *) Read Write Edit Agent ExitPlanMode AskUserQuestion Skill
 ---
 
 # Create Plan
@@ -29,7 +29,7 @@ allowed-tools: Bash(gh *) Bash(which *) Bash(printf *) Bash(awk *) Bash(test *) 
 
 **Goal**: complete context, no assumptions.
 
-1. Read all referenced files/items in main context. If the item already has a **Brief** (created at triage), read it. If the Issue has a `samuel:spec` record, read the latest one FIRST (`../../reference/process-records.md` § Read). If `Constitution: present`, read `CONSTITUTION.md` and add a Constitution Check to Phase 2. Read the Issue's **comments** too (`gh issue view {item} -R {repo} --json body,comments`): `**Decision` records and `**Upstream decision` impact notices are standing constraints on the design — fold them in before choosing an approach. If the Issue has a parent (GraphQL `parent` — recipe: adapter § Blast radius), skim it and any ADR it references.
+1. Read all referenced files/items in main context. If the item already has a **Brief** (created at triage), read it. If the Issue has a `samuel:spec` record, read it FIRST (`record.sh read --kind spec`, `../../reference/process-records.md` § Commands). If `Constitution: present`, read `CONSTITUTION.md` and add a Constitution Check to Phase 2. Read the Issue's **comments** too (`gh issue view {item} -R {repo} --json body,comments`): `**Decision` records and `**Upstream decision` impact notices are standing constraints on the design — fold them in before choosing an approach. If the Issue has a parent (GraphQL `parent` — recipe: adapter § Blast radius), skim it and any ADR it references.
 2. Spawn the sub-agents the item needs, in a **single message**:
 
    | `subagent_type` | Purpose |
@@ -121,7 +121,7 @@ Edit `.claude/task-context/{item}.md`: `phase: plan`, `last_updated: {today}`.
 _Add a line each time Claude trips on something._
 
 - The Executor Plan must be **decisive** — no "figure out X" / "the existing helper". Replace every dangling reference with a concrete `file:line`, or it can't run unattended.
-- Editing the body replaces it — re-emit the Brief section verbatim when you fill the plan section. That includes the TL;DR block: it sits inside the brief markers and has none of its own.
+- Editing the body replaces it — re-emit the Brief section verbatim when you fill the plan section. That includes the TL;DR block: it sits inside the brief markers and has none of its own, and the record index lines (`> **{Kind} record:** …`) at its end (`../../reference/process-records.md` § Index and source). A dropped line stops every read with `index missing` and the exact line to restore (§ Recovery).
 - A TL;DR written from the chat instead of from the finished plan drifts from it silently — write it last, reading the plan, not your memory of the conversation.
 - Re-planning an existing item **refreshes** the TL;DR; a stale `Caveat:` describing a hazard that got designed away is worse than no line at all.
 - `pipeline:planned` ≠ pickable. Only `pipeline:ready` (planned + unblocked) is the autopilot inbox.

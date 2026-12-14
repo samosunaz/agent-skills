@@ -1,7 +1,7 @@
 ---
 name: session-handoff
 description: Create or resume handoff records for context compaction between sessions. Use when context is large, switching sessions, or resuming previous work.
-allowed-tools: Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git status *) Bash(git merge-base *) Bash(git rev-parse *) Bash(git check-ignore *) Bash(mkdir *) Bash(gh *) Bash(awk *) Bash(printf *) Read Write AskUserQuestion
+allowed-tools: Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git status *) Bash(git merge-base *) Bash(git rev-parse *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" *) Bash(gh *) Bash(awk *) Bash(printf *) Read Write AskUserQuestion
 ---
 
 # Session Handoff
@@ -16,7 +16,7 @@ Create or resume handoffs for Frequent Intentional Compaction (FIC) — a `samue
 ```
 /samuel:session-handoff create                  — create handoff from current session
 /samuel:session-handoff create 42               — create handoff for a specific item
-/samuel:session-handoff resume 42               — resume from item 42's latest handoff record
+/samuel:session-handoff resume 42               — resume from item 42's handoff record
 /samuel:session-handoff resume "feature name"   — search and resume by keyword
 /samuel:session-handoff resume                  — list open items with a handoff and pick one
 ```
@@ -33,8 +33,8 @@ Create or resume handoffs for Frequent Intentional Compaction (FIC) — a `samue
 - Repo: !`awk -v k=repo -v d=NO_REPO 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_REPO"`
 - Item: !`awk -v k=item -v d=NO_ITEM 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_ITEM"`
 
-> **Tracker**: `../../reference/tracker.md`. **Records**: `../../reference/process-records.md` — the handoff persists as a `samuel:handoff` comment on the item's Issue.
-> **Pipeline state**: `../../reference/task-context.md`. Inside a flow feature, the handoff MUST capture the current `phase` and the status of every process record (spec, plan, journal, validation) with its comment URL, so a fresh session can resume from the exact pipeline point. Note the latest `samuel:journal` record's open questions and `living/sealed` status explicitly, and post the journal draft first when scratch holds entries its latest record lacks.
+> **Tracker**: `../../reference/tracker.md`. **Records**: `../../reference/process-records.md` — the handoff persists as the `samuel:handoff` record on the item's Issue, written and read with `record.sh`.
+> **Pipeline state**: `../../reference/task-context.md`. Inside a flow feature, the handoff MUST capture the current `phase` and the status of every process record (spec, plan, journal, validation) with its URL, so a fresh session can resume from the exact pipeline point (`record.sh status` lists every source). Note the `samuel:journal` record's open questions and `living/sealed` status explicitly, and run `record.sh journal sync` first when scratch holds entries the record lacks.
 
 ---
 
@@ -88,19 +88,16 @@ Read the Acceptance Criteria checkboxes from the Issue body (`gh issue view {ite
 
 ## Step 3: Create the handoff record
 
-Persist the handoff where the next (possibly headless) session reads it, whatever checkout it starts in: draft it in scratch (`.claude/scratch/{item}/handoff.md`), then post it as a new `samuel:handoff` record on the item's Issue (`../../reference/process-records.md` § Write, then read back). Nothing is committed. With no item there is no Issue to post to: keep the draft at `.claude/scratch/no-item/handoff.md` and say it is local to this checkout.
+Persist the handoff where the next (possibly headless) session reads it, whatever checkout it starts in. First `record.sh read --kind handoff` and keep its `source=` (`none` on exit 3). Then write the body to the draft `record.sh draft --kind handoff` prints and publish it as the `samuel:handoff` record (`../../reference/process-records.md` § Commands). Nothing is committed. With no item there is no Issue to publish to: keep the draft outside the checkout (`$TMPDIR`) and say it is local to this machine.
 
 **Record structure:**
 
 ```markdown
-<!-- samuel:handoff -->
-### Handoff record · #[item] — [Feature Name]
-- **Item**: #[item]  ·  **Base**: `[base] @ [short SHA]`  ·  **Reviewed SHA**: `[HEAD SHA]`  ·  **Status**: [phase]
-
+**Feature**: [Feature Name]
 **Parent Task**: [parent-id] - [parent-title]
 **Current Task**: [current-id] - [current-title]
 **Created**: [ISO timestamp]
-**Records**: plan in the Issue body · journal [URL, living/sealed] · validation [URL or none] · spec [URL or none]
+**Records**: plan in the Issue body · journal [URL, living/sealed] · validation [URL or none] · spec [URL or none] (from `record.sh status`)
 
 ## Progress Summary
 
@@ -164,22 +161,24 @@ Option 3 — Implement all remaining:
   /samuel:implement [parent-task-id]
 ```
 
-## Step 4: Post and read back
+## Step 4: Publish
 
-Append `samuel:run` with `phase: session-handoff` per [Run metadata](../../reference/github-operations.md#run-metadata--who-produced-this-artifact), then post and confirm:
+The script writes the marker, the header (`Status` = the current `phase`) and the `samuel:run` block from its run flags (`--phase session-handoff`, per [Run metadata](../../reference/github-operations.md#run-metadata--who-produced-this-artifact)):
 
 ```bash
-gh issue comment [item] -R [repo] --body-file .claude/scratch/[item]/handoff.md
+record.sh publish --repo [repo] --item [item] --kind handoff --status [phase] --body-file [draft] \
+  --phase session-handoff --agent [agent] --model [model] --effort [effort] \
+  --on-fail [comment|stop] --expect [source from the read above]
 ```
 
-Posting needs the run's authority (`../../reference/process-records.md` § Write, then read back); without it keep the draft in scratch and report the record as unposted. The read-back must return the URL just printed, `Item: #[item]` and the `HEAD` SHA. A failed read-back or an unposted draft is a failed handoff: say so, name the draft's path, and do not recommend a new session until it is posted.
+Publishing needs the run's authority (`../../reference/process-records.md` § Authority to publish); without it keep the draft and report the record as unposted. Exit 8 means another session published a handoff after your read: read it, reconcile, and publish again. Any non-zero exit or an unposted draft is a failed handoff: say so, name the draft's path, and do not recommend a new session until it is published.
 
 ## Step 5: Present to User
 
 ```
 Handoff created.
 
-Record: [comment URL]
+Record: [url]
 Progress: [X]/[N] phases completed
 Current:  [current-task-title]
 Remaining: [Y] phases
@@ -196,13 +195,13 @@ Recommendation: start a new session for a clean context.
 
 ## Step 1: Find and Load Handoff
 
-### If an item number or comment URL is provided:
+### If an item number or record URL is provided:
 
-Read the item's latest `samuel:handoff` record (`../../reference/process-records.md` § Read). A URL names one record; still check that it is the latest and say so when it is not.
+Read the item's handoff with `record.sh read --kind handoff` (`../../reference/process-records.md` § Commands). A URL names one version; still compare it with the indexed source the read returns and say so when they differ.
 
 ### If keyword provided:
 
-`gh search issues --repo [repo] --state open '"Handoff record" [keyword]' --json number,title`, then read each hit's latest record. If multiple, present the list. If one, load it.
+`gh search issues --repo [repo] --state open '[keyword]' --json number,title`, then `record.sh read --kind handoff` for each hit (exit 3: no handoff). If multiple have one, present the list. If one, load it.
 
 ### If no parameter:
 
@@ -210,7 +209,7 @@ Use `Item` from Context. `NO_ITEM` → run the keyword search above without a ke
 
 ## Step 2: Verify Current State
 
-Don't assume the handoff state is current. Accept the record first (`../../reference/process-records.md` § Accept or reject): its `Item` must be the item being resumed. Then use "Commits since main", "Git status" and `git log --oneline {Reviewed SHA}..HEAD` to compare:
+Don't assume the handoff state is current. Accept the record first (`../../reference/process-records.md` § Accept or reject): a non-zero read, another item, or `verified=no` stops the resume. Then run `record.sh journal open` in this checkout to load the published journal into its own scratch (exit 8 names what to reconcile), and use the read's `ancestry` plus "Commits since main", "Git status" and `git log --oneline {Reviewed SHA}..HEAD` to compare:
 - Are completed tasks still Done?
 - Did the current task status change?
 - Were there commits after the handoff?
@@ -218,7 +217,7 @@ Don't assume the handoff state is current. Accept the record first (`../../refer
 ## Step 3: Present Status and Options
 
 ```
-Resuming from handoff [comment URL] (created [date])
+Resuming from handoff [url] (created [date])
 
 Progress:
   Completed: [X] phases
@@ -259,7 +258,7 @@ No handoff found for [id/keyword].
 Open items with a handoff record:
 [list from the keyword search, without a keyword]
 
-Provide the item number, the comment URL, or a keyword.
+Provide the item number, the record URL, or a keyword.
 ```
 
 ### Task state mismatch

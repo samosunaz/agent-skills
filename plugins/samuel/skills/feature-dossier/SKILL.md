@@ -1,7 +1,7 @@
 ---
 name: feature-dossier
 description: "Create or update a living feature dossier — enriched markdown + Mermaid diagrams/flows — in a versioned product catalog. For big features that change product behavior; reference for humans and AI before future modifications. Output language configurable (--lang, default es). Trigger on 'feature dossier', 'document this feature', 'document this capability', 'feature catalog', 'update dossier'."
-allowed-tools: Bash(git log *) Bash(git diff *) Bash(git rev-parse *) Bash(git branch *) Bash(git remote *) Bash(gh pr *) Bash(gh issue *) Bash(gh release *) Bash(date *) Bash(awk *) Bash(test *) Bash(ls *) Read Write Edit Glob Agent AskUserQuestion
+allowed-tools: Bash(git log *) Bash(git diff *) Bash(git rev-parse *) Bash(git branch *) Bash(git remote *) Bash(gh pr *) Bash(gh issue *) Bash(gh release *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(date *) Bash(awk *) Bash(test *) Bash(ls *) Read Write Edit Glob Agent AskUserQuestion
 ---
 
 # Feature Dossier
@@ -64,7 +64,7 @@ Generate and maintain a **living dossier** per platform capability: enriched mar
 
 **Goal**: gather the real state of the capability. Priority: pipeline artifacts → git → live code.
 
-1. **Pipeline artifacts** (on the work item's Issue, `gh issue view --json body,comments`): the **Brief + Executor Plan** in the body, and the latest `samuel:spec`, `samuel:journal` (D/V/T/Q decisions) and `samuel:validation` records (`../../reference/process-records.md`). Also recorded decisions (Issue comments) and any ADRs in `docs/decisions/` touching this capability.
+1. **Pipeline artifacts** (on the work item's Issue, `gh issue view --json body,comments`): the **Brief + Executor Plan** in the body, and the `samuel:spec`, `samuel:journal` (D/V/T/Q decisions) and `samuel:validation` records, read with `record.sh read` (`../../reference/process-records.md`). Also recorded decisions (Issue comments) and any ADRs in `docs/decisions/` touching this capability.
 2. **Git / releases**: `gh pr view`, `git log` of the feature range, `gh release view` if applicable — for key PRs and the changelog.
 3. **Live code — sub-agents** (retrievers, not analysts; spawn the ones the gaps left by steps 1-2 call for, in a **single message**):
 

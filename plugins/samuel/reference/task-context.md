@@ -36,11 +36,11 @@ The frontmatter MUST appear at the top of the file before any prose. Existing ta
 | Phase | Set by | Meaning |
 |---|---|---|
 | `setup` | `/samuel:start-task` | Worktree ready, no artifacts yet |
-| `spec` | `/samuel:spec` | Spec record posted (only when `spec_required`) |
+| `spec` | `/samuel:spec` | Spec record published (only when `spec_required`) |
 | `plan` | `/samuel:plan` | Executor Plan written to the Issue body |
 | `analyze` | `/samuel:analyze` | Cross-artifact analysis complete |
 | `implement` | `/samuel:implement` | Implementation in progress |
-| `validate` | `/samuel:validate` | Validation record posted |
+| `validate` | `/samuel:validate` | Validation record published |
 | `end` | `/samuel:done` | Closing the loop |
 
 Skills MUST update `phase` and `last_updated` when they advance the pipeline.
@@ -102,7 +102,7 @@ Required pattern when updating:
 | **Create** | `/samuel:start-task` writes the full frontmatter to `.claude/task-context/{item}.md` (`mkdir -p .claude/task-context` first) when the worktree is initialized. |
 | **Update** | Each pipeline skill updates `phase` and `last_updated` when it runs. Other keys (`tracker`, `repo`, `item`, `spec_required`, `constitution`) are stable for the feature's lifetime. |
 | **Archive** | `/samuel:done` reads the Issue (Brief + Executor Plan, and the spec, journal and validation records) to synthesize the PR body and final summary before cleanup. |
-| **Delete** | `/samuel:done` removes `.claude/task-context/{item}.md` once the PR is open, and `.claude/scratch/{item}/` when no unposted draft remains in it — safe now that the file holds one item and nothing else — and `git worktree remove` takes the folder with the worktree. The GitHub PR + repo `CONSTITUTION.md` are the surviving record. |
+| **Delete** | `/samuel:done` removes `.claude/task-context/{item}.md` once the PR is open, and runs `record.sh scratch --clean`, which removes the item's private scratch only when no unposted draft remains — safe now that the file holds one item and nothing else — and `git worktree remove` takes the folder with the worktree. The GitHub PR + repo `CONSTITUTION.md` are the surviving record. |
 
 > **`phase: end` is still a staleness signal, not a state.** `done` deletes the file, but a crash between the PR and the cleanup, or a file written by an older plugin, leaves one behind. A skill that reads `item` while the phase is `end` MUST verify the item is still open (`gh issue view {item} --json state`) before acting on it. A `CLOSED` item means orphaned context: delete the file, re-resolve from the branch or ask, never trust it. This is how `/samuel:done` once came within one step of composing a `Closes` line for the wrong issue.
 
