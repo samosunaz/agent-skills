@@ -550,6 +550,8 @@ GH_MOCK_LOGIN=alice check "take-over: read" 0 rd validation
 has "take-over: verified owner record" "$work/out" "author=alice editor=alice verified=yes status=FAIL"
 GH_MOCK_LOGIN=alice check "take-over: refused once the indexed record is trusted" 2 pub validation PASS stop --take-over
 has "take-over: nothing to recover" "$work/err" "nothing to recover"
+GH_MOCK_LOGIN=alice check "take-over: refused for identical trusted content" 2 pub validation FAIL stop --take-over --expect "$(GH_MOCK_LOGIN=alice src_of validation)"
+GH_MOCK_LOGIN=alice check "take-over: refused for identical trusted content with stale --expect" 2 pub validation FAIL stop --take-over --expect none
 eq "take-over: the refusal wrote nothing" "$(arts):$(vers 2)" 2:1
 GH_MOCK_LOGIN=alice check "take-over: the next publish edits the new artifact" 0 pub validation PASS stop
 eq "take-over: no third artifact" "$(arts):$(vers 2)" 2:2

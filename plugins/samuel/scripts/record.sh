@@ -767,6 +767,15 @@ fetch_issue
 resolve
 [ "$src_surface" != none ] || legacy_resolve
 
+# Take-over recovers only an indexed artifact this login cannot trust.
+art_trusted() { trusted "$src_author" && trusted "$src_editor" \
+  && [ "$(head -1 "$tmp/src.md" | tr -d '\r')" = "$marker" ] && [ "$src_item" = "#$item" ]; }
+# An untrusted indexed comment is replaced by a new comment on the sticky path below.
+if [ "$take_over" = 1 ] && ! { [ "$src_surface" = artifact ] && ! art_trusted; } \
+    && ! { [ "$src_surface" = comment ] && [ "$src_verified" = no ]; }; then
+  die 2 "TAKE_OVER refused: the $kind source of #$item is $(identity) (author=${src_author:-none} verified=$src_verified), not an indexed artifact this login cannot trust; there is nothing to recover. Nothing was written; publish without --take-over"
+fi
+
 # Optimistic conflict check against the source the writer last read.
 if [ -n "$expect" ]; then
   [ "$src_surface" = none ] || [ "$src_verified" != no ] || { [ "$take_over" = 1 ] && [ "$src_surface" != legacy ]; } \
@@ -797,15 +806,6 @@ fi
 if [ "$src_verified" = yes ]; then
   [ "$src_surface" != artifact ] || ! same "$tmp/src.md" "$tmp/record.md" || done_record artifact "$src_ref" "$src_url" "$tmp/src.md"
   [ "$src_surface" != comment ] || ! same "$tmp/src.md" "$tmp/fallback.md" || done_record comment "$src_ref" "$src_url" "$tmp/src.md"
-fi
-
-# Take-over recovers only an indexed artifact this login cannot trust.
-art_trusted() { trusted "$src_author" && trusted "$src_editor" \
-  && [ "$(head -1 "$tmp/src.md" | tr -d '\r')" = "$marker" ] && [ "$src_item" = "#$item" ]; }
-# An untrusted indexed comment is replaced by a new comment on the sticky path below.
-if [ "$take_over" = 1 ] && ! { [ "$src_surface" = artifact ] && ! art_trusted; } \
-    && ! { [ "$src_surface" = comment ] && [ "$src_verified" = no ]; }; then
-  die 2 "TAKE_OVER refused: the $kind source of #$item is $(identity) (author=${src_author:-none} verified=$src_verified), not an indexed artifact this login cannot trust; there is nothing to recover. Nothing was written; publish without --take-over"
 fi
 
 # Sticky fallback: an indexed comment keeps the record in comments; so does a gh
