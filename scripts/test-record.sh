@@ -650,6 +650,67 @@ chmod +x "$work/wrap/gh"
 REALGH="$work/bin/gh" STALE="$work/body0.md" PATH="$work/wrap:$PATH" check "index pending: a body replaced right after the edit" 5 pub spec draft stop
 has "index pending: names the cause" "$work/err" "another edit replaced the Brief"
 
+# --- --expect over an untrusted source names the take-over (R1) -----------------
+fresh expect-untrusted
+R=alice/widget
+GH_MOCK_LOGIN=ci pub validation PASS stop > /dev/null
+vsrc=$(GH_MOCK_LOGIN=alice src_of validation)
+GH_MOCK_LOGIN=alice check "expect untrusted: validation with --expect exits 8" 8 pub validation FAIL stop --expect "$vsrc"
+has "expect untrusted: validation tagged UNVERIFIED" "$work/err" "CONFLICT: UNVERIFIED"
+has "expect untrusted: validation names --take-over" "$work/err" "--take-over"
+GH_MOCK_LOGIN=alice check "expect untrusted: validation with --expect and --take-over" 0 pub validation FAIL stop --expect "$vsrc" --take-over
+GH_MOCK_LOGIN=ci BODY_FILE="$work/other.md" EXPECT=none pub handoff implement stop > /dev/null
+hsrc=$(GH_MOCK_LOGIN=alice src_of handoff)
+GH_MOCK_LOGIN=alice EXPECT=$hsrc check "expect untrusted: handoff exits 8" 8 pub handoff implement stop
+has "expect untrusted: handoff tagged UNVERIFIED" "$work/err" "CONFLICT: UNVERIFIED"
+GH_MOCK_LOGIN=alice EXPECT=$hsrc check "expect untrusted: handoff with --take-over" 0 pub handoff implement stop --take-over
+
+# --- a journal take-over that loses its index edit, then changes (R3) -----------
+seed_ci_journal() { fresh "$1"; rm -rf "$work/scratch"/*
+  GH_MOCK_LOGIN=ci bash "$SCRIPT" journal open --repo "$R" --item 7 > "$work/o" 2>&1
+  jf=$(sed -nE 's/^JOURNAL .* path=([^ ]+) .*/\1/p' "$work/o")
+  printf '> **Status**: living\n\n### D-001 · by ci\n' > "$jf"
+  GH_MOCK_LOGIN=ci bash "$SCRIPT" journal sync --repo "$R" --item 7 "${JRUN[@]}" --on-fail stop > /dev/null 2>&1
+  rm -rf "$work/scratch"/*; }
+JRUN=(--phase implement --agent claude --model m --effort e)
+seed_ci_journal takeover-lost
+GH_MOCK_LOGIN=alice bash "$SCRIPT" journal open --repo "$R" --item 7 --take-over > "$work/o" 2>/dev/null
+jf=$(sed -nE 's/^JOURNAL .* path=([^ ]+) .*/\1/p' "$work/o")
+GH_MOCK_LOGIN=alice GH_MOCK_FAIL=issue-edit:1 check "take-over lost: the first sync loses its index edit" 5 bash "$SCRIPT" journal sync --repo "$R" --item 7 "${JRUN[@]}" --on-fail stop
+printf '\n### D-002 · alice\n' >> "$jf"
+GH_MOCK_LOGIN=alice check "take-over lost: the changed sync adopts its own artifact" 0 bash "$SCRIPT" journal sync --repo "$R" --item 7 "${JRUN[@]}" --on-fail stop
+eq "take-over lost: two artifacts, the second has two versions, indexed" "$(arts):$(vers 2):$(grep -c 'Journal record:\*\* artifact 2 · ' "$(D)/body.md")" 2:2:1
+
+# --- a journal that names another item can be taken over (R4) -------------------
+seed_ci_journal takeover-wrongitem
+sed 's/^- \*\*Item\*\*: #7$/- **Item**: #70/' "$(D)/artifacts/1/v1.md" > "$work/w.md"; GH_MOCK_LOGIN=ci gh issue artifact edit 7 1 -R "$R" --body-file "$work/w.md"
+GH_MOCK_LOGIN=alice check "wrong-item journal: plain open stops" 4 bash "$SCRIPT" journal open --repo "$R" --item 7
+has "wrong-item journal: names the take-over" "$work/err" "journal open --take-over"
+GH_MOCK_LOGIN=alice check "wrong-item journal: open --take-over" 0 bash "$SCRIPT" journal open --repo "$R" --item 7 --take-over
+has "wrong-item journal: nothing loaded" "$work/err" "nothing is loaded"
+has "wrong-item journal: state new" "$work/out" "JOURNAL state=new"
+jf=$(sed -nE 's/^JOURNAL .* path=([^ ]+) .*/\1/p' "$work/out")
+hasnt "wrong-item journal: no foreign notes" "$jf" "D-001 · by ci"
+printf '> **Status**: living\n\n### D-001 · alice\n' > "$jf"
+GH_MOCK_LOGIN=alice check "wrong-item journal: the sync publishes a new journal" 0 bash "$SCRIPT" journal sync --repo "$R" --item 7 "${JRUN[@]}" --on-fail stop
+GH_MOCK_LOGIN=alice check "wrong-item journal: read" 0 rd journal
+has "wrong-item journal: verified for this item" "$work/out" "author=alice editor=alice verified=yes"
+R=acme/widget
+rm -rf "$work/scratch"/*
+
+# --- every gate stop on a lookup prints a GATE line (N1) ------------------------
+fresh gate-lines
+pub validation PASS stop > /dev/null
+GH_MOCK_FAIL=artifact-view check "gate: an unreadable indexed artifact" 5 bash "$SCRIPT" gate --repo "$R" --item 7
+has "gate: GATE line on an unreadable artifact" "$work/out" "GATE result=stop reason=artifact-unreadable"
+cp "$(D)/body.md" "$work/gl.md"
+sed 's/^> \*\*Validation record:\*\* .*/> **Validation record:** bogus · x/' "$work/gl.md" > "$(D)/body.md"
+check "gate: a malformed index line" 5 bash "$SCRIPT" gate --repo "$R" --item 7
+has "gate: GATE line on a malformed index" "$work/out" "GATE result=stop reason=index-malformed"
+grep -v '^> \*\*Validation record:\*\* ' "$work/gl.md" > "$(D)/body.md"
+GH_MOCK_FAIL=artifact-list check "gate: artifacts cannot be listed" 5 bash "$SCRIPT" gate --repo "$R" --item 7
+has "gate: GATE line when artifacts cannot be listed" "$work/out" "GATE result=stop reason=artifacts-unlisted"
+
 fresh n2
 rm -rf "$work/scratch"/*
 vd=$(bash "$SCRIPT" draft --repo "$R" --item 7 --kind validation)

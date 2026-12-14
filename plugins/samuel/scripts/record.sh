@@ -284,10 +284,10 @@ resolve() {
   case "$word" in
     artifact)
       src_m=$(printf '%s' "$line" | awk '{print $2}')
-      printf '%s' "$src_m" | grep -Eq '^[1-9][0-9]*$' || die 5 "index line for $kind on #$item is malformed: $line"
+      printf '%s' "$src_m" | grep -Eq '^[1-9][0-9]*$' || idx_stop index-malformed "index line for $kind on #$item is malformed: $line"
       [ "$gh_low" = 0 ] || { [ "$mode" != gate ] || echo "GATE result=stop reason=gh-low item=#$item"; die 7 "gh $gh_ver is older than $MIN_GH and the $kind record of #$item is an artifact"; }
       gh issue artifact view "$item" "$src_m" -R "$repo" --json number,name,body,creator,updatedByActor,url,updatedAt \
-        > "$tmp/src.json" 2>"$tmp/err" || die 5 "reading indexed artifact $src_m on #$item failed: $(gherr)"
+        > "$tmp/src.json" 2>"$tmp/err" || idx_stop artifact-unreadable "reading indexed artifact $src_m on #$item failed: $(gherr)"
       jq -r .body "$tmp/src.json" > "$tmp/src.md"
       src_surface=artifact src_ref=$src_m
       src_time=$(jq -r '.updatedAt // ""' "$tmp/src.json")
@@ -304,7 +304,7 @@ resolve() {
       src_author=$(jq -r '.author.login // ""' "$tmp/src.json") src_editor=$src_author
       jq -e --argjson tr "$TRUSTED" "$COMMENT_TRUST" "$tmp/src.json" >/dev/null && trust_ok=1
       ;;
-    *) die 5 "index line for $kind on #$item is malformed: $line" ;;
+    *) idx_stop index-malformed "index line for $kind on #$item is malformed: $line" ;;
   esac
   set_meta
   [ "$trust_ok" = 1 ] && intact "$tmp/src.md" && src_verified=yes
@@ -357,7 +357,7 @@ resolve_all() {
   fi
   echo '[]' > "$tmp/named.json"
   if [ "$gh_low" = 0 ]; then
-    list_named || die 5 "listing the artifacts of #$item failed; a failed lookup is not absence: $(gherr)"
+    list_named || idx_stop artifacts-unlisted "listing the artifacts of #$item failed; a failed lookup is not absence: $(gherr)"
   elif [ "$np" = 0 ]; then
     echo "record: gh $gh_ver cannot list artifacts; reading the newest marked comment" >&2
   fi
@@ -496,10 +496,10 @@ if [ "$mode" = scratch ] || [ "$mode" = journal ]; then
     resolve_all
     : > "$tmp/pub.md"; pub_rev= pub_base=
     if [ "$src_surface" != none ]; then
-      [ "$src_item" = "#$item" ] || die 4 "WRONG_ITEM: the journal source names '${src_item:-nothing}', not #$item; scratch untouched"
+      [ "$src_item" = "#$item" ] || [ "$take_over" = 1 ] || die 4 "WRONG_ITEM: the journal source names '${src_item:-nothing}', not #$item; scratch untouched. Run journal open --take-over to start this item's journal anew; the old record stays as history"
       [ "$src_verified" != no ] || [ "$take_over" = 1 ] || die 4 "UNVERIFIED: the journal of #$item has no trusted author or no valid shape; scratch untouched. Run journal open --take-over: the next sync publishes a new journal record and the old one stays as history"
-      body_of "$tmp/src.md" > "$tmp/pub.md"
-      pub_rev=$src_rev pub_base=$src_base
+      # Another item's journal is never loaded: a take-over of it starts empty.
+      if [ "$src_item" = "#$item" ]; then body_of "$tmp/src.md" > "$tmp/pub.md"; pub_rev=$src_rev pub_base=$src_base; fi
     fi
     pub_id=$(identity)
   }
@@ -583,7 +583,8 @@ if [ "$mode" = scratch ] || [ "$mode" = journal ]; then
   if [ "$take_over" = 1 ]; then
     [ "$src_surface" != none ] && [ "$src_verified" = no ] \
       || die 2 "TAKE_OVER refused: the journal source of #$item is $pub_id (verified=$src_verified), not one this login cannot trust; there is nothing to recover. Run journal open without --take-over"
-    echo "record: TAKE_OVER kind=journal old=$src_surface:$src_ref author=${src_author:-unknown} editor=${src_editor:-unknown}: its body is loaded as the working copy; the next sync publishes it as $login's new record with status living, the old record stays as history, and no seal is inherited" >&2
+    if [ "$src_item" = "#$item" ]; then loaded="its body is loaded as the working copy"; else loaded="it names ${src_item:-no item}, so nothing is loaded and the working copy starts empty"; fi
+    echo "record: TAKE_OVER kind=journal old=$src_surface:$src_ref author=${src_author:-unknown} editor=${src_editor:-unknown}: $loaded; the next sync publishes it as $login's new record with status living, the old record stays as history, and no seal is inherited" >&2
     rm -f "$stf"
   fi
   anc=$(ancestry "$pub_rev" "$pub_base")
@@ -613,7 +614,7 @@ if [ "$mode" = scratch ] || [ "$mode" = journal ]; then
       rm -f "$jf"
     fi
     if [ "$pub_id" = none ]; then : > "$sf"; else cp "$tmp/pub.md" "$sf"; [ -f "$jf" ] || cp "$tmp/pub.md" "$jf"; fi
-    [ "$pub_id" != none ] || [ -s "$jf" ] || st=new
+    [ -s "$jf" ] || st=new
     save_state "$head_sha" "$pub_id" "${take_over#0}"
   fi
   echo "JOURNAL state=$st path=$jf head=$head_sha source=$pub_id surface=$src_surface status=${src_status:-none} ancestry=$anc${why:+ reason=$why}"
@@ -769,7 +770,7 @@ resolve
 # Optimistic conflict check against the source the writer last read.
 if [ -n "$expect" ]; then
   [ "$src_surface" = none ] || [ "$src_verified" != no ] || { [ "$take_over" = 1 ] && [ "$src_surface" != legacy ]; } \
-    || die 8 "CONFLICT: the $kind source of #$item is unverified; nothing was written, the draft stays in $body_file"
+    || die 8 "CONFLICT: UNVERIFIED: the $kind source of #$item ($(identity), author=${src_author:-unknown} editor=${src_editor:-unknown}) has an author or last editor this login cannot trust, or is not this item's record; nothing was written, the index is unchanged and the draft stays in $body_file. Publish the same record with the same --expect and --take-over to start a new $kind record and move the index there; the old one stays as history and no verdict is inherited"
   if [ "$(identity)" != "$expect" ]; then
     if [ "$src_verified" = yes ]; then
       [ "$src_surface" != artifact ] || ! same "$tmp/src.md" "$tmp/record.md" || done_record artifact "$src_ref" "$src_url" "$tmp/src.md"
@@ -822,11 +823,18 @@ if [ "$src_surface" = artifact ] && art_trusted; then
 elif [ "$src_surface" = artifact ]; then
   [ "$take_over" = 1 ] || die 8 "CONFLICT: UNVERIFIED: indexed artifact $src_m on #$item (author=${src_author:-unknown} editor=${src_editor:-unknown}) has an author or last editor this login cannot trust, or is not this item's record; nothing was written, the index is unchanged and the draft stays in $body_file. Editing it cannot change its creator. Publish the same record with --take-over to start a new $kind artifact from it and move the index there; artifact $src_m stays as history and no verdict is inherited"
   list_named || die 5 "pre-write failure: listing the artifacts of #$item failed, which --take-over needs ($(gherr)); nothing was written, the draft stays in $body_file"
-  # The rerun of a take-over whose index edit failed reuses its own artifact.
-  target=$(jq -r --argjson m "$src_m" --arg me "$login" --rawfile s "$tmp/record.md" "$WHO"'
-    [.[] | select(.number != $m and ((.creator | who) == $me)
-      and ((.body | gsub("\r"; "") | sub("\n+$"; "")) == ($s | sub("\n+$"; ""))))] | last // empty | .number' "$tmp/named.json")
-  if [ -n "$target" ]; then act=reuse; else act=create; fi
+  # The rerun of a take-over whose index edit failed adopts its own artifact
+  # (created and last edited by this login, marked, for this item): reused when
+  # it is exactly this record, else edited to it as a new version.
+  jq -c --argjson m "$src_m" --arg me "$login" --arg mk "$marker" --arg it "- **Item**: #$item" "$WHO"'
+    [.[] | select(.number != $m and ((.creator | who) == $me) and ((.updatedByActor | who) == $me)
+      and ((.body | gsub("\r"; "")) as $b | ($b | startswith($mk + "\n")) and ($b | split("\n\n")[0] | split("\n") | index($it))))] | last // empty' \
+    "$tmp/named.json" > "$tmp/own.json"
+  act=create
+  if [ -s "$tmp/own.json" ]; then
+    target=$(jq -r .number "$tmp/own.json"); jq -r .body "$tmp/own.json" > "$tmp/o.md"
+    if same "$tmp/o.md" "$tmp/record.md"; then act=reuse; else act=edit; cp "$tmp/o.md" "$tmp/src.md"; fi
+  fi
   echo "record: TAKE_OVER kind=$kind old=artifact:$src_m author=${src_author:-unknown} editor=${src_editor:-unknown}: the old $kind record stays as history, the index moves to $login's new artifact, and no verdict is inherited" >&2
 else
   # First publication: artifacts that cannot be listed are unsupported here.
