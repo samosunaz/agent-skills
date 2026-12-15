@@ -1,7 +1,7 @@
 ---
 name: plan
 description: Create a self-contained plan (human Brief + Executor Plan) through 5 interactive phases with forced human checkpoints. Writes to the GitHub Issue body. Use when planning a feature, refactor, or initiative before implementation.
-allowed-tools: Bash(gh *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(which *) Bash(printf *) Bash(awk *) Bash(test *) Read Write Edit Agent ExitPlanMode AskUserQuestion Skill
+allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(gh *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(which *) Bash(printf *) Bash(test *) Read Write Edit Agent ExitPlanMode AskUserQuestion Skill
 ---
 
 # Create Plan
@@ -18,12 +18,12 @@ allowed-tools: Bash(gh *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh
 
 ## Context
 
-- Repo: !`awk -v k=repo -v d=NO_REPO 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_REPO"`
-- Item: !`awk -v k=item -v d=NO_ITEM 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_ITEM"`
-- Feature: !`awk -v k=feature_slug -v d=NO_FEATURE 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_FEATURE"`
+- Pipeline: !`bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context 2>/dev/null || echo "NO_ITEM"`
 - Constitution: !`test -f CONSTITUTION.md && echo "present" || echo "none"`
 
-> **Tracker**: `../../reference/tracker.md`. Adapter: `../../reference/github-operations.md`. **Plan format**: `../../reference/plan-templates.md`. **Pipeline state**: `../../reference/task-context.md`. If the Issue has a `samuel:spec` record (`../../reference/process-records.md`), read the latest one first — its FR/SC gate this plan.
+> **Tracker**: `../../reference/tracker.md`. Adapter: `../../reference/github-operations.md`. **Plan format**: `../../reference/plan-templates.md`. **Pipeline state**: `../../reference/pipeline-context.md`. If the Issue has a `samuel:spec` record (`../../reference/process-records.md`), read the latest one first — its FR/SC gate this plan.
+
+Use the explicit Issue number when provided, otherwise Pipeline’s `item`. With `NO_ITEM`, resolve `repo` from `.claude/samuel.md` per `tracker.md`. Only create an Issue if none was identified.
 
 ## Phase 1: UNDERSTAND
 
@@ -77,22 +77,20 @@ Every issue body this skill writes, on create or rewrite, and every Issue commen
 
 **Write the TL;DR last** (four lines, top of the brief section — spec: adapter § TL;DR). It's a compression of the finished plan, so it can only be written once the plan exists. Its `Caveat:` line is where the plan's one real hazard surfaces — the breaking change, the still-open dependency, the decision that constrains siblings. If nothing qualifies, say `None`; inventing a hazard trains the reader to skip the line.
 
-1. If `Item` ≠ `NO_ITEM`: fetch the current body, preserve/refresh the `<!-- samuel:brief -->` section, fill the `<!-- samuel:plan -->` section. Write the composed body to a temp file (`Write`), then:
+1. If an item was identified: fetch the current body, refresh the `<!-- samuel:brief -->` section, preserving `spec_required` and record index lines, fill the `<!-- samuel:plan -->` section. Write the composed body to a temp file (`Write`), then:
    ```bash
    gh issue edit {item} -R {repo} --body-file /tmp/issue-{item}.md
    gh issue edit {item} -R {repo} --add-label pipeline:planned --remove-label pipeline:triage
    ```
-2. If `Item` = `NO_ITEM` (planning without a started item): create one —
+2. If no item was identified: create one —
    ```bash
    gh issue create -R {repo} --title "{type}: {summary}" --label "type:{t},priority:{p},pipeline:planned" --body-file /tmp/issue-new.md
    ```
-   then write the item's context file under the new number — `.claude/task-context/{N}.md` with `item: {N}` — and remove any placeholder file the session was using; the file name is the item, so a renumbered item is a renamed file.
+   Use the returned Issue number for the rest of this invocation.
 3. **Declare inter-issue edges**: for each sibling dependency identified in Phase 3, declare the native `blockedBy` edge — read-then-add, never blind-add (adapter § Issue dependencies). `/samuel:waves` computes execution order from this graph; a dependency that lives only in the plan's prose is invisible to it.
 
 > `--body` / `--body-file` replaces the WHOLE body — always include both marker sections.
 > Code cited anywhere in the body → **SHA permalink**, never plain `path:line` (adapter § Linking) — the Issue outlives file moves. Exception: the plan's `### Relevant code` stays plain relative paths (the drift check machine-reads them).
-
-Edit `.claude/task-context/{item}.md`: `phase: plan`, `last_updated: {today}`.
 
 **Checkpoint 4**: report the Issue URL and the label flip in one line and continue. The ROUTE question in Phase 5 is this phase's prompt: the write is verifiable from the URL and reversible with one more `gh issue edit`.
 
@@ -113,7 +111,7 @@ Edit `.claude/task-context/{item}.md`: `phase: plan`, `last_updated: {today}`.
    | An open decision remains | **Defer** and close the decision first; a plan with ambiguity can't be picked up unattended (Critical Rule 1). |
 
    Then route:
-   - **Now** → dispatch `/samuel:implement` in this same turn via the Skill tool (or `/samuel:analyze` first for multi-story / constitution-sensitive work). Don't restate the plan; implement's own phase gate is the next checkpoint.
+   - **Now** → if the branch does not resolve to this item, pick it up via `/samuel:start-task {item}` first. Then dispatch `/samuel:implement` in this same turn via the Skill tool (or `/samuel:analyze` first for multi-story / constitution-sensitive work). Don't restate the plan; implement's own phase gate is the next checkpoint.
    - **Defer** → the Executor Plan becomes the only carrier. Re-read it the way a cold agent would (the `plan-templates.md` litmus test) and patch whatever still lives only in this chat, then set `pipeline:ready` if it's unblocked — unblocked means a complete `blockedBy` list with no OPEN blocker (adapter § Issue dependencies), not an impression from the body — so autopilot can pick it up.
 
 ## Gotchas

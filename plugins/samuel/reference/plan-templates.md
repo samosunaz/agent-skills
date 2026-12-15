@@ -32,6 +32,8 @@ Each layer is written for a reader the next one down would starve. The plan is u
 **Depends on:** {#issue / task-id, or "none"}
 ```
 
+When a spec is required, include a standalone `spec_required: true` line in the Brief. The default is `false`. Preserve the line when rewriting the body.
+
 The TL;DR absorbed the old `**Goal:**` line — same job, done in a shape that can be scanned instead of read. Don't reintroduce `Goal:` alongside it; two statements of the same outcome drift apart and the reader stops trusting either.
 
 Acceptance Criteria are **outcomes** ("payment session expires after 10 min of inactivity"), not steps ("add a timer"). They become the PR's test plan and gate `/samuel:validate`. When an AC hides a stateful flow, its scenario decomposition (Given/When/Then) belongs in the Executor Plan's Validation → Manual, not here — the Brief stays one screen.

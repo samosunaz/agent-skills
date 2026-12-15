@@ -155,6 +155,8 @@ printf '%s\n' "{WORKTREE_PATH}" >> ~/.oh-my-zsh/cache/dotenv-disallowed.list
 orca worktree create --repo id:{ORCA_REPO_ID} --name issue-{N}-{slug} --issue {N} --no-parent --setup run --json
 ```
 
+Before launch, normalize the new branch to `{type}/{N}-{slug}` per `../../../reference/worktree-isolation.md` § 4. Run `record.sh context` in that worktree and verify it resolves item `{N}`. Keep the Orca card and session names unchanged.
+
 **2. Permission allowlist** — autonomous-run.md §2, written to **`.claude/settings.local.json`**, never `settings.json`: the tracked file would land in the worker's diff and ship inside its PR. `settings.local.json` is gitignored in most repos — confirm it, then verify `git status --porcelain` is still empty before launching. Author it with the **Write tool**; the auto-mode classifier denies permission config written through Bash.
 
 ```bash
@@ -198,7 +200,7 @@ orca orchestration check --wait --types worker_done,escalation,decision_gate --t
 **Claude-variant supervision.** These workers send no *orchestration* messages; each one sends one idle notice when its `claude -p` process ends (the P3 subscription). Arm **one** `Monitor` liveness tick for the wave, the one in `../../coordinate/references/dispatch-protocol.md` § C4 — Supervise, and let the notices arrive — never poll the logs.
 
 - **On a notice** → `orca terminal read --terminal {handle} --json` first. `claude` still running means the notice marked a turn boundary, not the exit (a P5 `[landed]` opened another turn): re-subscribe and keep the worker open. Back at a shell prompt ⇒ read the outcome once with the P3 `grep '"type":"result"' … | tail -n 1 | jq` line, keep its cost and turns for the P6 row, then the trust-but-verify PR check above. No `result` line ⇒ `aborted`. A worker that got a `[landed]` has one `result` line per turn: read them all (`grep '"type":"result"' … | jq -s 'map({subtype,total_cost_usd,num_turns})'`) and take the outcome from the worst subtype and the PR check, never from the last line.
-- **On each tick, for every open claude-variant worker with no notice since the previous tick** → `orca terminal read --terminal {handle} --json` and `git log --oneline -1 issue-{N}-{slug}`. A pane back at a shell prompt is an exit whether or not a notice came: handle it exactly as a notice (no `result` line ⇒ `aborted`, the tail quoted). Anything advancing keeps running.
+- **On each tick, for every open claude-variant worker with no notice since the previous tick** → `orca terminal read --terminal {handle} --json` and `git log --oneline -1 {type}/{N}-{slug}`. A pane back at a shell prompt is an exit whether or not a notice came: handle it exactly as a notice (no `result` line ⇒ `aborted`, the tail quoted). Anything advancing keeps running.
 
 The result line is the outcome claim, not the outcome: a `success` subtype still needs the trust-but-verify PR check above.
 

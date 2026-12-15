@@ -12,6 +12,7 @@
 #                            (subscription alt: set CLAUDE_CODE_OAUTH_TOKEN instead)
 #   GH_TOKEN               — uses the built-in ${{ github.token }}; no secret to create
 #
+# Provision the repo’s existing `.claude/samuel.md` after checkout (see automated-trigger.md).
 # If `.claude/samuel.md` sets `security_scan`, add that command to the `allow`
 # list below AND install the scanner in a step before the run — otherwise
 # /samuel:validate reports the scan as skipped and the gate passes without it.

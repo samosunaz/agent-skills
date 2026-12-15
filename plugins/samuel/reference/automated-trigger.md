@@ -16,7 +16,7 @@ A and B share **one** workflow file; switching is **only a `runs-on:` change** (
 
 ## A — GitHub Action on a hosted runner (the primary scaffold)
 
-The template is a complete, commented workflow. Walked through:
+Provision the repo’s existing `.claude/samuel.md` in the runner checkout before launch. Git does not copy ignored files. The `repo` field must match `GITHUB_REPOSITORY` so `record.sh context` can resolve the Issue after pickup.
 
 ### Triggers
 

@@ -2,7 +2,7 @@ node_modules/
 .DS_Store
 *.log
 
-# samuel pipeline local state (per-repo config + per-task context) — never versioned
+# Samuel repo config and local run data
 .claude/
 
 # plugin-eval run output (reports, per-run transcripts) — never versioned

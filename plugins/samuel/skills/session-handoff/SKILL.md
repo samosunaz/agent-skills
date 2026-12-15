@@ -1,7 +1,7 @@
 ---
 name: session-handoff
 description: Create or resume handoff records for context compaction between sessions. Use when context is large, switching sessions, or resuming previous work.
-allowed-tools: Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git status *) Bash(git merge-base *) Bash(git rev-parse *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" *) Bash(gh *) Bash(awk *) Bash(printf *) Read Write AskUserQuestion
+allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git status *) Bash(git merge-base *) Bash(git rev-parse *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" status *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" draft *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" journal *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" publish *) Bash(gh *) Bash(awk *) Bash(printf *) Read Write AskUserQuestion
 ---
 
 # Session Handoff
@@ -28,13 +28,10 @@ Create or resume handoffs for Frequent Intentional Compaction (FIC) — a `samue
 - Commits since main: !`git log --oneline origin/main..HEAD 2>/dev/null || echo "No commits"`
 - Files changed: !`git diff --stat origin/main..HEAD 2>/dev/null || echo ""`
 - Git status: !`git status --porcelain 2>/dev/null || echo ""`
-- Feature: !`awk -v k=feature_slug -v d=NO_FEATURE 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_FEATURE"`
-- Phase: !`awk -v k=phase -v d=NO_PHASE 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_PHASE"`
-- Repo: !`awk -v k=repo -v d=NO_REPO 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_REPO"`
-- Item: !`awk -v k=item -v d=NO_ITEM 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_ITEM"`
+- Pipeline: !`bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context 2>/dev/null || echo "NO_ITEM"`
 
 > **Tracker**: `../../reference/tracker.md`. **Records**: `../../reference/process-records.md` — the handoff persists as the `samuel:handoff` record on the item's Issue, written and read with `record.sh`.
-> **Pipeline state**: `../../reference/task-context.md`. Inside a flow feature, the handoff MUST capture the current `phase` and the status of every process record (spec, plan, journal, validation) with its URL, so a fresh session can resume from the exact pipeline point (`record.sh status` lists every source). Note the `samuel:journal` record's open questions and `living/sealed` status explicitly, and run `record.sh journal sync` first when scratch holds entries the record lacks.
+> **Pipeline state**: `../../reference/pipeline-context.md`. Inside a flow feature, the handoff MUST capture the current `phase` and the status of every process record (spec, plan, journal, validation) with its URL, so a fresh session can resume from the exact pipeline point (`record.sh status` lists every source). Note the `samuel:journal` record's open questions and `living/sealed` status explicitly, and run `record.sh journal sync` first when scratch holds entries the record lacks.
 
 ---
 
@@ -51,7 +48,7 @@ Create or resume handoffs for Frequent Intentional Compaction (FIC) — a `samue
 
 ### Identify current task
 
-If a task ID provided as parameter, use it. Otherwise, resolve the active item from `.claude/task-context/{item}.md` (`item`).
+Use the supplied item or Pipeline’s `item`. If the branch does not identify that item, resolve its repo via `tracker.md` and use its Issue and records per `pipeline-context.md`. Never substitute another branch’s phase.
 
 ### Categorize progress (from the Executor Plan's Steps)
 
@@ -76,7 +73,7 @@ For each completed task, extract:
 
 ### From plan document
 
-Load the Executor Plan section from the Issue body (`gh issue view {item} --json body`).
+Load the Executor Plan section from the Issue body (`gh issue view {item} -R {repo} --json body`).
 
 ### From git
 
@@ -84,7 +81,7 @@ Commits and file stats are available in Context above.
 
 ### From project stats
 
-Read the Acceptance Criteria checkboxes from the Issue body (`gh issue view {item} --json body`) for completion stats. Include in the handoff Progress Summary.
+Read the Acceptance Criteria checkboxes from the Issue body (`gh issue view {item} -R {repo} --json body`) for completion stats. Include in the handoff Progress Summary.
 
 ## Step 3: Create the handoff record
 
@@ -171,7 +168,7 @@ record.sh publish --repo [repo] --item [item] --kind handoff --status [phase] --
   --on-fail [comment|stop] --expect [source from the read above]
 ```
 
-Publishing needs the run's authority (`../../reference/process-records.md` § Authority to publish); without it keep the draft and report the record as unposted. Exit 8 means another session published a handoff after your read: read it, reconcile, and publish again. Exit 8 `CONFLICT: UNVERIFIED` instead means the indexed handoff has a creator or editor this login cannot trust: rerun the same publish (same `--expect`) with `--take-over` and announce it in one line (old creator, kept as history, nothing inherited), § Recovery. Any non-zero exit or an unposted draft is a failed handoff: say so, name the draft's path, and do not recommend a new session until it is published.
+If the phase is unknown, retain the draft and report the failed lookup. Never publish a guessed status. Publishing needs the run's authority (`../../reference/process-records.md` § Authority to publish); without it keep the draft and report the record as unposted. Exit 8 means another session published a handoff after your read: read it, reconcile, and publish again. Exit 8 `CONFLICT: UNVERIFIED` instead means the indexed handoff has a creator or editor this login cannot trust: rerun the same publish (same `--expect`) with `--take-over` and announce it in one line (old creator, kept as history, nothing inherited), § Recovery. Any non-zero exit or an unposted draft is a failed handoff: say so, name the draft's path, and do not recommend a new session until it is published.
 
 ## Step 5: Present to User
 
@@ -205,7 +202,7 @@ Read the item's handoff with `record.sh read --kind handoff` (`../../reference/p
 
 ### If no parameter:
 
-Use `Item` from Context. `NO_ITEM` → run the keyword search above without a keyword and present the list.
+Use Pipeline’s `item`. On `NO_ITEM`, resolve the repo via `tracker.md` and run the keyword search above without a keyword and present the list.
 
 ## Step 2: Verify Current State
 

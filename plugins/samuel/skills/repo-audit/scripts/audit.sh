@@ -60,7 +60,7 @@ fi
 
 # --- local hygiene ---------------------------------------------------------------
 if [ -f .gitignore ] && grep -q '^\.claude' .gitignore 2>/dev/null; then
-  pass "claude-gitignored" ".claude/ ignored (task-context/samuel.md never committed)"
+  pass "claude-gitignored" ".claude/ ignored (samuel.md never committed)"
 else
   gap "claude-gitignored" ".claude/ not in .gitignore — local pipeline state could land in a commit"
 fi

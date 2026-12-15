@@ -11,7 +11,7 @@ The target environment has `gh` authenticated but **no GitHub MCP server**. Do n
 The origin remote may be an SSH alias (e.g. `git@github.com-samosunaz:owner/repo.git`, not literal `github.com`). This **breaks naïve owner/repo detection** — never parse `git remote get-url`. Resolve the repo two ways, both explicit:
 
 1. **One-time setup (idiomatic):** `gh repo set-default owner/repo`. This writes an explicit resolution into git config and bypasses URL parsing, so subsequent `gh issue`/`gh pr` commands work **without `-R`** even behind the alias. Run it once per clone/worktree.
-2. **Per-command (belt-and-suspenders):** pass `-R owner/repo` on every **write** (`issue create/edit/comment`, `pr create`). The pipeline stores `repo: owner/name` in `.claude/task-context/{item}.md` frontmatter (set by `/samuel:start-task`); read it in the skill body and pass it as `-R`.
+2. **Per-command:** pass `-R owner/repo` on every **write** (`issue create/edit/comment`, `pr create`). Use the configured `repo` from `record.sh context` or, before pickup, `.claude/samuel.md`.
 
 > **Multi-account note.** `gh` may be authenticated as a personal identity (e.g. `samosunaz`) distinct from a work identity that has **no access** to the repo. Trust `gh auth status` + `gh repo view owner/repo`, not the git user.email. If `gh repo view owner/repo` fails with 404, it is an auth/account problem, not a missing repo.
 
@@ -117,7 +117,7 @@ Templates for both sections live in `reference/plan-templates.md`.
 
 ## Labels — the status & routing surface
 
-Labels carry coarse status (the fine-grained `phase` stays local in `task-context.md`). Namespaced to avoid clashing with the repo's own labels. Create them once per repo:
+Labels carry coarse status. `record.sh context` combines them with the Issue body and records to derive the phase. Namespaced to avoid clashing with the repo's own labels. Create them once per repo:
 
 ```bash
 gh label create "roadmap:now"          -R owner/repo -c 0E8A16 -d "Active bet — next to commit (discovery)" --force
@@ -235,7 +235,7 @@ Run:
 gh issue develop --list {N} -R {repo}
 ```
 
-Piped, the rows are `name<TAB>url` with no header. With no linked branch it prints nothing and exits 0. Keep a row only when `name` is non-empty and `url` ends with `/{repo}/tree/{name}`, comparing the `owner/name` part with the stored `repo` case-insensitively (GitHub returns the canonical casing). An empty name means the ref is gone (`ref` is nullable), so treat that row as stale. Use this read, because the conductor deny lists block `gh api *` (`plugins/samuel/skills/conductor/references/autonomous-run.md` § 2). A non-zero exit prints one line, `Linked-branch check failed: {first stderr line}. Continuing as a fresh pickup.`, and the pickup continues fresh.
+Piped, the rows are `name<TAB>url` with no header. With no linked branch it prints nothing and exits 0. Keep a row only when `name` matches `{type}/{N}-{slug}` for this exact Issue and `url` ends with `/{repo}/tree/{name}`, comparing the `owner/name` part with the stored `repo` case-insensitively (GitHub returns the canonical casing). An empty name means the ref is gone (`ref` is nullable), so treat that row as stale. Use this read, because the conductor deny lists block `gh api *` (`plugins/samuel/skills/conductor/references/autonomous-run.md` § 2). A non-zero exit prints one line, `Linked-branch check failed: {first stderr line}. Continuing as a fresh pickup.`, and the pickup continues fresh.
 
 ### Choose: name rules
 
@@ -273,7 +273,7 @@ After reusing a local branch and setting its upstream, compare it with `origin/{
 - Diverged: stop and report. Never reset.
 - Ahead or equal: keep it.
 
-`feature_slug` comes from the resumed branch name: the part after `{item}-` in `{type}/{item}-{slug}`. Only when the name has no such part is the slug derived from the title. The item's process records are already on the Issue (`process-records.md`), so a resume needs no files from the branch.
+Use `record.sh context` to recover the item and slug from the resumed branch. The Issue holds its process records (`process-records.md`).
 
 ### Link: create the remote branch through the issue
 
@@ -645,7 +645,7 @@ For one issue or PR body, read `repos/{owner}/{repo}/issues/{n}` and start the p
 
 _Add a line each time Claude trips on something._
 
-- **Never parse `git remote get-url`** for owner/repo — the SSH alias breaks it. Use `gh repo set-default` + explicit `-R`, or read `repo` from task-context.
+- **Never parse `git remote get-url`** for owner/repo. Use the configured `repo` from `.claude/samuel.md` with explicit `-R`.
 - `-R owner/repo` is mandatory on writes when a default isn't set; harmless when it is. When in doubt, pass it.
 - `gh issue edit --body` / `--body-file` **replaces the whole body**. Always include both marker sections — splicing one section means re-emitting the other unchanged.
 - `gh repo view owner/repo` 404 = wrong `gh` account or no access (multi-account setup), not a missing repo. Check `gh auth status`.

@@ -1,5 +1,5 @@
 {
-  "description": "Before every compaction, inject handoff rules into the summary plus the active branch and the item's task-context frontmatter (branch number, else the only file in .claude/task-context/, else the legacy .claude/task-context.md, else none). Fails open.",
+  "description": "Before compaction, inject handoff rules and record.sh context. Fall back to the branch alone outside the pipeline.",
   "hooks": {
     "PreCompact": [
       {

@@ -65,7 +65,8 @@ comments_json() { local d=$1 f out='[]'
   done; printf '%s' "$out"; }
 issue_json() { local n=$1 d; d=$(I "$n")
   jq -n --rawfile b "$d/body.md" --argjson c "$(comments_json "$d")" --arg n "$n" --arg r "${GH_MOCK_CANON:-$repo}" \
-    '{number: ($n | tonumber), title: "Fixture \($n)", state: "CLOSED", body: $b, comments: $c, url: "https://github.com/\($r)/issues/\($n)"}'; }
+    --arg state "${GH_MOCK_ISSUE_STATE:-CLOSED}" --arg label "${GH_MOCK_LABEL:-}" \
+    '{number: ($n | tonumber), title: "Fixture \($n)", state: $state, labels: [select($label != "") | {name: $label}], body: $b, comments: $c, url: "https://github.com/\($r)/issues/\($n)"}'; }
 case "${1-} ${2-}" in
   "version "*) fail_when version before
     printf 'gh version %s (2026-12-10)\n' "${GH_MOCK_VERSION:-2.107.0}" ;;
@@ -120,7 +121,7 @@ esac
 MOCK
 chmod +x "$work/bin/gh"
 export PATH="$work/bin:$PATH" GH_HOST=mock.invalid GH_CONFIG_DIR="$work/ghconfig" GH_TOKEN= GITHUB_TOKEN= SAMUEL_SCRATCH_ROOT="$work/scratch"
-unset GH_MOCK_FAIL GH_MOCK_LOGIN GH_MOCK_ASSOC GH_MOCK_VERSION GH_MOCK_NOART GH_MOCK_CANON GH_MOCK_DENY
+unset GH_MOCK_ISSUE_STATE GH_MOCK_LABEL GH_MOCK_FAIL GH_MOCK_LOGIN GH_MOCK_ASSOC GH_MOCK_VERSION GH_MOCK_NOART GH_MOCK_CANON GH_MOCK_DENY
 [ "$(command -v gh)" = "$work/bin/gh" ] || { echo "test-record: gh does not resolve to the fake"; exit 1; }
 # Inside a git hook GIT_DIR points at the repo being committed; never write there.
 unset $(git rev-parse --local-env-vars)
@@ -176,6 +177,80 @@ legacy() { # kind item sha status → a comment body as PR #130 wrote it
   printf '<!-- samuel:%s -->\n### %s record · #%s\n- **Item**: #%s\n- **Base**: `origin/main` @ `abc1234`\n- **Reviewed SHA**: `%s`\n- **Status**: %s\n\nLegacy body %s.\n\n<!-- samuel:run\nphase: validate\nagent: claude\nmodel: m\neffort: e\nsha: %s\n-->\n' \
     "$1" "$1" "$2" "$2" "$3" "$4" "$4" "${3:0:8}"
 }
+
+# --- branch and Issue context --------------------------------------------------
+fresh context
+export GH_MOCK_ISSUE_STATE=OPEN GH_MOCK_LABEL=pipeline:triage
+ctx() { bash "$SCRIPT" context; }
+mkdir .claude
+printf '%s\n' '---' 'repo: acme/widget   # the configured repo' '---' > .claude/samuel.md
+cd "$work/b"
+check "context: detached" 2 ctx
+g checkout -q -b release/v2
+check "context: incidental digits are not an item" 2 ctx
+has "context: explains branch format" "$work/err" '<prefix>/<N>-<slug>'
+[ ! -f "$GH_MOCK_STATE/calls.log" ] && ok "context: no gh without item" || bad "context: called gh without item"
+g checkout -q -b fix/7-parse-v2
+printf '%s\n' '## Brief' '<!-- samuel:plan -->' '## Executor Plan' '_Not planned yet — run /samuel:plan._' \
+  '<!-- samuel:run' 'phase: plan' '-->' > "$(D)/body.md"
+check "context: linked worktree uses repo config" 0 ctx
+eq "context: stub and defaults" "$(cat "$work/out")" 'item=7
+slug=parse-v2
+branch=fix/7-parse-v2
+repo=acme/widget
+phase=setup
+spec_required=false
+constitution=none'
+has "context: explicit target" "$GH_MOCK_STATE/calls.log" "issue view 7 -R acme/widget"
+mkdir .claude
+printf 'repo: local/override\n' > .claude/samuel.md
+touch CONSTITUTION.md
+GH_MOCK_FAIL=issue-view check "context: offline" 0 ctx
+eq "context: local values survive gh failure" "$(cat "$work/out")" 'item=7
+slug=parse-v2
+branch=fix/7-parse-v2
+repo=local/override
+phase=unknown
+spec_required=false
+constitution=CONSTITUTION.md'
+rm .claude/samuel.md CONSTITUTION.md
+rmdir .claude
+for label in planned ready; do
+  eq "context: pipeline:$label" "$(GH_MOCK_LABEL=pipeline:$label ctx | grep '^phase=')" phase=plan
+done
+export GH_MOCK_LABEL=pipeline:in-progress
+printf '## Brief\nspec_required: true\n' > "$(D)/body.md"
+check "context: pickup alone is not implementation" 0 ctx
+has "context: still setup" "$work/out" phase=setup
+has "context: explicit Brief hint" "$work/out" spec_required=true
+check "context: publish spec" 0 pub spec clarified stop
+eq "context: spec" "$(ctx | grep '^phase=')" phase=spec
+printf '\n<!-- samuel:plan -->\n## Executor Plan\nspec_required: false\n### Steps\n1. Parse.\n' >> "$(D)/body.md"
+check "context: plan after pickup" 0 ctx
+has "context: plan supersedes spec" "$work/out" phase=plan
+has "context: plan hint wins" "$work/out" spec_required=false
+check "context: publish living journal" 0 pub journal living stop
+eq "context: living" "$(ctx | grep '^phase=')" phase=implement
+check "context: seal journal" 0 pub journal sealed stop
+eq "context: seal alone still needs validation" "$(ctx | grep '^phase=')" phase=implement
+for verdict in FAIL 'PASS WITH NOTES' PASS; do
+  check "context: publish $verdict" 0 pub validation "$verdict" stop
+  want=validate
+  [ "$verdict" != FAIL ] || want=implement
+  eq "context: validation $verdict" "$(ctx | grep '^phase=')" "phase=$want"
+done
+eq "context: artifact failure" "$(GH_MOCK_FAIL=artifact-view ctx | grep '^phase=')" phase=unknown
+eq "context: blocked" "$(GH_MOCK_LABEL=pipeline:blocked ctx | grep '^phase=')" phase=unknown
+eq "context: in review" "$(GH_MOCK_LABEL=pipeline:in-review ctx | grep '^phase=')" phase=end
+eq "context: closed" "$(GH_MOCK_ISSUE_STATE=CLOSED ctx | grep '^phase=')" phase=end
+fresh contextcomment
+GH_MOCK_NOART=1 check "context: publish fallback" 0 pub validation PASS comment
+eq "context: indexed fallback" "$(ctx | grep '^phase=')" phase=validate
+unset GH_MOCK_ISSUE_STATE GH_MOCK_LABEL
+g checkout -q --detach HEAD
+cd "$work/a"
+rm .claude/samuel.md
+rmdir .claude
 
 # --- usage ----------------------------------------------------------------------
 fresh usage

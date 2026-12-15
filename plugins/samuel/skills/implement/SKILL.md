@@ -1,7 +1,7 @@
 ---
 name: implement
 description: Execute a self-contained Executor Plan step-by-step with human verification between phases, keeping a living Implementation Notes journal. Use when ready to implement a planned item.
-allowed-tools: Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git status *) Bash(git add *) Bash(git commit *) Bash(git rev-parse *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" journal *) Bash(gh *) Bash(awk *) Bash(test *) Read Edit Write Agent AskUserQuestion ListAgents SendMessage
+allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git status *) Bash(git add *) Bash(git commit *) Bash(git rev-parse *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" journal *) Bash(gh *) Bash(awk *) Bash(test *) Read Edit Write Agent AskUserQuestion ListAgents SendMessage
 ---
 
 # Implement Plan
@@ -15,19 +15,18 @@ Execute the **Executor Plan** for the active item, step by step, with human veri
 
 - Current branch: !`git branch --show-current 2>/dev/null || echo "NO_BRANCH"`
 - Autonomy: !`awk '/^autonomy:[ \t]*attended-auto[ \t]*(#.*)?$/{print"attended-auto";f=1;exit} /^autonomy:/{print"interactive";f=1;exit} END{if(!f)exit 1}' .claude/samuel.md 2>/dev/null || awk '/^autonomy:[ \t]*attended-auto[ \t]*(#.*)?$/{print"attended-auto";f=1;exit} /^autonomy:/{print"interactive";f=1;exit} END{if(!f)print"interactive"}' ~/.claude/samuel.md 2>/dev/null || echo "interactive"`
-- Repo: !`awk -v k=repo -v d=NO_REPO 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_REPO"`
-- Item: !`awk -v k=item -v d=NO_ITEM 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_ITEM"`
-- Feature: !`awk -v k=feature_slug -v d=NO_FEATURE 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_FEATURE"`
+- Pipeline: !`bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context 2>/dev/null || echo "NO_ITEM"`
 - Constitution: !`test -f CONSTITUTION.md && echo "present" || echo "none"`
 
-> **Tracker**: `../../reference/tracker.md`. **Adapter**: `../../reference/github-operations.md`. **Journal**: `../../reference/implementation-notes.md`. **Records**: `../../reference/process-records.md`. **State**: `../../reference/task-context.md`.
+> **Tracker**: `../../reference/tracker.md`. **Adapter**: `../../reference/github-operations.md`. **Journal**: `../../reference/implementation-notes.md`. **Records**: `../../reference/process-records.md`. **State**: `../../reference/pipeline-context.md`.
 
-## Step 0: Load the plan, open the journal, set phase
+Use Pipeline’s `item` and `repo`. On `NO_ITEM`, run `record.sh context` for the diagnostic and route missing pickup to `/samuel:start-task`. Stop on an item mismatch or `phase=unknown`.
+
+## Step 0: Load the plan and open the journal
 
 1. **Load the Executor Plan** for the item: `gh issue view {item} -R {repo} --json body,title` → parse the `<!-- samuel:plan -->` section (Steps, guardrails, validation, DoD) and the `<!-- samuel:brief -->` AC.
-2. **Set phase**: edit `.claude/task-context/{item}.md` → `phase: implement`, `last_updated: {today}`.
-3. **Read `CONSTITUTION.md`** if present — a MUST violation is a hard STOP (record a decision + `V-NNN`).
-4. **Open the journal** with `record.sh journal open` (`../../reference/process-records.md` § Journal and drafts); it prints the private `journal.md` path. `state=new` → `Write` the stub from `../../reference/implementation-notes.md` there. Any other state is a resume from the published `samuel:journal` record (a legacy comment included): report its `ancestry` and the commits since its `Reviewed SHA`. Exit 8 preserved unsynced notes: reconcile them into `journal.md` before going on. Exit 4 `UNVERIFIED` (a journal a login this run cannot trust wrote): rerun `journal open --take-over` at any autonomy level and announce it in one line from its `TAKE_OVER` line (who wrote it, kept as history, seal not inherited); the next sync publishes it as this login's record (`../../reference/process-records.md` § Recovery). Populate D/V/T/Q **proactively** as you work.
+2. **Read `CONSTITUTION.md`** if present — a MUST violation is a hard STOP (record a decision + `V-NNN`).
+3. **Open the journal** with `record.sh journal open` (`../../reference/process-records.md` § Journal and drafts); it prints the private `journal.md` path. `state=new` → `Write` the stub from `../../reference/implementation-notes.md` there. Any other state is a resume from the published `samuel:journal` record (a legacy comment included): report its `ancestry` and the commits since its `Reviewed SHA`. Exit 8 preserved unsynced notes: reconcile them into `journal.md` before going on. Exit 4 `UNVERIFIED` (a journal a login this run cannot trust wrote): rerun `journal open --take-over` at any autonomy level and announce it in one line from its `TAKE_OVER` line (who wrote it, kept as history, seal not inherited); the next sync publishes it as this login's record (`../../reference/process-records.md` § Recovery). Populate D/V/T/Q **proactively** as you work.
 
 ## Step 1: Present the execution plan
 

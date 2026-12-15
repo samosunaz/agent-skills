@@ -1,12 +1,12 @@
 ---
 name: start-task
-description: Pick a work item (GitHub Issue), create a branch, and inject task context. Use when a dev is ready to start implementing an item.
-allowed-tools: Bash(git branch *) Bash(git config *) Bash(git status *) Bash(git checkout *) Bash(git fetch *) Bash(git stash *) Bash(git rev-parse *) Bash(git worktree *) Bash(git merge *) Bash(git diff *) Bash(git log *) Bash(mkdir *) Bash(gh *) Bash(awk *) Bash(test *) Bash(printenv *) Bash(which *) Bash(orca repo *) Bash(orca worktree *) Bash(jq *) Read Write Edit EnterWorktree AskUserQuestion
+description: Pick a work item (GitHub Issue), create a branch, and resolve pipeline state. Use when a dev is ready to start implementing an item.
+allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git branch *) Bash(git config *) Bash(git status *) Bash(git checkout *) Bash(git fetch *) Bash(git stash *) Bash(git rev-parse *) Bash(git worktree *) Bash(git merge *) Bash(git diff *) Bash(git log *) Bash(mkdir *) Bash(gh *) Bash(awk *) Bash(test *) Bash(printenv *) Bash(which *) Bash(orca repo *) Bash(orca worktree *) Bash(jq *) Read Write Edit EnterWorktree AskUserQuestion
 ---
 
 # Start Task
 
-Pick a work item, prepare the dev environment (branch/worktree), and inject pipeline state. The step between picking work and planning/implementing it. The SoT is GitHub Issues (`reference/tracker.md`).
+Pick a work item, prepare the dev environment (branch/worktree), and resolve pipeline state. The step between picking work and planning/implementing it. The SoT is GitHub Issues (`reference/tracker.md`).
 
 > **Checkpoints:** ask with `AskUserQuestion` when the runtime exposes it; otherwise use the numbered-text fallback — `../../reference/interaction-tools.md`.
 > **Autonomy:** which gates below auto-advance, and what gets announced instead of asked — `../../reference/autonomy.md`. An **unattended** run — headless `claude -p`, CI, or `/samuel:conductor` — is `autonomous` and ignores the `Autonomy:` value in Context.
@@ -39,7 +39,7 @@ Pick a work item, prepare the dev environment (branch/worktree), and inject pipe
 - Orca CLI: !`which orca >/dev/null 2>&1 && echo "present" || echo "none"`
 
 > **Tracker**: `../../reference/tracker.md`. Adapter: `../../reference/github-operations.md`.
-> **Pipeline state**: this skill bootstraps `.claude/task-context/{item}.md` — see `../../reference/task-context.md`.
+> **Pipeline state**: verify the new branch with `record.sh context` per `../../reference/pipeline-context.md`.
 
 ---
 
@@ -47,7 +47,7 @@ Pick a work item, prepare the dev environment (branch/worktree), and inject pipe
 
 If `Legacy tracker key` is anything other than `github` or `none`, STOP — pre-migration context; point at `reference/tracker.md` § Legacy contexts.
 
-Ensure `Repo` is known. If `NO_REPO` and no `gh default repo`, ask for `owner/name`, run `gh repo set-default owner/name`, and offer to write `.claude/samuel.md` (with `tracker: github` + `repo`) so future runs are deterministic. Verify access: `gh repo view owner/name`. One-time per repo: create the pipeline labels (see `github-operations.md` label block) if missing.
+Ensure `Repo` is known. If `NO_REPO`, check the primary checkout’s config for a linked worktree. Otherwise follow `tracker.md` § Repo config to configure `repo` before pickup. Never infer it from origin. Verify access: `gh repo view owner/name`. One-time per repo: create the pipeline labels (see `github-operations.md` label block) if missing.
 
 ## Step 1: IDENTIFY THE ITEM
 
@@ -70,13 +70,13 @@ If "Working tree" is non-empty: offer **1) stash** (`git stash push -m "auto-sta
 
 ### Resume check
 
-Before proposing a name, read the issue's linked branches: recipe and name rules in `../../reference/github-operations.md` § Linked branches. A chosen branch makes this pickup a **resume**: `{branch}` is that name from here on (task-context included), CONFIRM names it, the checkout and `feature_slug` come from `origin/{branch}` per that section, and § Link to the issue is skipped. A failed read prints one line and the pickup continues fresh.
+Before proposing a name, read the issue's linked branches: recipe and name rules in `../../reference/github-operations.md` § Linked branches. A chosen branch makes this pickup a **resume**: `{branch}` is that name from here on, CONFIRM names it, the checkout and `slug` come from `origin/{branch}` per that section, and § Link to the issue is skipped. A failed read prints one line and the pickup continues fresh.
 
 ### Branch / worktree
 
 Determine type from the item's `type:*` label or title (`feat`/`fix`/`refactor`/`perf`/`chore`/`docs`/`test`; default `feat`).
 
-Proposed branch: **`{type}/{item}-{slug}`** (e.g. `feat/42-menu-import`).
+Derive a kebab-case slug from the Issue title. Keep the number and shape on rename. Proposed branch: **`{type}/{item}-{slug}`** (e.g. `feat/42-menu-import`).
 
 ```
 Proposed branch: {branch}
@@ -121,44 +121,13 @@ Once the branch exists under its final name (after Orca's rename, after the `Ent
 
 Ensure pipeline + `roadmap:*` + `type:*`/`priority:*` + `promo:*` labels exist (idempotent `gh label create --force`, full block in `../../reference/github-operations.md` § Labels). Skip whatever already exists.
 
-## Step 4: INJECT CONTEXT
+## Step 4: RESOLVE CONTEXT
+
+Run `record.sh context` from the target checkout. Verify `item` and `repo` match the pickup. If resolution fails or the phase is `unknown` or `end`, report why and stop before changing labels.
 
 ### Spec requirement
 
-Ask once (default `false`): does this warrant a spec (WHAT/WHY before HOW)? Map to `spec_required: true|false`. (Autonomous bootstrap: respect a `spec_required` hint on the item; else `false`.) (attended-auto: same rule — honour a `spec_required` hint on the item, else `false`, announced in the setup summary. Nothing is lost by defaulting low: `/samuel:spec` runs standalone whenever the plan turns out to need it.)
-
-### Write `.claude/task-context/{item}.md`
-
-`mkdir -p .claude/task-context` first. A legacy `.claude/task-context.md` from an older plugin is migrated on sight — move it to `.claude/task-context/{its item}.md` and say so in one line — so the resolver never has to fall back to it again. Derive `feature_slug` (kebab-case from the item title). Process records go to the Issue, never to a feature dir (`../../reference/process-records.md`). Detect `CONSTITUTION.md` at repo root → that path, else `none`.
-
-```markdown
----
-tracker: github
-repo: {owner/name}
-item: {42}
-feature_slug: {slug}
-branch: {branch}
-phase: setup
-spec_required: {true|false}
-constitution: {CONSTITUTION.md | none}
-created: {today ISO}
-last_updated: {today ISO}
----
-
-# Task Context
-
-## Item
-- **Id**: {item}  ·  **Type**: {type}  ·  **Priority**: {priority}
-- **Title**: {title}
-
-## Brief
-{TL;DR / Scope / Acceptance Criteria from the item}
-
-## Plan
-{"Planned — see the Issue's Executor Plan section" OR "Not planned yet — run /samuel:plan"}
-```
-
-Create `.claude/` first if missing. The frontmatter MUST be at the very top — pipeline skills read it.
+For a fresh setup, ask once whether to run `/samuel:spec` before planning. Default to the Issue’s `spec_required` value, or `false` if absent. (Autonomous bootstrap: follow the Issue.) (attended-auto: announce that value.) Honor an explicit choice for this invocation. Preserve the hint when rewriting the Brief.
 
 ### Mark in-progress
 
@@ -168,12 +137,12 @@ Create `.claude/` first if missing. The frontmatter MUST be at the very top — 
 
 ```
 Item ready: #{item} — {title}
-Branch: {branch}   ·   Feature: {slug}   ·   Phase: setup   ·   spec_required: {bool}   ·   Linked: {yes | resumed | no — reason}
-Context: .claude/task-context/{item}.md
+Branch: {branch}   ·   Feature: {slug}   ·   Phase: {phase}   ·   spec_required: {bool}   ·   Linked: {yes | resumed | no — reason}
 
 Next:
-{if not planned:}  /samuel:plan          — write the Brief + Executor Plan
-{if spec_required:} /samuel:spec          — capture WHAT/WHY first
+{if phase=setup and spec chosen:} /samuel:spec
+{if phase=spec or setup without a spec:} /samuel:plan
+{otherwise:} resume per the conductor phase map
 - Autonomous run (worktree): /samuel:conductor
 ```
 
@@ -181,7 +150,6 @@ Next:
 
 - **Clean starts.** Always start from a clean working tree. Stash or commit first.
 - **Branch naming.** `{type}/{item}-{slug}`, consistently.
-- **Context injection.** Always write `.claude/task-context/{item}.md` — it's the handoff to future/headless sessions.
 - **Status tracking.** Mark in-progress immediately so the tracker reflects reality.
 
 ## Gotchas
@@ -189,8 +157,6 @@ Next:
 _Add a line each time Claude trips on something._
 
 - Never parse the origin remote for owner/repo (SSH alias breaks it) — use the stored `repo` + `gh repo set-default`.
-- `.claude/` and `.claude/task-context/` may not exist — `mkdir -p` before writing `{item}.md` or `samuel.md`.
-- One file per item, named by the issue number, is what lets several sessions share a checkout; never write a checkout-level `.claude/task-context.md` again, even as a pointer.
 - Worktree mode changes the CWD — remind the user to open a new session at the worktree path. Autonomous runs REQUIRE worktree isolation.
 - **`git branch -m {name}` renames the CALLER, not the new worktree** — `orca worktree create` does not move the session, so the one-argument form retargets whatever the calling checkout has out, and succeeds silently because the wanted name is free. A pickup from a main checkout renames `main` and reports success. Always the two-argument form.
 - **Orca renames the branch it creates** — it prefixes the `gitUsername` recorded on the repo (`orca repo list`) and collapses `/` to `-`. Read the real branch from the `--json` `result.worktree.branch`; reconstructing the rule breaks the next time the setting differs.
