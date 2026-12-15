@@ -31,7 +31,7 @@ Use the explicit Issue number when provided, otherwise Pipeline’s `item`. With
 
 **Goal**: complete context, no assumptions.
 
-1. Read all referenced files/items in main context. If the item already has a **Brief** (created at triage), read it. If the Issue has a `samuel:spec` record, read it FIRST (`record.sh read --kind spec`, `../../reference/process-records.md` § Commands). If `Constitution: present`, read `CONSTITUTION.md` and add a Constitution Check to Phase 2. Read the Issue's **comments** too (`gh issue view {item} -R {repo} --json body,comments`): `**Decision` records and `**Upstream decision` impact notices are standing constraints on the design — fold them in before choosing an approach. If the Issue has a parent (GraphQL `parent` — recipe: adapter § Blast radius), skim it and any ADR it references.
+1. Read all referenced files/items in main context. If the item already has a **Brief** (created at triage), read it. If the Issue has a `samuel:spec` record, read it FIRST (`record.sh read --kind spec`, `../../reference/process-records.md` § Commands). If `Constitution: present`, read `CONSTITUTION.md` and add a Constitution Check to Phase 2. Read the body, **comments** and parent together (`gh issue view {item} -R {repo} --json body,comments,parent`). `**Decision` records and `**Upstream decision` impact notices are standing constraints on the design — fold them in before choosing an approach. If `parent` is present, follow `parent.url` and skim any ADR it references (adapter § Blast radius).
 2. Spawn the sub-agents the item needs, in a **single message**:
 
    | `subagent_type` | Purpose |

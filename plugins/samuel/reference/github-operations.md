@@ -399,21 +399,20 @@ Number sequentially (`0001-…`); the `docs/decisions/` directory is the index (
 
 ## Blast radius — propagating decisions across issues
 
-A recorded decision sometimes constrains work **outside its own Issue**: sibling sub-issues under the same parent, or issues whose Brief declares `Depends on:` the current one. Comments and journal records are per-issue surfaces — without an explicit push, the affected issues execute plans the decision just invalidated. `/samuel:implement`'s blast-radius step (e.1) owns the push; these are its recipes.
+A recorded decision sometimes constrains work **outside its own Issue**: sibling sub-issues under the same parent, issues this one blocks, or issues whose Brief declares `Depends on:` the current one. Comments and journal records are per-issue surfaces — without an explicit push, the affected issues execute plans the decision just invalidated. `/samuel:implement`'s blast-radius step (e.1) owns the push; these are its recipes.
 
 ### Discover the affected set
 
 ```bash
-# parent (is this a sub-issue?) — GraphQL only; REST doesn't surface it
-gh api graphql -f query='query { repository(owner: "{owner}", name: "{name}") {
-  issue(number: {N}) { parent { number title state } } } }'
-
-# siblings — open children of that parent, minus self
-gh api "repos/{owner}/{repo}/issues/{parent}/sub_issues" --jq '.[] | select(.state == "open") | {number, title}'
-
-# dependents — issues declaring a dependency on this one (text search — confirm each hit's Depends-on line before trusting it)
-gh issue list -R {owner}/{repo} --state open --search '"Depends on: #{N}" in:body' --json number,title,labels
+# Read the parent and native dependents together.
+gh issue view {N} -R {owner}/{repo} --json url,parent,blocking
+# If parent is present, use its URL even when it lives in another repository.
+gh issue view {parent.url} --json subIssues
+# Verify the Depends on line in each text match.
+gh issue list -R {owner}/{repo} --state open --search '"Depends on: #{N}" in:body' --json url,title
 ```
+
+Compare each connection's `nodes` count with `totalCount` before filtering. For a short list, page through `gh api --paginate repos/{owner}/{repo}/issues/{N}/dependencies/blocking` or `gh api --paginate repos/{parent-owner}/{parent-repo}/issues/{parent}/sub_issues`. Report any remaining gap. Keep open issues, exclude self and deduplicate by case-insensitive web URL (`url` in gh, `html_url` in REST). Use that URL for reads and approved writes.
 
 ### Assess, then post — one comment per affected issue
 
@@ -428,7 +427,7 @@ Read each candidate's Brief + Executor Plan and classify: **unaffected** (report
 Re-plan before pickup: `/samuel:plan {this issue}`.
 ```
 
-(The `#{A}` reference is deliberate — it plants a backlink on the deciding issue's timeline, so the propagation is navigable from both ends.)
+For a cross-repo target, qualify `#{A}` as `owner/repo#{A}` in the comment and the duplicate check so the backlink reaches the deciding issue.
 
 Label rules, by the affected issue's state:
 
@@ -495,12 +494,12 @@ EOF
 
 ### Attaching captures
 
-A capture a human judges (a before/after of a visual change, a UI state, an error screen) goes **onto the GitHub surface**, never as a local path in a report. `gh` ≥ 2.99 uploads images and video with `--attach '<file>#<alt text>'` on `issue create|edit|comment` and `pr create|edit|comment` (push access required, up to 50 files per command). Check it first: `gh pr comment --help | grep -q -- --attach` fails on an older `gh`. Upgrade it (`brew upgrade gh`) instead of falling back to local paths.
+Attach only captures cleared for the surface the user authorized. `gh` ≥ 2.99 accepts up to 50 images or videos on `issue create|edit|comment` and `pr create|edit|comment` with push access. Check the intended command's `--help` for `--attach`. If absent, report the missing uploads without publishing local paths. Keep the body and captures together in private scratch and run there so relative paths resolve consistently.
 
 ```bash
 # The body references the file by its local path; gh rewrites it to the uploaded asset URL.
 gh pr create -R owner/repo --base main --head {branch} --title "…" \
-  --body-file /tmp/pr-body.md \
+  --body-file pr-body.md \
   --attach './before.png#Hero before: grey placeholder plate' \
   --attach './after.png#Hero after: image-free mode'
 ```
@@ -508,12 +507,52 @@ gh pr create -R owner/repo --base main --head {branch} --title "…" \
 - **Reference, then attach.** Write `![alt](./before.png)` where the capture belongs in the body. `gh` rewrites that path to the uploaded URL and keeps the Markdown and alt text. An attached file the body does not reference is appended at the end, away from the text that explains it.
 - **Alt text says what the reader should see**, not the file name: the file name is the fallback, and `before.png` tells a reader nothing.
 - **Images and video only.** A log or a JSON report is not a capture. Quote it in a fenced block or leave it to the commit.
-- The same file cannot be attached twice in one command. A video renders as a player only when it sits alone in its paragraph.
+- The same file cannot be attached twice in one command. Give a video its own paragraph and omit the alt suffix.
 - Only the **body's** local path is rewritten. A capture referenced in a `samuel:run` block or a comment you compose later needs its own `--attach` on that command.
 - **`--draft`** for unattended runs: the agent opens the PR, CI runs, the human reviews → marks ready → merges. Interactive runs may open ready-for-review directly.
 - **Title** = valid conventional commit (matches commitlint if present). **No AI attribution**, ever.
 - **Body** opens with the TL;DR block (§ TL;DR) — English, four lines, written last. `## Summary` is the agent-facing layer underneath it, not a substitute: a summary explains the change, the TL;DR decides whether it gets read.
 - After creating: `gh issue edit N --add-label "pipeline:in-review" --remove-label "pipeline:in-progress"`.
+
+### Recover partial uploads
+
+**Never repeat the create or post a replacement comment.** Even a nonzero exit can return the written item's URL. If the response was lost, locate the original by branch, issue title or comment ID. Stop and report uncertainty if you cannot identify it uniquely.
+
+1. Read the **current** body into `current.md` in scratch. For a PR or issue use `gh pr view {url} --json body --template '{{.body}}'` or its `gh issue view` equivalent. For a conversation comment use the numeric ID from `#issuecomment-{id}`. Stop on a failed read.
+2. Check the original authorized file list against the exact Markdown destinations still pending. This example checks two captures on a comment.
+
+```bash
+gh api repos/{owner}/{repo}/issues/comments/{id} --template '{{.body}}' > current.md &&
+jq -Rs --argjson files '["./captura-1.png","./captura-2.png"]' '. as $body | [$files[] | . as $file | select($body | contains("(" + $file + ")"))]' current.md
+```
+
+3. Confirm each match is still a capture in the body and was among the failed uploads. Ignore examples, unrelated links and uploaded URLs. For `[]` make no edit. If only `./captura-2.png` remains, choose **one** matching edit from the same directory.
+   - **PR or issue** — `gh pr edit {url} --attach ./captura-2.png` or `gh issue edit {url} --attach ./captura-2.png`. Omit body flags.
+   - **Conversation comment** — verify the last comment by the active login on that item still has the original ID and unchanged body. Only then run `gh issue comment {N} -R {owner}/{repo} --edit-last --body-file current.md --attach ./captura-2.png` (use `gh pr comment` for a PR). Never pass `--create-if-none`. Stop if the target is uncertain.
+4. Edits replace the whole body and can race another writer. If it changes, recompute from the fresh body before editing. Re-read the same ID after the edit, even on error. Verify the pending list is empty and only the intended paths became asset URLs. Report any discrepancy or missing upload.
+
+## Wait on a pull request
+
+Detect Event Streams **once per session** on first use for the active account on `github.com`. Reuse the result across passes and listener cycles for that account. The local command check alone cannot establish account access.
+
+```bash
+gh event listen --help >/dev/null 2>&1 && gh event subscription list >/dev/null 2>&1 && echo events || echo unavailable
+```
+
+On other hosts or `unavailable`, skip the watch and report why. For an authorized watch, **listen before reading**. Start this in the background, shortening the timeout to the remaining watch budget if necessary.
+
+```bash
+gh event listen --resource {pr_url} --event com.github.pull_request.review.submitted.v1,com.github.pull_request.state.changed.v1,com.github.pull_request.merge_conflict.v1,com.github.pull_request.check_suite.status.changed.v1 --timeout 30m
+```
+
+As soon as stderr reports `Listening for events.`, read current state. Repeat on every reattach and every exit. Events before attachment or during a disconnect are lost, duplicates can arrive, and one suite cannot establish CI status. Decide from these reads, including submitted review IDs for `/samuel:address-pr-comments` Step 10.
+
+```bash
+gh pr view {number} -R {owner}/{repo} --json state,reviewDecision,mergeable,headRefOid,statusCheckRollup
+gh api --paginate "repos/{owner}/{repo}/pulls/{number}/reviews?per_page=100" --jq '.[] | select(.state != "PENDING") | .id'
+```
+
+Exit 0 means an event and 8 means timeout. On any other exit or a failed state read, stop and report the error. Stop the listener when the wait ends or a new pass starts.
 
 ## Enumeration IDs — `#` is for GitHub artifacts only
 
@@ -656,4 +695,4 @@ For one issue or PR body, read `repos/{owner}/{repo}/issues/{n}` and start the p
 - **Blast-radius comments are outward-facing writes** — human-approved, idempotent (list the target's comments first; skip when an `Upstream decision` for the same decision already exists), and never posted by an unattended run.
 - The TL;DR block relies on GitHub's hardbreak rendering, which is **on** for Issue/PR bodies and comments and **off** for committed `.md` files (§ TL;DR). Same text, two renderings — verify with `gh api /markdown -f mode=gfm` before assuming a multi-line block survives.
 - Issue and PR templates in `.github/` shape only the **web UI**; `gh issue create --body` / `gh pr create --body` ignore them entirely. A template can't break a skill, and a skill won't pick up a template's improvements — keep both in sync by hand.
-- **An issue's `parent` is GraphQL-only** — `gh issue view` and the REST issue payload don't surface it; sibling discovery goes parent-first (GraphQL `parent`, then REST `sub_issues` on the parent).
+- **Issue numbers are repository-local.** Follow `parent`, `subIssues`, `blockedBy` and `blocking` nodes by URL (§ Blast radius).

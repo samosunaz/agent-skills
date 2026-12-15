@@ -26,9 +26,9 @@ A recurring **discovery** session with a Product Owner's mindset: read where the
 - Repo: !`awk '/^repo:/{sub(/^[^:]*: */,"");sub(/[ \t]*#.*$/,"");print;f=1}END{if(!f)print"NO_REPO"}' .claude/samuel.md 2>/dev/null || echo "NO_REPO"`
 - Capability catalog: !`ls docs/product 2>/dev/null || echo "NO_CATALOG"`
 - Vision doc: !`test -f docs/vision.md && echo "docs/vision.md" || echo "none"`
-- Current roadmap (github): !`gh issue list --state open --label "roadmap:now" --label "roadmap:next" --label "roadmap:later" --json number,title,labels 2>/dev/null || echo "n/a"`
+- Current roadmap (github): !`gh issue list --state open --search "label:roadmap:now,roadmap:next,roadmap:later" --limit 100 --json number,title,labels --jq '[.[] | {number, title, labels: [.labels[].name]}]' 2>/dev/null || echo "n/a"`
 - Recently shipped (github): !`gh issue list --state closed -L 15 --json number,title,closedAt 2>/dev/null || echo "n/a"`
-- Open delivery work (github): !`gh issue list --state open --label "pipeline:triage" --label "pipeline:planned" --json number,title 2>/dev/null || echo "n/a"`
+- Open delivery work (github): !`gh issue list --state open --search "label:pipeline:triage,pipeline:planned" --limit 100 --json number,title 2>/dev/null || echo "n/a"`
 
 > **Tracker**: `../../reference/tracker.md`. Adapter: `../../reference/github-operations.md` (roadmap labels + issue ops). **Bet shape + lenses**: `../../reference/product-ownership.md`.
 
@@ -38,7 +38,7 @@ A recurring **discovery** session with a Product Owner's mindset: read where the
 
 1. **Capabilities** — read the dossier catalog (`docs/product/README.md` + each `<slug>/README.md`): what the product *does* today, each capability's status/maturity. This is the richest input.
 2. **Vision & front door** — `docs/vision.md` (if present) and the root `README.md`: what it's for, for whom.
-3. **Momentum** — recently shipped issues (closed) = direction & velocity; open `pipeline:*` = what's already committed (don't re-propose it); current `roadmap:*` = standing bets to revise, not duplicate.
+3. **Momentum** — recently shipped issues (closed) = direction & velocity; open `pipeline:*` = what's already committed (don't re-propose it); current `roadmap:*` = standing bets to revise, not duplicate. The adapter’s labels (§ Labels) are alternatives within each list. Retry unavailable or capped open lists before ruling out duplicates.
 4. **Constraints** — skim `docs/decisions/` (ADRs) for what's locked in.
 5. **Code gaps (optional)** — if the product state is unclear from docs, spawn `component-locator` / `pattern-scanner` (single message) to find half-built areas, TODOs, or obvious friction. Retrievers only; synthesis here.
 

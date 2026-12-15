@@ -15,16 +15,16 @@ Pull the next prioritized work item from GitHub Issues (the "ready list").
 
 - Current branch: !`git branch --show-current 2>/dev/null || echo "NO_BRANCH"`
 - Autonomy: !`awk '/^autonomy:[ \t]*attended-auto[ \t]*(#.*)?$/{print"attended-auto";f=1;exit} /^autonomy:/{print"interactive";f=1;exit} END{if(!f)exit 1}' .claude/samuel.md 2>/dev/null || awk '/^autonomy:[ \t]*attended-auto[ \t]*(#.*)?$/{print"attended-auto";f=1;exit} /^autonomy:/{print"interactive";f=1;exit} END{if(!f)print"interactive"}' ~/.claude/samuel.md 2>/dev/null || echo "interactive"`
-- Ready issues: !`gh issue list --state open --label "pipeline:ready" --json number,title,labels --jq 'sort_by(.number)' 2>/dev/null || echo "UNAVAILABLE"`
-- Planned issues: !`gh issue list --state open --label "pipeline:planned" --json number,title,labels 2>/dev/null || echo "UNAVAILABLE"`
-- In-progress issues: !`gh issue list --state open --label "pipeline:in-progress" --json number,title 2>/dev/null || echo "UNAVAILABLE"`
-- Roadmap now: !`gh issue list --state open --label "roadmap:now" --json number,title 2>/dev/null || echo "UNAVAILABLE"`
+- Ready issues: !`gh issue list --state open --label "pipeline:ready" --limit 100 --json number,title,labels,blockedBy --jq 'sort_by(.number)' 2>/dev/null || echo "UNAVAILABLE"`
+- Planned issues: !`gh issue list --state open --label "pipeline:planned" --limit 100 --json number,title,labels,blockedBy 2>/dev/null || echo "UNAVAILABLE"`
+- In-progress issues: !`gh issue list --state open --label "pipeline:in-progress" --limit 100 --json number,title 2>/dev/null || echo "UNAVAILABLE"`
+- Roadmap now: !`gh issue list --state open --label "roadmap:now" --limit 100 --json number,title 2>/dev/null || echo "UNAVAILABLE"`
 
 > **Tracker**: `../../reference/tracker.md`. Adapter: `../../reference/github-operations.md`.
 
 ## Process
 
-Treat `[]` as an empty result and `UNAVAILABLE` as unknown. Retry only the failed read without the stderr redirect or fallback. Verify the intended repository against `.claude/samuel.md` and use explicit `-R owner/name` if needed. Recommend changing the default only after confirming it is missing. If the queue is incomplete, report the missing list and cause if known. Do not infer a sole candidate or promote work from partial results.
+Treat `[]` as an empty result and `UNAVAILABLE` as unknown. Retry only the failed read without the stderr redirect or fallback. Verify the intended repository against `.claude/samuel.md` and use explicit `-R owner/name` if needed. Recommend changing the default only after confirming it is missing. If a list hits its limit, repeat with a higher limit before counting candidates. If the queue is incomplete, report the missing list and cause if known. Do not infer a sole candidate or promote work from partial results.
 
 ### 1) Check work in progress
 
@@ -73,7 +73,7 @@ Only a complete queue establishes a sole candidate. If only one is available, st
 
 - **No silent pick.** With more than one candidate, show the options at every level. With exactly one in a complete queue, `attended-auto` pulls it and says so (§ 2).
 - **Context awareness.** Show in-progress items before offering new ones.
-- **Dependency respect.** Never offer an item with an open dependency.
+- **Dependency respect.** Never offer an item with an open dependency. Check `blockedBy.nodes` for open blockers and the Brief for text-only `Depends on:` lines. If the node count differs from `blockedBy.totalCount`, follow the adapter's § Issue dependencies count check. Treat unresolved gaps as blocked and report them.
 - **Priority first.** High priority always on top.
 - **Run metadata.** An issue body this skill creates or expands carries a `samuel:run` block, `phase: next`, per [Run metadata](../../reference/github-operations.md#run-metadata--who-produced-this-artifact); an expansion replaces that phase's block in its place.
 
