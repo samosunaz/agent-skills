@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.5.0](https://github.com/samosunaz/agent-skills/compare/v5.4.0...v5.5.0) (2026-12-15)
+
+
+### 🚀 Features
+
+* **samuel:** recover uploads and reuse GitHub reads ([#136](https://github.com/samosunaz/agent-skills/issues/136)) ([b9395cb](https://github.com/samosunaz/agent-skills/commit/b9395cbcbaf55a00fa70a09f5263dcdd40210aee))
+
 ## [5.4.0](https://github.com/samosunaz/agent-skills/compare/v5.3.0...v5.4.0) (2026-12-15)
 
 
