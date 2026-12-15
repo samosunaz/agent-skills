@@ -65,7 +65,7 @@ The maker grades its own homework too kindly. After a green gate, spawn an **ind
 
 Select exactly one fresh independent reviewer and **wait** for its verdict on the frozen SHA. Recover the run profile on resume. Stop on an unknown or conflicting profile.
 
-- `codex-only`: read-only `gpt-6.2-astra` at `xhigh` per `../cascade/references/tier-briefs.md`. Include the body and tool limits of `../../agents/implementation-reviewer.md`.
+- `codex-only`: read-only `gpt-6.3-astra` at `xhigh` per `../cascade/references/tier-briefs.md`. Include the body and tool limits of `../../agents/implementation-reviewer.md`.
 - `antigravity-only`: launch `adversarial-reviewer` via `../../reference/antigravity-workers.md`, using the primary audit route. Ask for the review verdict below before the final native status. Record both verbatim in Independent Review. A missing native status or native `FAIL` is a red gate.
 - No profile: spawn `implementation-reviewer` once with its declared model and effort.
 

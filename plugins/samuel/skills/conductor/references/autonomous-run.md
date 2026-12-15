@@ -10,7 +10,7 @@ This recipe is the **manual** launch (you start `claude -p`). To have GitHub fir
 
 ## Live Codex review
 
-Start a dedicated `codex -m gpt-6.2-astra -c 'model_reasoning_effort="high"'` session inside the linked feature worktree. Ask it to run `/samuel:conductor 42 --profile codex-only`. Require a live operator, matching `record.sh context` output and the full safety gate before dispatch. Refuse unattended operation and `--ship` on this route. Claude settings files cannot enforce Codex permissions.
+Start a dedicated `codex -m gpt-6.3-astra -c 'model_reasoning_effort="high"'` session inside the linked feature worktree. Ask it to run `/samuel:conductor 42 --profile codex-only`. Require a live operator, matching `record.sh context` output and the full safety gate before dispatch. Refuse unattended operation and `--ship` on this route. Claude settings files cannot enforce Codex permissions.
 
 Use `../../cascade/references/tier-briefs.md` for verified workers and `../../../reference/model-routing.md` § Codex-only Cascade profile for role selection. Verify the active coordinator pair before starting. Follow the phase map in the coordinator. Read each skill and apply its contract directly, replacing delegated roles with verified local workers. Only implementation gets workspace writes. Require independent validation, stop at review and leave publication pending. Keep CONFIRM and **WAIT** gates. Stop on missing roles or enforcement. Skip the Claude launch recipes below.
 
