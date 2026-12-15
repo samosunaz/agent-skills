@@ -623,7 +623,7 @@ model: claude-opus-5-5
 effort: xhigh
 sha: f917ba48
 run: run_6876fb2702f7
-worker: audit codex gpt-6.2-astra xhigh
+worker: audit codex gpt-6.3-astra xhigh
 -->
 ```
 
@@ -641,7 +641,7 @@ worker: audit codex gpt-6.2-astra xhigh
 - **Codex** uses the rollout for the current `CODEX_THREAD_ID`. Verify that `session_meta.payload.id` equals that ID and extract only `model` and `effort` from the latest `turn_context.payload`.
 - **Antigravity** uses the effective model ID and effort reported for the current session or dispatch. Treat `pro`, `flash` and `inherit` as aliases. For named profiles verify each role before accepting work. The fallback below cannot satisfy this check.
 - **Workers** resolve from the worker's side, per field: the runtime's launch receipt (an Orca dispatch's `launch.effective`), then the runtime model ID and effort the worker states in its own report, then the exact values the launch passed (`--model` / `--effort`, an agent definition's `effort:`). A worker brief or agent definition whose output can reach GitHub asks the worker to report its runtime model ID, because Claude workers launch with an alias (`--model opus`, `model: opus` in a definition) and an alias never fills `model`.
-- **Fallback.** For each field without runtime evidence, use the exact effective value supplied for this launch, then `unknown` if unavailable. Use the exact runtime model ID. Launch aliases such as `opus` and engine-prefixed values such as `codex-gpt-6.2-astra` are invalid. Profiles, engine names, configured defaults, and other sessions cannot establish the value.
+- **Fallback.** For each field without runtime evidence, use the exact effective value supplied for this launch, then `unknown` if unavailable. Use the exact runtime model ID. Launch aliases such as `opus` and engine-prefixed values such as `codex-gpt-6.3-astra` are invalid. Profiles, engine names, configured defaults, and other sessions cannot establish the value.
 
 **Placement.** The block is appended as its **own separate block**, after any existing pass marker — it never replaces or merges into `<!-- samuel:review-pass … -->` or `<!-- samuel:address-pass -->`. Those markers are matched with `startswith` / `contains` on their exact prefix (§ Passes in `pr-self-audit/references/review-output.md`, § Pass markers in `address-pr-comments/references/pr-comment-resolution.md`); folding a multi-line block into either would silently break that match and reset every pass count back to 1.
 
