@@ -1,5 +1,25 @@
 # Changelog
 
+## [5.4.0](https://github.com/samosunaz/agent-skills/compare/v5.3.0...v5.4.0) (2026-12-15)
+
+
+### 🚀 Features
+
+* **samuel,shunt:** extend attended autonomy and support direct bounded reads ([#134](https://github.com/samosunaz/agent-skills/issues/134)) ([391f921](https://github.com/samosunaz/agent-skills/commit/391f921adfebeb1d281edcf9f8ad63046464e320))
+* **samuel,shunt:** subagent-aware shunt prompt and address-pr-comments --watch loop ([#127](https://github.com/samosunaz/agent-skills/issues/127)) ([c8f6648](https://github.com/samosunaz/agent-skills/commit/c8f664857e1405db64423fcc5e79d166f7210fd1))
+* **samuel:** keep process records as indexed issue artifacts ([#132](https://github.com/samosunaz/agent-skills/issues/132)) ([9ac5ca3](https://github.com/samosunaz/agent-skills/commit/9ac5ca370114e4d2c0f3d03b66b5649c7828d6e2))
+* **samuel:** keep process records on the issue ([#129](https://github.com/samosunaz/agent-skills/issues/129)) ([2daf9b6](https://github.com/samosunaz/agent-skills/commit/2daf9b697683abb6b234a465cd41e081ec0a33c8))
+
+
+### 🩹 Fixes
+
+* **samuel:** verify issue records without restricting documentation paths ([#130](https://github.com/samosunaz/agent-skills/issues/130)) ([9f3a87f](https://github.com/samosunaz/agent-skills/commit/9f3a87f36d22e796035a2b7dbd0f3649347a61f4))
+
+
+### ♻️ Refactoring
+
+* **samuel:** derive pipeline context from Git and the Issue ([#133](https://github.com/samosunaz/agent-skills/issues/133)) ([f1a51c9](https://github.com/samosunaz/agent-skills/commit/f1a51c92c466d90b114f8b4560d6fa7dace0022d))
+
 ## [5.3.0](https://github.com/samosunaz/agent-skills/compare/v5.2.1...v5.3.0) (2026-12-01)
 
 
