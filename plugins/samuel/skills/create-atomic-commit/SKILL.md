@@ -1,6 +1,6 @@
 ---
 name: create-atomic-commit
-description: Create git commits with user approval and no AI attribution. Reviews changes, plans atomic commits following conventional commits, and executes upon confirmation.
+description: "Prepare atomic conventional commits from local changes and commit only after approval. No AI attribution."
 allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git branch *) Bash(git status *) Bash(git diff *) Bash(git log *) Bash(git add *) Bash(git commit *) Bash(git checkout *) Bash(cat *) Bash(awk *) Read Glob AskUserQuestion
 ---
 
@@ -69,8 +69,7 @@ Next:
 Rules for pipeline body:
 - First line after blank: `#{item} | Phase N/M: <name>` — omit phase if unknown
 - `Decisions:` only if non-obvious choices were made. Omit for trivial commits.
-- `Next:` brief pointer to what follows. One or two lines maximum.
-- Total body under 10 lines. It's a mini-handoff, not a full handoff.
+- Keep `Next:` and the body concise within repository limits. Preserve any essential rationale or follow-up.
 - Trivial commits (typo, import cleanup): skip the enriched body even if pipeline mode is ON.
 
 ### 2) Present your plan to the user
@@ -105,8 +104,6 @@ Ask: **"I plan to create [N] commit(s) with these changes. Shall I proceed?"** *
 - Write commit messages as if the user wrote them
 
 ## Gotchas
-
-_Add a line each time Claude trips on something._
 
 - Commitlint config can live in `package.json` under `commitlint` key — not just dedicated files.
 - Hooks run by default when the repo declares one; `--no-verify` is for hook-less repos or an explicit request. A failing hook is output to show, not a reason to retry with `--no-verify`.

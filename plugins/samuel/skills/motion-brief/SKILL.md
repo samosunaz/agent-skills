@@ -1,6 +1,6 @@
 ---
 name: motion-brief
-description: Refine a natural-language description of a desired animation, transition, or motion effect — optionally with screenshots, diagrams, GIFs, or reference videos — into a precise, implementation-ready Motion Brief using canonical animation nomenclature. Use when the user describes motion loosely ("the cards should kind of cascade in", "make it feel bouncy like iOS"), shares a visual reference of an effect to reproduce, or asks to polish an animation idea into an agent-ready prompt.
+description: "Turn a rough animation idea, GIF or video reference into a precise motion brief for implementation."
 allowed-tools: Read Glob Grep Write AskUserQuestion
 ---
 
@@ -28,7 +28,7 @@ Read everything provided: text, screenshots (identify which elements move and th
 - **Trigger** — what starts it: load, enters viewport, click/tap, hover, scroll, drag, state change, route change.
 - **Cast** — what moves, what stays, and stacking (what passes over what).
 - **Choreography** — simultaneous vs staggered vs sequenced; what leads, what follows.
-- **Feel** — the user's adjectives ("bouncy", "calm", "snappy"). Adjectives never survive into the final brief.
+- **Feel** — preserve the intended experience in the user’s words.
 - **Purpose** — feedback, spatial orientation, hierarchy, or delight. Purpose sets the restraint level.
 
 ### 3) Name every effect
@@ -37,7 +37,7 @@ Load [references/vocabulary.md](references/vocabulary.md). Replace every vague p
 
 ### 4) Resolve feel into numbers
 
-Load [references/feel-to-parameters.md](references/feel-to-parameters.md). Every adjective becomes easing + duration (+ spring parameters where relevant). No "fast" or "smooth" in the output — only values.
+Use [references/feel-to-parameters.md](references/feel-to-parameters.md) for proposed easing, duration and spring values where applicable. Keep the perceptual goal in the agent prompt so a reviewer can judge the result independently of the numbers.
 
 ### 5) Fold in project constraints
 
@@ -51,6 +51,7 @@ Sensible default structure — adapt sections to the effect, keep the Agent prom
 # Motion Brief: <short name>
 
 **Purpose**: <why this motion exists — one line>
+**Perceptual goal**: <what the viewer should notice and how to judge it>
 **Trigger**: <what starts it>
 
 ## Cast
@@ -93,6 +94,7 @@ Key output lines:
 - **Reduced motion**: 150ms opacity fade, no translate.
 
 ## Agent prompt
+The sequence should feel alive and settle without repeated bouncing.
 Implement a load entrance for the four stat cards in dashboard-overview.tsx:
 staggered entrance in DOM order with a 60ms gap; each card fades in (opacity 0→1)
 and slides in from 16px below over 350ms with a slight overshoot settle

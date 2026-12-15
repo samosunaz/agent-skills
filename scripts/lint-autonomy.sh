@@ -18,19 +18,28 @@ else
 fi
 
 # G2 — every skill that reads the key also points at the spoke, and vice versa.
-targets="plugins/samuel/skills/implement/SKILL.md
+targets="plugins/samuel/skills/api-contract/SKILL.md
+plugins/samuel/skills/api-request/SKILL.md
+plugins/samuel/skills/coordinate/SKILL.md
+plugins/samuel/skills/feature-dossier/SKILL.md
+plugins/samuel/skills/iaas/SKILL.md
+plugins/samuel/skills/plan/SKILL.md
+plugins/samuel/skills/spec/SKILL.md
+plugins/samuel/skills/implement/SKILL.md
 plugins/samuel/skills/done/SKILL.md
 plugins/samuel/skills/next/SKILL.md
 plugins/samuel/skills/start-task/SKILL.md
 plugins/samuel/skills/session-handoff/SKILL.md
 plugins/samuel/skills/create-atomic-commit/SKILL.md
 plugins/samuel/skills/address-pr-comments/SKILL.md"
+target_count=$(printf '%s\n' "$targets" | wc -l | tr -d ' ')
 missing=0
 for f in $targets; do
+  grep -q '(attended-auto:' "$f" || { echo "G2 FAIL — no attended gate: $f"; missing=1; }
   grep -q '^- Autonomy: ' "$f" || { echo "G2 FAIL — no Autonomy context read: $f"; missing=1; }
   grep -q 'reference/autonomy.md' "$f" || { echo "G2 FAIL — no autonomy.md pointer: $f"; missing=1; }
 done
-[ "$missing" -eq 0 ] && echo "G2 PASS — 6/6 skills read the key" || fail=1
+[ "$missing" -eq 0 ] && echo "G2 PASS — $target_count/$target_count skills read the key" || fail=1
 
 # G2b — the shipped read lines are byte-identical to the one autonomy.md
 # documents. Without this the G4 probe below tests a private copy: a skill can
@@ -44,7 +53,7 @@ else
     [ "$(grep -h '^- Autonomy: !' "$f")" = "$canon" ] \
       || { echo "G2b FAIL — read line drifted from autonomy.md § Resolution: $f"; drift=1; }
   done
-  [ "$drift" -eq 0 ] && echo "G2b PASS — 6/6 read lines match the documented one" || fail=1
+  [ "$drift" -eq 0 ] && echo "G2b PASS — $target_count/$target_count read lines match the documented one" || fail=1
 fi
 
 # G2c — every skill states the unattended override next to its pointer. The read
@@ -60,7 +69,7 @@ for f in $targets; do
   grep -q 'claude -p' "$f" \
     || { echo "G2c FAIL — unattended clause names only the conductor: $f"; over=1; }
 done
-[ "$over" -eq 0 ] && echo "G2c PASS — 6/6 skills carry the unattended override" || fail=1
+[ "$over" -eq 0 ] && echo "G2c PASS — $target_count/$target_count skills carry the unattended override" || fail=1
 
 # G3 — the spoke exists.
 [ -f plugins/samuel/reference/autonomy.md ] \
@@ -68,7 +77,7 @@ done
   || { echo "G3 FAIL — plugins/samuel/reference/autonomy.md missing"; fail=1; }
 
 # G4 — the read chain resolves. The probe is EXTRACTED from the documented line
-# (G2b has just proved the five skills carry that same line), never retyped
+# (G2b has just proved the skills carry that same line), never retyped
 # here: a hand-copied probe verifies itself and passes while the shipped read
 # has lost its whitelist entirely.
 probe() {
@@ -120,16 +129,9 @@ marks=$(grep -rn '(Conductor: \|(Autonomous: \|(Autonomous bootstrap: ' --includ
 # clauses sit in the wrong files, which is how a table full of stale citations
 # once sailed through green.
 skill_file() {
-  case "$1" in
-    implement)       echo plugins/samuel/skills/implement/SKILL.md ;;
-    done)            echo plugins/samuel/skills/done/SKILL.md ;;
-    next)            echo plugins/samuel/skills/next/SKILL.md ;;
-    start-task)      echo plugins/samuel/skills/start-task/SKILL.md ;;
-    session-handoff) echo plugins/samuel/skills/session-handoff/SKILL.md ;;
-    create-atomic-commit) echo plugins/samuel/skills/create-atomic-commit/SKILL.md ;;
-    address-pr-comments)  echo plugins/samuel/skills/address-pr-comments/SKILL.md ;;
-    *)               echo "" ;;
-  esac
+  for path in $targets; do
+    if [ "$path" = "plugins/samuel/skills/$1/SKILL.md" ]; then printf '%s\n' "$path"; return; fi
+  done
 }
 promised=$(awk '/^## Which gates move/{s=1;next} /^## /{s=0} s && /^\| `/ && !/\*\*waits\*\*/ {gsub(/`/,"",$2); print $2}' \
              plugins/samuel/reference/autonomy.md | sort | uniq -c)

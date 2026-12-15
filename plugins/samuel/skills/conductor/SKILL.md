@@ -1,6 +1,6 @@
 ---
 name: conductor
-description: "Drive the pipeline unattended phase-by-phase. Can bootstrap from an item id, drive setup→…→validate, and (in --ship mode) open a draft PR. Can be fired automatically by GitHub (schedule / issue-labeled) — see reference/automated-trigger.md. Trigger on 'conductor', 'run pipeline', 'run the pipeline unattended', overnight/autonomous runs paired with /goal."
+description: "Drive the pipeline unattended from a work item through validation. Use --ship for a draft PR. Supports overnight runs."
 allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git branch *) Bash(git rev-parse *) Bash(git worktree *) Bash(git status *) Bash(git add *) Bash(git commit *) Bash(git push *) Bash(gh *) Bash(bun *) Bash(npm *) Bash(pnpm *) Bash(node *) Bash(grep *) Bash(wc *) Bash(xargs *) Bash(test *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" gate *) Bash(printenv *) Bash(date *) Bash(cat *) Bash(ls *) Read Edit Skill Agent PushNotification ListAgents SendMessage
 ---
 
@@ -20,8 +20,12 @@ Two autonomy ceilings:
 /samuel:conductor 42           — bootstrap from item 42 (runs /samuel:start-task), then drive
 /samuel:conductor --ship       — drive AND open a draft PR at the end
 /samuel:conductor 42 --ship    — full loop: item 42 → branch → implement → validate → draft PR
+/samuel:conductor 42 --profile codex-only        — live Codex review mode
+/samuel:conductor 42 --profile antigravity-only  — live Antigravity (Gemini 4) review mode
 /samuel:conductor status       — print phase + planned next step, then exit (no execution)
 ```
+
+With `--profile codex-only`, first read `references/autonomous-run.md` § Live Codex review. With `--profile antigravity-only`, first read `references/autonomous-run.md` § Live Antigravity review. Propagate the profile through validation and on resume. Preserve the safety gate and each phase's hard stops.
 
 ## Context
 
@@ -104,7 +108,7 @@ gh issue list --label conductor:log --state open --json number --jq '.[0].number
 
 This is the run's **narrative** half — the Reason, the assumptions taken, what the next human should look at. The mechanical rollup posted by the workflow (`assets/conductor.yml`, one table row per item) can't produce it, and the two are deliberately separate comments on the same issue. **Interactive runs don't post** — the report is already on screen. A hard abort (turn or budget cap killing the process) never reaches this step, so the log issue then carries only the mechanical rollup: lessons are best-effort by construction, the counters are not. Bootstrap of the label + issue is part of activation — `../../reference/automated-trigger.md` § Caps & run accounting.
 
-The narrative comment (and any Issue comment this run posts for a hard STOP or a recorded assumption) carries a `samuel:run` block — `phase: conductor`, `agent: claude`, `model`/`effort` from this run's own launch (or `unknown` when not observable), `run` = this run's id when one is tracked — per `../../reference/github-operations.md` § Run metadata.
+Stamp each authorized narrative, hard-stop or assumption comment with a `samuel:run` block containing `phase: conductor` and the actual posting engine, model, effort and run ID when tracked, per `../../reference/github-operations.md` § Run metadata.
 
 ## Guidelines
 
@@ -117,8 +121,6 @@ The narrative comment (and any Issue comment this run posts for a hard STOP or a
 6. **A message with no tool call ends the run.** `claude -p` exits 0 on it, so an unattended run looks finished while work is still owed. Four endings never happen here: a summary that announces the next step without taking it, an offer to continue, a list of decisions none of which blocks the rest, and a pause because a milestone felt like a good place to report. Put status notes in the same message as the next tool call; end the turn only on a Stop / Exit Report condition.
 
 ## Gotchas
-
-_Add a line each time Claude trips on something._
 
 - Refuse on a *local* `main`/non-worktree checkout — isolation is non-negotiable. The one exception is a CI runner (`GITHUB_ACTIONS=true` + non-main branch), which is equivalent isolation (`../../reference/automated-trigger.md`).
 - Review mode never pushes or opens PRs. Ship mode opens a **draft** PR only, never merges, never a ready PR.

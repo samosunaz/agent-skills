@@ -1,6 +1,6 @@
 ---
 name: polish
-description: "Run the whole simplification chain over a finished branch as ONE run — `/samuel:interrogate` (delete what should not exist) → the runtime's native `/simplify` (tidy what stays) → `/samuel:remove-slop` (strip the slop) — then re-run the project's real checks and report once. Takes several PRs as a blast, one worktree per run. Assumes the behaviour is already correct: it removes, it never fixes. Trigger on 'polish', 'simplify blast', 'run the simplification pass', 'remove-slop and simplify', 'tidy the branch before merge'."
+description: "Run the full simplification chain on finished branches or PRs, from interrogation to slop removal and checks. Preserve behavior."
 allowed-tools: Bash(git branch *) Bash(git diff *) Bash(git merge-base *) Bash(git status *) Bash(git log *) Bash(git add *) Bash(git commit *) Bash(git push *) Bash(git worktree *) Bash(gh *) Bash(orca *) Bash(head *) Bash(tail *) Bash(wc *) Bash(xargs *) Read Edit Write Grep Glob Skill Monitor AskUserQuestion
 ---
 
@@ -46,8 +46,6 @@ Three passes, one run, one report: `/samuel:interrogate` deletes what should not
 7. **BLAST MODE** — for several items: intersect the changed-file lists first and order the runs so two branches sharing a file never run concurrently — two writers tidying the same file produce conflicting cuts and a merge nobody can review. Overlapping pairs go serial in the order the human gave them; the rest may run up to `--parallel N`. One worktree per run, cut from the branch head, and check for a live run on that branch before dispatching. Close with ONE table: item · lines removed/added · which passes changed something · checks · pushed?
 
 ## Gotchas
-
-_Add a line each time Claude trips on something._
 
 - The owner re-typed "the same run, not two separate ones" across 21 sessions. Splitting the chain is not a smaller version of it: each half re-reads the whole diff and the second half re-litigates the first half's calls.
 - Native `/simplify` deadlocked twice waiting on reviewer sub-agents it had launched in the same turn, and the fix regressed once when the "end the turn after launching them" line was dropped from a dispatch. That line belongs in **every** dispatch, not just the first.

@@ -589,7 +589,7 @@ worker: audit codex gpt-6.2-astra xhigh
 ```
 
 - **`phase`** (required): one of `spec | plan | implement | audit | address | simplify | validate | done | conductor | waves | coordinate | cascade | kickoff | next | roadmap | premise | repo-audit | api-contract | api-request | tldr | biz-tldr | create-review-md | find-unknowns | session-handoff`. Extend only when a posting skill needs another value.
-- **`agent`** (required): `claude | codex | opencode` — the engine, not the harness.
+- **`agent`** (required): `claude | codex | opencode | antigravity`. Use the posting engine here and each worker’s own engine in its `worker:` line.
 - **`model`** and **`effort`** (required) follow the field resolution below.
 - **`sha`** (required): the short HEAD SHA at the moment of posting.
 - **`round`** (required only for `audit` / `address`): the pass number `P` — the same count as that surface's own `review-pass` / `address-pass` marker.
@@ -600,6 +600,7 @@ worker: audit codex gpt-6.2-astra xhigh
 
 - **Claude Code** uses the exact model ID from the session system prompt, including under `claude -p`. Effort comes from the launcher's effective value when supplied.
 - **Codex** uses the rollout for the current `CODEX_THREAD_ID`. Verify that `session_meta.payload.id` equals that ID and extract only `model` and `effort` from the latest `turn_context.payload`.
+- **Antigravity** uses the effective model ID and effort reported for the current session or dispatch. Treat `pro`, `flash` and `inherit` as aliases. For named profiles verify each role before accepting work. The fallback below cannot satisfy this check.
 - **Workers** resolve from the worker's side, per field: the runtime's launch receipt (an Orca dispatch's `launch.effective`), then the runtime model ID and effort the worker states in its own report, then the exact values the launch passed (`--model` / `--effort`, an agent definition's `effort:`). A worker brief or agent definition whose output can reach GitHub asks the worker to report its runtime model ID, because Claude workers launch with an alias (`--model opus`, `model: opus` in a definition) and an alias never fills `model`.
 - **Fallback.** For each field without runtime evidence, use the exact effective value supplied for this launch, then `unknown` if unavailable. Use the exact runtime model ID. Launch aliases such as `opus` and engine-prefixed values such as `codex-gpt-6.2-astra` are invalid. Profiles, engine names, configured defaults, and other sessions cannot establish the value.
 
@@ -642,8 +643,6 @@ For one issue or PR body, read `repos/{owner}/{repo}/issues/{n}` and start the p
 **Why**: it ties each artifact to every model that produced it, straight from GitHub — the SoT — so cost-per-accepted-change and model comparisons are readable without cross-referencing a separate log. Without `worker:` lines a PR whose code a delegated worker wrote is credited to the model that opened it. The `conductor:log` run reports already record cost/turns/tokens per run; this is the per-artifact complement.
 
 ## Gotchas
-
-_Add a line each time Claude trips on something._
 
 - **Never parse `git remote get-url`** for owner/repo. Use the configured `repo` from `.claude/samuel.md` with explicit `-R`.
 - `-R owner/repo` is mandatory on writes when a default isn't set; harmless when it is. When in doubt, pass it.

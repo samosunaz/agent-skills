@@ -1,6 +1,6 @@
 ---
 name: debrief
-description: "Report the outcome of work that already landed — what it achieved in the owner's terms, whether any of it is visible and where to look, what was measured, and what comes next in the epic. Reads merged PRs and their issues; writes nothing. Trigger on 'debrief', 'what did we gain with this wave', 'tldr of what we shipped', 'is there a visual change', 'what is next in this epic'."
+description: "Explain what merged PRs achieved, where users can see it and what's next in the epic. Read-only. “Qué logramos”."
 allowed-tools: Bash(gh *) Bash(git branch *) Bash(date *) Read
 ---
 
@@ -57,8 +57,6 @@ Decisions waiting on you
 The prose obeys `/samuel:tldr`. An empty section is one line, not a heading with an apology under it. When the change is structural — a pipeline, a data flow, a file layout — **one** small tree or Mermaid diagram (`/samuel:mermaid`) replaces the paragraph; never both. No restating the question, no closing summary.
 
 ## Gotchas
-
-_Add a line each time Claude trips on something._
 
 - **The three questions travel together.** Measured over 30 days: 41 of 109 sessions, 102 turns, always "what did we gain / is it visible / what's next". Answering one and waiting to be asked the other two is the failure this skill removes.
 - **"Visible" is the question a plain summary skips.** An internal refactor reported with enthusiasm reads as progress the owner then cannot find on screen. "Nothing visible" is a complete and correct answer — say it in those words when it is true.

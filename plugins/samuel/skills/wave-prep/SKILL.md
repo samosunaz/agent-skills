@@ -1,6 +1,6 @@
 ---
 name: wave-prep
-description: "Prepare the open backlog for a wave run: sweep pipeline issues, infer real inter-issue dependencies from their Executor Plans, declare the missing native blockedBy edges (human-approved), and hand the ready set to /samuel:waves. Trigger on 'wave prep', 'prepare waves', 'prepare the backlog for waves', 'backlog edges', 'which issues can run in parallel'."
+description: "Prepare the backlog for parallel work by inferring dependencies from issue plans. Add missing blockedBy links after approval."
 allowed-tools: Bash(gh *) Bash(jq *) Bash(awk *) Bash(grep *) Bash(date *) Read Skill AskUserQuestion
 ---
 
@@ -52,8 +52,6 @@ Launching this skill grants exactly one write: `blockedBy` edges the human appro
 6. **ROUTE** — same turn, context alive: offer dispatching `/samuel:waves <ready set>` now (answering "now" invokes the skill); list plan-missing issues as `/samuel:plan N` one-liners. If nothing is wave-ready, say so plainly — an empty set is a finding, not a failure.
 
 ## Gotchas
-
-_Add a line each time Claude trips on something._
 
 - File overlap is not a dependency — declaring edges from co-location serializes work that could run in parallel and pollutes the graph waves trusts. Soft conflicts are for the human's eyes.
 - GitHub does not reject dependency cycles — a cycle written here deadlocks waves' dispatch (no issue ever unblocks). Check the union graph at EDGE PLAN, before any write.

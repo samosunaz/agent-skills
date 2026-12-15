@@ -14,6 +14,8 @@ The middle level exists because a large share of interactive acks answer questio
 
 0. **The run is unattended** — `/samuel:conductor`, any headless `claude -p` + `/goal` invocation, or `GITHUB_ACTIONS=true` — → `autonomous`, unconditionally. The file key is ignored for the duration of the run, in either direction: it cannot grant the level and it cannot take it away. Two failures this closes. A conductor run that read `attended-auto` would inherit that level's *waits* — the dirty-tree gate below is marked `**waits**`, while the conductor's own clause stashes and records — and an unattended run that waits stalls until it times out. A headless run that stayed on `attended-auto` would be worse than either level: it announces to a chat with no reader, and the recording contract below then has it write **no** journal entry and **no** Issue comment, so the assumptions leave no trace at all. `autonomous`'s "always journal" column exists for exactly that reader-less case.
 
+If a client does not inject the Context command, read only the `autonomy` key with the same precedence and accepted values. Use `interactive` if the setting cannot be verified.
+
 For attended runs, an explicit instruction for this turn wins. Otherwise the default lives in `samuel.md`, resolved per-repo first, then globally, then defaulting off:
 
 1. `.claude/samuel.md` in the repo — per-repo override
@@ -32,12 +34,22 @@ The whitelist is enforced **in the read itself**, not in prose: the first patter
 
 ## Which gates move
 
-Only checkpoints whose default is genuinely obvious. Everything else keeps waiting at every level.
+Use the table below after resolving the level. Honor explicit pauses first. An approval covers only the same action, target and unchanged scope in this run. Resolve routine details from evidence and bundle remaining questions. A soft checkpoint does not grant permission to publish, launch paid work or expand scope.
 
 Cited by **section**, never by line: this table's own arrival shifted every line in the files it points at, and a stale citation in the one index that says where the gates live is worse than no index.
 
 | Skill | Gate | `attended-auto` |
 |---|---|---|
+| `api-contract` | § Step 4 — review and storage | deliver inline unless saving was explicitly authorized |
+| `api-request` | § Step 4 — review and storage | deliver inline unless saving was explicitly authorized |
+| `coordinate` | § Process — dispatch plan | announce and dispatch within the authorized scope |
+| `feature-dossier` | § Phase 1 — scope | draft for an unambiguous target |
+| `iaas` | § The round ceiling — CONFIRM | announce the derived ceiling after the barrier passes |
+| `plan` | § Checkpoint 1 — findings | continue with resolved scope |
+| `plan` | § Checkpoint 2 — design | choose an evidence-backed reversible design |
+| `plan` | § Checkpoint 3 — approval | finish a local draft or reuse explicit approval of unchanged steps, criteria and seams |
+| `plan` | § Phase 5 — route | follow the authorized route or finish a plan-only request |
+| `spec` | § Pre-checks — existing spec | iterate within the requested scope |
 | `implement` | § Step 1 — execute the plan | option 1, sequential |
 | `implement` | § Step 2 (g) — phase boundary | continue |
 | `implement` | § Step 2 (e) — plan-reality mismatch | **waits** — hard stop |
@@ -111,8 +123,6 @@ Before `attended-auto` existed, the third row named `/samuel:conductor` — a sk
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - `autonomous` is not a value the file may set. Only `/samuel:conductor` reaches that level, and only after its SAFETY GATE passes.
 - The level changes **which** branch of a checkpoint runs, never whether the checkpoint exists. Never delete a `**WAIT.**` block to implement a level — extend its parenthetical.
 - The chat line is not optional under `attended-auto`. A default taken silently is indistinguishable from a checkpoint that was never there, and the next reader has no way to tell which happened.
@@ -120,7 +130,7 @@ _Add a line each time Claude trips on something._
 - A skill that reads the key must also point here; the two go together and `scripts/lint-autonomy.sh` checks for both.
 - The gate table cites **sections, never lines**. Adding the two-line wiring block to a skill shifts every line below it, and this table is the only index of where the gates live — `lint-autonomy.sh` G6b rejects a `SKILL.md:NN` citation inside it.
 - A rule about accepted values belongs in the `awk`, not in a paragraph next to it. The resolved string is injected verbatim into `## Context` above parentheticals that branch on the literal word `Autonomous`; prose does not filter it.
-- Taking a gate default is **not** a `D-NNN`. Thirteen of the fifteen gates write nothing — journal only when the default resolved a real ambiguity (§ Recording contract), or the entries that matter drown in a log of the level working.
+- Journal a decision when the default resolves a genuine ambiguity. Routine continuation needs only the announcement.
 - An **unattended** run is `autonomous` regardless of what the file says (§ Resolution, step 0) — and that means any headless `claude -p`, not just `/samuel:conductor`. The failures it prevents are both silent: a run that inherits `attended-auto`'s **waits** stalls at a gate nobody will answer, and one that keeps announcing writes its assumptions to a chat with no reader and no journal.
 - A `**waits**` row must correspond to a real, marked stop in the skill — a `**WAIT**`, a `HARD STOP`, or a "forced checkpoint". A row asserting a guard that does not exist is worse than a missing row: it reads as a green tick to anyone auditing whether outward actions are gated.
 - **This level grants no push authority.** `done` § Step 2 is the last stop before § Step 3 runs `git push` and `gh pr create`, and § Step 3 has no gate of its own. Auto-advancing the DoD checkpoint deletes the only confirmation in front of publishing — which makes the hard-stop list false in the one place it matters most. It was wired that way for one round and reverted.

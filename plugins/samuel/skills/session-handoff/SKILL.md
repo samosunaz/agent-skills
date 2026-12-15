@@ -1,6 +1,6 @@
 ---
 name: session-handoff
-description: Create or resume handoff records for context compaction between sessions. Use when context is large, switching sessions, or resuming previous work.
+description: "Create or resume an Issue handoff record when compacting context or switching sessions."
 allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git status *) Bash(git merge-base *) Bash(git rev-parse *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" status *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" draft *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" journal *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" publish *) Bash(gh *) Bash(awk *) Bash(printf *) Read Write AskUserQuestion
 ---
 
@@ -206,7 +206,7 @@ Use Pipeline’s `item`. On `NO_ITEM`, resolve the repo via `tracker.md` and run
 
 ## Step 2: Verify Current State
 
-Don't assume the handoff state is current. Accept the record first (`../../reference/process-records.md` § Accept or reject): a non-zero read, another item, or `verified=no` stops the resume. Then run `record.sh journal open` in this checkout to load the published journal into its own scratch (exit 8 names what to reconcile; exit 4 `UNVERIFIED` → `journal open --take-over`, announced in one line, § Recovery), and use the read's `ancestry` plus "Commits since main", "Git status" and `git log --oneline {Reviewed SHA}..HEAD` to compare:
+Don't assume the handoff state is current. Accept the record first (`../../reference/process-records.md` § Accept or reject): a non-zero read, another item, or `verified=no` stops the resume. Then run `record.sh journal open` in this checkout to load the published journal into its own scratch (exit 8 names what to reconcile; exit 4 `UNVERIFIED` → `journal open --take-over`, announced in one line, § Recovery), check live Issue state with `gh issue view {item} -R {repo}`, and use the read's `ancestry` plus "Commits since main", "Git status" and `git log --oneline {Reviewed SHA}..HEAD` to compare. Flag discrepancies and unavailable evidence:
 - Are completed tasks still Done?
 - Did the current task status change?
 - Were there commits after the handoff?
@@ -277,15 +277,11 @@ Proceeding with current state.
 1. **Conciseness**: Include key information only. Reference files with `file:line`, not code blocks.
 2. **Actionability**: Clear resume instructions with specific task IDs and commands.
 3. **Context preservation**: Capture decisions, patterns, constraints, and blockers.
-4. **Verify before assuming**: Always check current task state, don't trust handoff blindly.
-5. **GitHub is the state surface**: items, decisions, progress and process records (journal, handoff) live in GitHub Issues, labels, and PRs. Scratch is a draft, never the state.
+4. **GitHub is the state surface**: items, decisions, progress and process records (journal, handoff) live in GitHub Issues, labels, and PRs. Scratch is a draft, never the state.
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
-- The handoff record must be self-contained — the resuming session has zero context from this one.
-- Always verify task state on resume — don't trust handoff blindly. Commits may have happened between sessions.
+- Handoff doc must be self-contained — the resuming session has zero context from this one.
 
 ## Pipeline Integration
 

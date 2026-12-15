@@ -1,6 +1,6 @@
 ---
 name: waves
-description: "Attended multi-issue coordinator: executes a set of pipeline:ready issues in parallel waves computed from GitHub's native blockedBy graph — one Orca worktree + worker per issue (Codex default, claude-conductor variant), draft PRs, human merge releases the next wave. Trigger on 'waves', 'launch waves', 'run the epic', 'run the epic in parallel', 'wave run'."
+description: "Run ready issues in parallel waves using GitHub dependencies and isolated Orca workers. Human merges unlock the next wave."
 allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(orca *) Bash(gh *) Bash(git fetch *) Bash(git branch *) Bash(git log *) Bash(git status *) Bash(jq *) Bash(sed *) Bash(tail *) Bash(head *) Bash(awk *) Bash(grep *) Bash(xargs *) Bash(test *) Bash(sleep *) Bash(date *) Bash(cat *) Bash(ls *) Read Edit Write Skill AskUserQuestion PushNotification ListAgents SendMessage Monitor
 ---
 
@@ -51,8 +51,6 @@ Launching this skill is the explicit grant — and its limit:
 7. **REPORT / EXIT** — on DAG exhausted, budget/TTL, or user stop: post the run report to the rolling `conductor:log` issue (P6, ADR 0003) — per-issue outcome, engine, PR, totals, worktrees left alive — and `PushNotification` the summary. Unmerged-PR worktrees stay for review; reset orchestration state only after the report.
 
 ## Gotchas
-
-_Add a line each time Claude trips on something._
 
 - On Linux outside Orca-managed terminals the binary is `orca-ide` — bare `orca` is the GNOME screen reader.
 - Orchestration is namespaced by a **Run** (Orca ≥ 1.4.205): unbound, `task-list` and every other orchestration command return `ok:false` with `error.code: "run_required"` and exit code 0. That is orchestration **on and unbound**, not off — P0 binds one with `run-use --id` or `run-create --objective "waves-{repo}-{date}"` (`--objective` is the name; there is no `--name`) before P2 creates a single task.

@@ -1,6 +1,6 @@
 ---
 name: remove-slop
-description: Remove AI-generated code slop from the current branch. Scans diff against base branch for unnecessary comments, defensive code, type hacks, and style inconsistencies introduced by AI tools.
+description: "Remove AI-generated clutter from a branch diff, including redundant comments, defensive code and type hacks."
 allowed-tools: Bash(git branch *) Bash(git diff *) Bash(git merge-base *) Bash(cat package.json) Bash(cat composer.json) Bash(cat go.mod) Bash(cat Cargo.toml) Bash(cat requirements.txt) Bash(cat Gemfile) Bash(ls node_modules/*) Read Edit Glob
 ---
 
@@ -131,7 +131,7 @@ AI models fabricate imports, methods, and package APIs that don't exist. Verify 
 - Imports from packages not in the dependency manifest
 - Imports of functions/classes that don't exist in the referenced package
 - Framework methods that don't exist (e.g., `Model::findOrCreate()` when it's `firstOrCreate()`)
-- **How to verify**: check `node_modules/<pkg>` exports, or read the actual source file being imported
+- **How to verify**: reuse equivalent evidence from checks that resolve the exact symbol in the affected target. For dynamic or unverified APIs, inspect the installed exports, implementation or relevant runtime behavior directly.
 - **How to fix**: replace with the correct import/method. If unsure, flag to user
 
 ### 3) Fix — don't flag
@@ -169,8 +169,6 @@ No logic changes. Run tests to confirm.
 Keep the report to **1-3 sentences** max if changes are minor.
 
 ## Gotchas
-
-_Add a line each time Claude trips on something._
 
 - Type casts with explanatory comments (`as X // reason`) are intentional — don't remove them.
 - Reading the full file (not just diff) is critical to understand existing style before flagging inconsistencies.

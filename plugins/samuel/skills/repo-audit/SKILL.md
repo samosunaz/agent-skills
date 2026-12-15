@@ -1,6 +1,6 @@
 ---
 name: repo-audit
-description: "Substrate drift detector for samuel consumer repos: deterministic checks (samuel.md, gh auth/repo, pipeline+roadmap+promo labels, .claude gitignored, CLAUDE.md; optional: constitution, REVIEW.md, conductor heartbeat, release-please, squash merge, TL;DR templates, cross-session messaging) + a semantic pass over CLAUDE.md. Report-only. Trigger on 'repo audit', 'audit repo', 'substrate drift', 'drift check'."
+description: "Report drift in repo setup, agent instructions, GitHub labels and pipeline configuration. Read-only."
 allowed-tools: Bash(bash *) Bash(gh api *) Bash(gh issue *) Bash(gh repo *) Bash(gh auth *) Bash(gh label *) Bash(git *) Bash(awk *) Bash(test *) Bash(date *) Read AskUserQuestion
 ---
 
@@ -43,6 +43,7 @@ Every finding needs `file:line` evidence + a one-line suggested fix. A GAP the d
 AUDIT REPORT — {repo}
 Deterministic: {PASS|FAIL} — {n} gap(s) · {m} optional
 Semantic: {n} finding(s)
+{if a constitution exists} MUST sample: {principles checked and evidence} · unverified: {remaining principles or none}
 
 {the full check table from Step 1}
 
@@ -69,8 +70,6 @@ Matched (normalized title match) → skip, report `"{title} already exists as {n
 Under `/samuel:conductor` (or headless): render Steps 1–3 and proceed without the Step 3 WAIT — the report is the checkpoint output. Step 4 always needs the explicit opt-in regardless of mode — it's the only write surface.
 
 ## Gotchas
-
-_Add a line each time Claude trips on something._
 
 - **Report-only** — `AUDIT: FAIL` gates nothing. A conductor/CI gate is a possible v2, after dogfood.
 - **`[OPT]` never counts toward the verdict** — informational, present-or-absent, not pass/fail.

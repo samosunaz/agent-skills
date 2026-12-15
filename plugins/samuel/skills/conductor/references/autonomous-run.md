@@ -8,6 +8,18 @@ How to run `/samuel:conductor` unattended — on a **remote droplet** (the prima
 
 This recipe is the **manual** launch (you start `claude -p`). To have GitHub fire the loop on its own — on a schedule or the moment an issue becomes `pipeline:ready` — see `../../../reference/automated-trigger.md`. It ships a committed workflow template (`../assets/conductor.yml`) that runs **exactly** the `claude -p` invocation in §4 below; the isolation and the deny list here still apply (in CI, the ephemeral runner + a dedicated branch are the equivalent isolation). Everything below is what that trigger drives.
 
+## Live Codex review
+
+Start a dedicated `codex -m gpt-6.2-astra -c 'model_reasoning_effort="high"'` session inside the linked feature worktree. Ask it to run `/samuel:conductor 42 --profile codex-only`. Require a live operator, matching `record.sh context` output and the full safety gate before dispatch. Refuse unattended operation and `--ship` on this route. Claude settings files cannot enforce Codex permissions.
+
+Use `../../cascade/references/tier-briefs.md` for verified workers and `../../../reference/model-routing.md` § Codex-only Cascade profile for role selection. Verify the active coordinator pair before starting. Follow the phase map in the coordinator. Read each skill and apply its contract directly, replacing delegated roles with verified local workers. Only implementation gets workspace writes. Require independent validation, stop at review and leave publication pending. Keep CONFIRM and **WAIT** gates. Stop on missing roles or enforcement. Skip the Claude launch recipes below.
+
+## Live Antigravity review
+
+Start a dedicated `agy --model gemini-4-neon-high --mode=auto --sandbox` session inside the linked feature worktree. Ask it to run `/samuel:conductor 42 --profile antigravity-only`. Require a live operator, matching `record.sh context` output, and the full safety gate before dispatch. This live review stops before publication. Unattended `--ship` requires separate authorization and a verified native deny list matching the ship barrier in `~/.gemini/antigravity-cli/settings.json`. Claude settings cannot enforce it.
+
+Use `../../../reference/antigravity-workers.md` and `../../../reference/model-routing.md` § Antigravity-only Cascade profile (Gemini 4) for role selection. Follow the phase map in the coordinator, delegating planning (`cascade-planner`), isolated implementation (`cascade-implementer` inside the worktree without `--add-dir <main-repo>`), and independent fresh-context validation (`adversarial-reviewer` on `gemini-4-neon-xhigh`). Keep CONFIRM and **WAIT** gates, stop at review, and leave push/PR publication pending for human approval. Skip the Claude launch recipes below.
+
 ## 1. Isolate the blast radius (mandatory)
 
 Drive inside a dedicated git worktree on a feature branch — never the primary checkout, never `main`. `/samuel:conductor {item} --ship` will bootstrap the worktree via `/samuel:start-task`; or pre-create it:
@@ -202,7 +214,7 @@ LOG=$(gh issue list --label conductor:log --state open --json number --jq '.[0].
 case "$LOG" in
   ""|null) LOG=$(gh issue create --title "Conductor run log" --label conductor:log \
              --body "$(printf '%s\n' 'Rolling log — one comment per conductor run. Keep open.' '' \
-               '<!-- samuel:run' 'phase: conductor' 'agent: {claude | codex}' 'model: {model, or unknown}' \
+               '<!-- samuel:run' 'phase: conductor' 'agent: {agent}' 'model: {model, or unknown}' \
                'effort: {effort, or unknown}' "sha: $(git rev-parse --short HEAD)" '-->')" | sed 's#.*/##') ;;
 esac
 

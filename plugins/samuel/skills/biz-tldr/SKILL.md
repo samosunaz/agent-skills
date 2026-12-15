@@ -1,6 +1,6 @@
 ---
 name: biz-tldr
-description: "Retell a technical text (a review, plan, PR, or set of findings) for the person who owns the product: a headline, the flow end to end as who-does-what steps, what can go wrong and what it costs someone, internal-only fixes in one line, and the owner's decisions with a recommendation. Trigger on 'biz-tldr', 'business tldr', 'explain it for the business', 'in business terms', 'explain it as a flow', 'for a non-technical reader'."
+description: "Explain technical work to a product owner in terms of user impact, costs and decisions. “En términos de negocio”."
 allowed-tools: Read AskUserQuestion Bash(gh issue view *) Bash(gh pr view *)
 ---
 
@@ -52,7 +52,7 @@ Five blocks, in this order:
 2. **The flow**: numbered steps from the trigger to the end user's outcome. Each step opens with an actor doing something: a person, a role, an outside company, or the product acting for them. A screen, badge or message is never the actor; it is what someone sees ("The owner sees a Connected badge"). Add a sub-bullet only where the action differs by case (with or without the optional part).
 3. **What can go wrong**: each risk as a bold lead-in, then what it costs a person. Unknowns are stated as unknowns. Nothing from the Step 2 list is dropped to keep this short.
 4. **Internal only**: one line for the fixes that change nothing for anyone, so nobody reads them as product decisions. Omit the block when there are none.
-5. **Decisions**: each choice the owner must make, with the recommended option first and one line of reasoning. Ask them with `AskUserQuestion` (1-4 questions, 2-4 options each, the recommendation labeled). When no decision is open, say so in one line.
+5. **Decisions**: ask about genuine choices. Use `AskUserQuestion` for known options and justify a recommendation when supported. For open-ended decisions, ask directly without inventing options. If none remain, say so.
 
 Sentence-level rules (one idea per sentence, active voice, no filler, no ambiguous referents) are `/samuel:tldr`'s: follow `../tldr/references/ste-rewrite.md`, do not restate them here.
 
@@ -62,11 +62,9 @@ Sentence-level rules (one idea per sentence, active voice, no filler, no ambiguo
 - **Never add a fact.** If the source did not verify something, the retelling does not claim it.
 - **Never soften.** A blocking finding stays blocking, and a failing check stays failing.
 - **Never write anywhere.** Print the retelling. Never post it, comment it, or edit the source, unless the user asks in the same turn. When the user asks to post it, append a `samuel:run` block with `phase: biz-tldr` to the posted body per [Run metadata](../../reference/github-operations.md#run-metadata--who-produced-this-artifact).
-- **Ask nothing** in an unattended run (`/samuel:conductor`, any headless `claude -p`), when the retelling is for someone other than the user, or when the user says not to ask. List the decisions instead, with the recommended option marked as the assumption taken.
+- **Ask nothing** in an unattended run (`/samuel:conductor`, any headless `claude -p`), when the retelling is for someone other than the user, or when the user says not to ask. List the decisions instead, and distinguish supported recommendations from unresolved choices.
 
 ## Gotchas
-
-_Add a line each time Claude trips on something._
 
 - Dropping a risk to stay short is the failure this skill exists to prevent. Shorten the wording, never the list.
 - "Internal only" is not a drawer for the uncomfortable items. A fix belongs there only when nothing changes for any person. If it changes who can do what, or what someone sees, it is a flow step, a risk, or a decision.

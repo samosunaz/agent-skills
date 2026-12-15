@@ -1,6 +1,6 @@
 ---
 name: mermaid
-description: "Mermaid diagram style standard: semantic shapes + emoji vocabulary + classDef palette. Invoke before authoring any Mermaid diagram (dossier, contract, RFC, Issue/PR). Trigger on 'mermaid', 'flow diagram', 'diagram this', 'mermaid standard'."
+description: "Apply the Mermaid style standard to flow diagrams, including semantic shapes, emoji and colors. “Diagram this”."
 allowed-tools: Read
 ---
 
@@ -37,8 +37,6 @@ Diagrams earn their place: flows >3 steps, branching logic, lifecycles, multi-se
 Skills that emit diagrams reference this standard instead of embedding style rules: `/samuel:feature-dossier` (dossier diagrams) · `/samuel:api-request` / `/samuel:api-contract` (contract flows). A new skill that emits Mermaid MUST point at `reference/mermaid-style.md` rather than defining its own conventions.
 
 ## Gotchas
-
-_Add a line each time Claude trips on something._
 
 - The palette is classDef-only — `%%{init}%%`/`themeVariables` are not blessed (GitHub forces its own theme).
 - The empirical base is a render canvas run against GitHub (a dedicated render-canvas PR against GitHub, branch `test/mermaid-render-check`). Re-run it against GitHub before changing any rendering assumption in the spoke.

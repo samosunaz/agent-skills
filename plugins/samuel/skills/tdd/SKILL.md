@@ -1,6 +1,6 @@
 ---
 name: tdd
-description: "Write tests at the seams the plan declared, one behaviour per red-green cycle. Refuses to invent a seam the human never confirmed. Trigger on 'tdd', 'testing seams', 'write the tests'."
+description: "Write tests in red-green cycles at confirmed testing seams from the plan, one behavior at a time."
 allowed-tools: Read Edit Write Bash(git diff *) AskUserQuestion
 ---
 
@@ -51,8 +51,6 @@ Read them before writing and check your own diff against them before declaring g
 - `../../reference/review-rubric.md` — a missing test is reportable only when the plan declared the seam and the diff left it uncovered.
 
 ## Gotchas
-
-_Add a line each time Claude trips on something._
 
 - Running the suite goes through the permission prompt: the runner command is per-repo (`bun test`, `php artisan test`, `pytest`) and cannot be enumerated in `allowed-tools`. Same as how `/samuel:implement` runs a repo gate.
 - The emission verdict is about the repo, not the change: a repo with a runner never emits `none`, however small the diff.

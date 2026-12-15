@@ -1,6 +1,6 @@
 ---
 name: tldr
-description: "Prose standard: rewrite a message to Simplified Technical English — one reading per sentence, no filler, no abstract jargon. Targets the last assistant message by default, or pasted text / a file path. Never touches code, commands, or quoted output. Trigger on 'tldr', 'bro', 'rewrite that', 'make it simple', 'less jargon', 'cut the filler', 'too verbose'."
+description: "Rewrite a message or document in plain technical English while preserving code and quotes. “Bro”, “hazlo simple”, “less jargon”."
 allowed-tools: Read
 ---
 
@@ -68,7 +68,7 @@ Keep a hedge when the uncertainty is real, and name its cause: "I did not run th
 
 Print the rewritten text alone. No preamble, no "here is the cleaned-up version".
 
-Close with at most one line naming what you cut: "Cut the opener and 2 closers." Skip that line when you cut nothing.
+Explain edits separately only on request.
 
 If the source was already precise, say so in one line and do not invent a rewrite.
 
@@ -81,8 +81,6 @@ The standard applies to human-facing prose on any surface: the **TL;DR block** o
 It does NOT apply to: code, commit subjects (Conventional Commits owns those), the Executor Plan (agent-facing by design, and terse for a different reason), the `CONSTITUTION.md` principle text (governed by its own English rule), and any span reproduced verbatim from another source.
 
 ## Gotchas
-
-_Add a line each time Claude trips on something._
 
 - `/samuel:tldr` with no argument targets the assistant's last message, not the user's.
 - The TL;DR block is a synthesis written **last**, so it is the one surface where the STE pass runs on text you just wrote yourself. Composing it first and rewriting it later produces a restated title, not a compression.

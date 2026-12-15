@@ -1,6 +1,6 @@
 ---
 name: find-unknowns
-description: "Map-vs-territory audit — surface known unknowns, unknown knowns, and unknown unknowns of an idea, Issue, or diff before they get expensive. Modes: audit (default), preflight (Issue N), teach (--teach «domain»), quiz (--quiz [N]). Standalone — no pipeline required. Trigger on 'find unknowns', 'unknowns', 'blind spot', 'what am i missing', 'quiz me'."
+description: "Find blind spots in an idea, issue or diff. Supports preflight, teaching and quizzes. “Qué no estoy viendo”."
 allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(gh issue view *) Bash(gh issue comment *) Bash(gh pr view *) Bash(gh pr diff *) Bash(git diff *) Bash(git log *) Bash(git branch *) Bash(git rev-parse *) Bash(awk *) Bash(date *) Read Grep Glob Agent Write Edit AskUserQuestion
 ---
 
@@ -81,7 +81,7 @@ Then offer to apply it: generate contrasting variations over the user's actual a
 Read the diff (`gh pr diff N`, else `git diff` against the default branch). Then:
 
 1. **Change report**: context → intuition (why this shape and not another) → what changed → **how it interacts with existing code paths** — the part the diff doesn't show.
-2. **5-8 behavioral questions** — "what happens if X", edge cases, interactions with existing behavior. Never trivia (no "what's the function called"). Every question answerable from report + diff.
+2. **Behavioral questions**: cover distinct risks and interactions. A single guard may need one question. Each answer must follow from the report and diff.
 3. **WAIT** for answers. Grade honestly. Failed topics → explain, then one re-quiz round on those topics only.
 4. Verdict rule: no clean pass → recommend **not merging yet**. Built for reviewing agent-authored PRs: the human keeps the understanding while the loop does the work.
 
@@ -96,8 +96,6 @@ Under `/samuel:conductor` (or headless CI, `GITHUB_ACTIONS=true`):
 - **QUIZ is human-only** — a quiz the author grades itself is theater; never run it unattended.
 
 ## Gotchas
-
-_Add a line each time Claude trips on something._
 
 - Quiz questions test behavior, not recall — a question answerable without understanding the change is a bug.
 - Enumerate findings/questions as `U1`/`Q1`, never `#{n}` — `#` autolinks on GitHub surfaces (§ Enumeration IDs, `reference/github-operations.md`).

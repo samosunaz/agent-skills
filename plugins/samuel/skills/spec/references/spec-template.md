@@ -62,8 +62,7 @@ Each criterion MUST be measurable AND technology-agnostic.
 
 ## Assumptions
 
-- {Each assumption documents a default the spec chose without explicit user confirmation. Example: "Data retention default is 90 days, industry standard for e-commerce."}
-- {Each NEEDS CLARIFICATION marker that did not fit in the 5-question budget gets noted here with the chosen default.}
+- {Low-risk assumption, evidence for the default and impact if wrong.}
 
 ## Out of Scope
 

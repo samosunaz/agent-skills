@@ -21,8 +21,10 @@ Every phase also gets one **Run metadata** line, filled with the values this lau
 (never invented) — `{job_id}` is this iaas run's id when one is tracked, omitted otherwise:
 
 ```
-Run metadata: agent=claude model={model} effort={effort} run={job_id}
+Run metadata: agent={agent} model={model} effort={effort} run={job_id}
 ```
+
+Fill `{agent}` from the actual phase engine. For named profiles the coordinator retains publication and records delegated work in `worker:` lines. Replace worker instructions to push, post or change PR state with a request for the pending artifact.
 
 Whatever the phase posts to GitHub (PR body, review, resolution comment, simplify-pass comment)
 carries a `samuel:run` block built from that line, per `../../../reference/github-operations.md` §
@@ -67,7 +69,7 @@ Runs `/samuel:implement`, then `/samuel:done --draft`.
 
 You are in worktree {path} on branch {branch}, based on origin/{default}.
 
-Run metadata: agent=claude model={model} effort={effort} run={job_id}
+Run metadata: agent={agent} model={model} effort={effort} run={job_id}
 
 Task: implement item #{N} end to end. Start by reading the Issue — its body is the spec, and its
 Executor Plan is self-contained.
@@ -96,7 +98,7 @@ Runs `/samuel:pr-self-audit`. **This phase changes no code.**
 
 You are in the worktree for branch {branch}. A draft PR exists for it.
 
-Run metadata: agent=claude model={model} effort={effort} run={job_id}
+Run metadata: agent={agent} model={model} effort={effort} run={job_id}
 
 Task: adversarial review of the PR against item #{N}. Read the Issue, the full diff, and the code in
 the tree. Verify by EXECUTING, from round 1: run the item's focused tests, then write and run at
@@ -124,12 +126,11 @@ inputs that trigger it, and a concrete fix. Append a `samuel:run` block (`phase:
 You change NO code in this phase.
 ```
 
-## Phase 2b — SECOND AUDIT (size M and L, round 1 only)
+## Phase 2b — SECOND AUDIT (round 1)
 
-A second, **read-only** auditor from a **different model family**, launched beside Phase 2 on the same
-frozen SHA. Two instances of one model share blind spots; two families do not (`../../../reference/model-routing.md` §
-Pipeline roles has the measurement). It runs through the other engine's own runtime in read-only mode, never as a Claude
-sub-agent, and it posts nothing: its final message comes back to the coordinator.
+For a named profile use its triggers, engine and stop rules below. Only the default chain uses the M/L size rule and may skip an unavailable second auditor.
+
+Launch a fresh **read-only** auditor beside Phase 2 on the same frozen SHA. The default chain uses a different model family through its own runtime (`../../../reference/model-routing.md` § Pipeline roles). The auditor returns findings to the coordinator without posting.
 
 ```markdown
 # Phase 2b — SECOND AUDIT item #{N}
@@ -149,9 +150,7 @@ read-only claim is a hypothesis). It posts the confirmed ones as one PR comment 
 `## Second audit — confirmed findings`, whose `samuel:run` block carries `worker: audit {agent} {model} {effort}`.
 Name that comment in the round's ADDRESS contract. Resolve each worker field from the second auditor's launch receipt,
 then its reported `Run:` line, then its exact launch values.
-Convergence needs both lists empty of Blockers and Importants. Engine out of quota or unable to
-start ⇒ skip 2b, write `second audit: skipped ({reason})` in the run report, and never substitute a
-lower tier of the primary family for it.
+Convergence needs both lists empty of Blockers and Importants. If a required auditor cannot start or verify its route, halt the named run. On the default chain only, record `second audit: skipped ({reason})` for launch or quota failure. Never substitute a cheaper primary-family model.
 
 ## Phase 3 — ADDRESS (round P)
 
@@ -162,7 +161,7 @@ Runs `/samuel:address-pr-comments`.
 
 You are in the worktree for branch {branch}, with an open draft PR carrying round {P}'s audit.
 
-Run metadata: agent=claude model={model} effort={effort} run={job_id}
+Run metadata: agent={agent} model={model} effort={effort} run={job_id}
 
 Task: resolve every finding of that round{if 2b confirmed any:}, plus the confirmed second-audit
 findings in {comment url}{end}. For each: fix it, or decline with a one-line technical
@@ -190,7 +189,7 @@ Three passes in a fixed order, each on the branch diff only, each allowed to cha
 
 You are in the worktree for branch {branch}, with an open draft PR whose audit rounds are resolved.
 
-Run metadata: agent=claude model={model} effort={effort} run={job_id}
+Run metadata: agent={agent} model={model} effort={effort} run={job_id}
 
 Task, over the BRANCH DIFF ONLY, in this order:
 1. /samuel:interrogate — restate the item's purpose from the Issue TL;DR, then delete every piece that
@@ -218,9 +217,22 @@ Resolve the named profile at every phase boundary using `../../../reference/mode
 
 Require the repo's committed ship barrier before CONFIRM. For a Codex handoff the coordinator owns all GitHub writes. Before release, verify the transport enforces read-only access for the second auditor and worktree-scoped writes for phases that execute tests or edit files. Check the worker's effective sandbox policy in its runtime metadata (the matched worker rollout's `turn_context.payload.sandbox_policy` and `turn_context.payload.approval_policy` from the verified launch). Require disabled network access, `approval_policy: never`, no write-capable external tools, and the applicable repo restrictions. An unrestricted worker, missing evidence or a restriction the transport cannot enforce stops the phase. The owner may approve a pending action for the coordinator at its normal gate.
 
+For local stdio, apply `../../cascade/references/tier-briefs.md` § Local stdio transport. Use `--write` for the executing auditor in an isolated worktree at the frozen SHA. Verify the SHA and tracked diff are unchanged after testing. Run the second auditor without `--write`. A failed check or unavailable sandbox stops the round. Keep the committed barrier and CONFIRM.
+
 Build briefs with the owner's approval scope: replace template instructions to push, publish reviews or comments, change PR state, or post the run report with a pending artifact for the coordinator. The coordinator checks the grant at each outward boundary and pauses for any missing grant. Preserve the pass markers and round stop rules.
 
 Freeze the review SHA before launching auditors. The primary auditor starts fresh and runs the focused check in its own sandbox before judging the diff. If it cannot execute the check or its adversarial cases, halt the round and report the command and failure. A read-only verdict cannot satisfy the executing audit. In round one, any write path, cache, async ordering or persisted shape requires a separate fresh, read-only second auditor on the same SHA with its own cases. Layout-only and copy-only diffs skip the second audit. Use this diff rule at every size. Report the reviewers' shared provider. If the required auditor cannot launch or verify its route, halt the round. The coordinator executes its material findings before they enter Address. Resolve Address and Simplify independently. For Codex, render the middle Simplify pass as a direct instruction to reuse existing code and simplify control flow and unnecessary work within the branch diff. Keep the Interrogate and Remove Slop passes on either side. Return the reviewed SHA to Cascade for its coordinator's final read.
+
+## Antigravity-only phases
+
+Resolve `--profile antigravity-only` at every boundary per `../../../reference/antigravity-workers.md` and the role table in `../../../reference/model-routing.md`. Use `agent: antigravity` and verified runtime values. Skip the Claude launch chain.
+
+- **Before CONFIRM and each dispatch**, verify native sandbox enforcement, the intended worktree and that workers cannot publish. Stop on missing evidence, unsupported isolation, quota failure or route drift. The coordinator checks authorization for each outward action, including the run report.
+- **Implement / Address / Simplify** in the isolated worktree with the resolved model and effort. Never add the main checkout. Keep Interrogate and Remove Slop around a direct pass for reuse, control flow and dead code within the branch diff.
+- **Primary audit** on a frozen SHA in a fresh isolated checkout. Require actual execution of the focused check and adversarial cases. Halt if blocked, if checks fail or if the SHA or tracked diff changes.
+- **Second audit** in round one for write paths, caches, async ordering or persisted shapes at any size. Require a separate fresh read-only auditor on the same SHA with independent cases. Report the shared Gemini family. Reproduce material findings before Address.
+
+Keep pass markers, round limits and the human merge decision. Return the reviewed SHA to Cascade for its final read.
 
 ## The chain
 
@@ -256,4 +268,4 @@ Launch the next phase only on exit 0 **and** a `success` line. No `result` line 
 
 ## Model routing
 
-Model, effort and fallback per phase, the rules for falling back, and the evidence behind the rows: `../../../reference/model-routing.md` § Pipeline roles (the Implement, Audit, Second audit, Address and Simplify rows).
+For the default chain only, model, effort and fallback per phase, the rules for falling back, and the evidence behind the rows: `../../../reference/model-routing.md` § Pipeline roles (the Implement, Audit, Second audit, Address and Simplify rows).

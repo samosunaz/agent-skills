@@ -1,23 +1,25 @@
 ---
 name: plan
-description: Create a self-contained plan (human Brief + Executor Plan) through 5 interactive phases with forced human checkpoints. Writes to the GitHub Issue body. Use when planning a feature, refactor, or initiative before implementation.
-allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(gh *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(which *) Bash(printf *) Bash(test *) Read Write Edit Agent ExitPlanMode AskUserQuestion Skill
+description: "Write a GitHub issue brief and Executor Plan with human checkpoints before implementing a feature or refactor."
+allowed-tools: Bash(awk *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(gh *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(which *) Bash(printf *) Bash(test *) Read Write Edit Agent ExitPlanMode AskUserQuestion Skill
 ---
 
 # Create Plan
 
-5 interactive phases, forced human checkpoints. The output is a **self-contained artifact** — a human **Brief** + an **Executor Plan** written for a context-less agent — persisted to the Issue body. Format: `../../reference/plan-templates.md`.
+Five phases with checkpoints resolved by the active mode. The output is a **self-contained artifact** — a human **Brief** + an **Executor Plan** written for a context-less agent — persisted to the Issue body. Format: `../../reference/plan-templates.md`.
 
 > **Checkpoints:** ask with `AskUserQuestion` when the runtime exposes it, and gate plan approval with `ExitPlanMode`; otherwise use the numbered-text fallback — `../../reference/interaction-tools.md`.
+> **Autonomy:** which gates below auto-advance, and what gets recorded instead of asked — `../../reference/autonomy.md`. An **unattended** run — headless `claude -p`, CI, or `/samuel:conductor` — is `autonomous` and ignores the `Autonomy:` value in Context.
 
 ## Critical Rules
 
 1. **No Open Questions**: unresolved questions at end of Phase 2 → STOP and loop back. A plan with ambiguity cannot be picked up unattended.
-2. **Forced Checkpoints**: every phase ends with a user prompt; Phase 4's prompt is Phase 5's ROUTE. Do NOT auto-advance (except under `/samuel:conductor`, which records assumptions instead).
+2. **Checkpoints** follow the resolved mode. Honor explicit requests to pause. Never infer implementation or GitHub write access from planning alone. Keep the plan and decision record local until the corresponding writes are authorized. The conductor retains its own recording contract.
 3. **Self-contained bar**: the Executor Plan must pass the quality bar in `plan-templates.md` — a fresh agent finishes it with no chat history.
 
 ## Context
 
+- Autonomy: !`awk '/^autonomy:[ \t]*attended-auto[ \t]*(#.*)?$/{print"attended-auto";f=1;exit} /^autonomy:/{print"interactive";f=1;exit} END{if(!f)exit 1}' .claude/samuel.md 2>/dev/null || awk '/^autonomy:[ \t]*attended-auto[ \t]*(#.*)?$/{print"attended-auto";f=1;exit} /^autonomy:/{print"interactive";f=1;exit} END{if(!f)print"interactive"}' ~/.claude/samuel.md 2>/dev/null || echo "interactive"`
 - Pipeline: !`bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context 2>/dev/null || echo "NO_ITEM"`
 - Constitution: !`test -f CONSTITUTION.md && echo "present" || echo "none"`
 
@@ -42,18 +44,17 @@ Use the explicit Issue number when provided, otherwise Pipeline’s `item`. With
 
 3. Wait for ALL. Synthesize.
 
-**Checkpoint 1**: present understanding + findings + questions. **WAIT.**
+**Checkpoint 1**: present understanding + findings + questions. **WAIT.** (attended-auto: summarize the resolved scope and continue when no blocking question remains.)
 
 ## Phase 2: DESIGN
 
 **Goal**: explore options, pick one, zero open questions.
 
-1. Identify 2–3 approaches from Phase 1 + answers.
-2. Evaluate trade-offs with `file:line` evidence.
+Compare viable approaches that materially differ in cost, risk or behavior. If only one meets the constraints, explain why with `file:line` evidence.
 
-**Checkpoint 2**: options with pros/cons/effort, recommend one. **WAIT for choice.**
+**Checkpoint 2**: recommend a design with its trade-offs and effort. **WAIT for choice.** (attended-auto: choose a reversible design supported by the repo within the agreed constraints. Ask if the choice changes product behavior, cost or a public contract.)
 
-Record the decision: `gh issue comment {item} -R {repo} --body "**Decision:** {chosen approach} — {why}. (phase: plan)"`
+Record the decision locally. When authorized to post the decision, use `gh issue comment {item} -R {repo} --body "**Decision:** {chosen approach} — {why}. (phase: plan)"`
 
 Every issue body this skill writes, on create or rewrite, and every Issue comment it posts carries a `samuel:run` block, `phase: plan`, per [Run metadata](../../reference/github-operations.md#run-metadata--who-produced-this-artifact). A rewrite replaces the `plan` block in its place and re-emits the others byte-identical.
 
@@ -63,15 +64,17 @@ Every issue body this skill writes, on create or rewrite, and every Issue commen
 
 **Goal**: agree on the skeleton before writing detail.
 
-1. Break the design into ordered **Steps** (and phases for larger work) — each names files, the change, and a verification.
+1. Group work into ordered **Steps** with files, changes and verification. Keep cohesive changes together. Consider separate items for independent dependencies, verification or rollback (`../../reference/plan-templates.md`). Creating issues requires explicit authorization.
 2. Identify dependencies between Steps — **and between this item and sibling issues** (an epic split, an upstream decision, another open item whose merged code this plan assumes). Step order lives in the plan; inter-issue order is a native `blockedBy` edge, declared in Phase 4.
 3. Define **success criteria**: automated (the gate command) + manual. If the target repo has an e2e app, decide the journey's **e2e tier** now (green/yellow/manual-only, per the repo's e2e standard doc) and record it in the plan's Validation section.
 
 4. Derive the **testing seams** — where the tests for this change observe behavior — when the repo has a test runner (a `test` script, a `phpunit.xml`/`pytest.ini`, a test target in the gate command). Prefer seams already under test and cite the prior art `file:line`. No runner → the section is `none — repo has no test suite`. Rules: `../../reference/testing-seams.md`.
 
-**Checkpoint 3**: present Steps, criteria, the testing seams, out-of-scope. **WAIT for approval.** Seams are agreed here, before the plan is written — approving one authorizes tests to be written there and nowhere else.
+**Checkpoint 3**: present Steps, criteria, the testing seams, out-of-scope. **WAIT for approval.** (attended-auto: for a local draft only, present proposed seams and finish without committing to them. Otherwise reuse an explicit approval of unchanged steps, criteria and testing seams. New or missing seams require a decision before adoption.) Seams are agreed here, before the plan is written — approving one authorizes tests to be written there and nowhere else.
 
 ## Phase 4: WRITE
+
+Without authorization to update GitHub, deliver the complete draft locally and stop before persistence. Do not change labels, dependencies or task state, or claim that the plan was published.
 
 **Goal**: persist the Brief + Executor Plan to the Issue body. Build both sections per `plan-templates.md` (decisive, self-contained, evidence-backed, guardrails embedded, exact gate command).
 
@@ -100,9 +103,9 @@ Every issue body this skill writes, on create or rewrite, and every Issue commen
 2. Present: title, summary, the Steps table, key decisions. Show the Issue URL and note it's `pipeline:planned` (mark `pipeline:ready` once dependencies are clear, so autopilot can pick it up).
    - **The unknowns seam** (canonical heuristics: `../../reference/pipeline.md` § The unknowns seam): if a heuristic fired while planning (AC empty/unmeasurable, `TBD` markers, `pattern-scanner` found nothing for code the plan assumes exists), suggest `/samuel:find-unknowns {item}` (preflight) before promoting — an offer, never a launch.
    - **Autonomous** (under `/samuel:conductor`): eligibility is necessary, not sufficient — promotion to `pipeline:ready` REQUIRES a preflight verdict `READY`. `HOLD` → stay `pipeline:planned`, post the unknowns comment.
-3. **ROUTE — now or defer.** The plan does not end the turn. Ask where the item goes next, while the context that produced the plan is still in the session. Deferring is a valid answer; deferring **by default** is how the Executor Plan ends up carrying less than the conversation did.
+3. **ROUTE — now or defer.** (attended-auto: follow a stated route without asking again. Start implementation only when requested, the plan is approved and dependencies are clear. A plan-only request ends with the plan. Never infer ready promotion.)
 
-   Ask with `AskUserQuestion` (**implement now** / **defer it**); runtimes without it present the same two options as text and **WAIT**. Lead with a recommendation and cite its evidence — whether any decision is still open (unresolved trade-off, an unmet dependency, or an AC that couldn't be written as a measurable outcome) and whether an unknowns heuristic fired above:
+   If a route decision is still needed, ask with `AskUserQuestion` (**implement now** / **defer it**); runtimes without it present the same two options as text and **WAIT**. Lead with a recommendation and cite its evidence — whether any decision is still open (unresolved trade-off, an unmet dependency, or an AC that couldn't be written as a measurable outcome) and whether an unknowns heuristic fired above:
 
    | State | Recommendation |
    |---|---|
@@ -116,20 +119,17 @@ Every issue body this skill writes, on create or rewrite, and every Issue commen
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - The Executor Plan must be **decisive** — no "figure out X" / "the existing helper". Replace every dangling reference with a concrete `file:line`, or it can't run unattended.
 - Editing the body replaces it — re-emit the Brief section verbatim when you fill the plan section. That includes the TL;DR block: it sits inside the brief markers and has none of its own, and the record index lines (`> **{Kind} record:** …`) at its end (`../../reference/process-records.md` § Index and source). A dropped line stops every read with `index missing` and the exact line to restore (§ Recovery).
 - A TL;DR written from the chat instead of from the finished plan drifts from it silently — write it last, reading the plan, not your memory of the conversation.
 - Re-planning an existing item **refreshes** the TL;DR; a stale `Caveat:` describing a hazard that got designed away is worse than no line at all.
 - `pipeline:planned` ≠ pickable. Only `pipeline:ready` (planned + unblocked) is the autopilot inbox.
 - Inter-issue dependencies go in the native `blockedBy` graph, never only in prose — `/samuel:waves` dispatches from the graph, so an edge described in the body but not declared puts two dependent items in the same wave. Re-adding an existing edge fails loudly: read-then-add (adapter § Issue dependencies).
-- Step sizing: >~200 lines or 4+ files → split into Steps or separate items.
-- Record the Phase-2 decision as an Issue comment — `/samuel:done` and `/samuel:validate` rely on that trail.
+- When Issue updates are authorized, record the Phase 2 decision on the Issue so validation and closure can find it.
 - Autonomous promotion needs a preflight `READY` (`/samuel:find-unknowns {item}`), not just eligibility — `HOLD` stays `planned`. Interactive runs only *suggest* the preflight, when a heuristic fired.
 - The e2e tier is a plan-time decision — a plan without it is not pickup-ready in repos with an e2e app.
 - Comments ride the fetch — an `Upstream decision` notice ignored at planning resurfaces as decision drift at pickup. Address it in the plan (or rebut it in a comment), don't skip it.
-- **ROUTE is a question, not a menu.** Printing `/samuel:implement` as a suggestion and ending the turn is the behavior Phase 5 step 3 replaces: the default outcome was deferral, and the context that justified the design died with the turn.
+- Ask for the route only when the request leaves a real choice. A stated route still requires its prerequisites.
 - Answering "now" means **dispatching** `/samuel:implement` in the same turn, not telling the user to type it. Implement's own phase gate is the next checkpoint, so chaining skips no approval.
 - The ROUTE recommendation must **cite** its inputs (open decision? heuristic fired?). An uncited "I'd leave it for later" is a guess the user cannot check.
 

@@ -1,6 +1,6 @@
 ---
 name: create-constitution
-description: "Ratify the repo's CONSTITUTION.md (3-5 non-negotiable principles, semver, governance) at v1.0.0. Optional — the pipeline degrades gracefully without it. Trigger on 'create constitution', 'ratify principles', 'initial constitution'."
+description: "Create the initial CONSTITUTION.md and ratify the repo's principles and governance at v1.0.0."
 allowed-tools: Bash(git config *) Bash(git rev-parse *) Bash(date *) Bash(test *) Bash(cat *) Read Write Edit AskUserQuestion
 ---
 
@@ -41,7 +41,7 @@ If `Repo root: NO_REPO_ROOT`, abort: not a git repo.
 
 ## Phase 1: GATHER PRINCIPLES
 
-Interactive collection. The user supplies 3-5 principles. For each: **Name** (≤5 words), **Imperative statement** (MUST / MUST NOT / SHOULD), **Rationale** (why it exists).
+Interactive collection. The user supplies 3-5 principles. For each: **Name** (short and distinctive), **Imperative statement** (MUST / MUST NOT / SHOULD), **Rationale** (why it exists).
 
 ```
 Let's ratify the constitution for [Repo Name].
@@ -49,7 +49,7 @@ Let's ratify the constitution for [Repo Name].
 The constitution captures 3-5 non-negotiable principles that /samuel:plan,
 /samuel:analyze, /samuel:implement, and /samuel:validate verify on every feature.
 
-For each principle I need: Name (≤5 words), Imperative rule (MUST / MUST NOT / SHOULD),
+For each principle I need: Name (short and distinctive), Imperative rule (MUST / MUST NOT / SHOULD),
 Rationale (why it exists).
 
 What's the first principle?
@@ -88,8 +88,6 @@ Next:
 ```
 
 ## Gotchas
-
-_Add a line each time Claude trips on something._
 
 - CONSTITUTION.md lives at REPO ROOT, NOT in a gitignored local directory or `plugins/`. It's a versioned git artifact.
 - Initial version is 1.0.0. Not 0.1.0. Binding from creation.

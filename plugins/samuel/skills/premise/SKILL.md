@@ -1,6 +1,6 @@
 ---
 name: premise
-description: "Burn a product fact agents keep re-deriving wrongly into the file they actually read, then sweep the repository for everything that contradicts it. Fires when the human corrects the same assumption a second time. Trigger on 'premise', 'burn this in', 'write this down where agents read it', 'you keep assuming that', 'I already said this last session', 'is there a mantra for this'."
+description: "Record a repeatedly corrected product assumption in agent instructions and find contradictions across the repo. “Ya te lo dije”, “burn this in”."
 allowed-tools: Bash(git rev-parse *) Bash(git ls-files *) Bash(git grep *) Bash(gh issue *) Bash(ls *) Bash(wc *) Bash(xargs *) Bash(awk *) Read Write Edit Grep Glob Agent AskUserQuestion
 ---
 
@@ -56,8 +56,6 @@ Measured over thirty days of one owner's sessions: a single premise was re-argue
 7. **FOLLOW-UPS AND REPORT** — contradictions become work, not prose: one issue per independent fix, or a checklist appended to one existing issue when they belong to a single piece of work — whichever the repo's tracker convention says (`../../reference/tracker.md`). **Cross-posting to an issue this session does not own is an outward action and waits**, as does opening issues in bulk. Every issue body or comment this step writes carries a `samuel:run` block, `phase: premise`, per [Run metadata](../../reference/github-operations.md#run-metadata--who-produced-this-artifact). Close with four lines: the premise, its home, the contradiction count by kind, and what was filed.
 
 ## Gotchas
-
-_Add a line each time Claude trips on something._
 
 - **A correction the human makes twice is a missing premise, not a misunderstanding.** One premise was argued in 5 sessions across three weeks before anyone wrote it down; the owner asked mid-argument whether a place to burn it in even existed, and five hours later a different session ran the same argument from scratch. Offer this skill at the second correction, not the fifth.
 - **Whatever is committed reads as canonical.** Test data, sample fixtures and seed content sitting next to real code get frozen by the next agent's tests and guardrails unless a file that agents load says they are disposable.

@@ -1,6 +1,6 @@
 ---
 name: update-constitution
-description: "Amend the repo's CONSTITUTION.md. Semver versioning (PATCH / MINOR / MAJOR), Sync Impact Report, updates Last Amended. Reads existing file at repo root, proposes surgical edits, applies after user approval."
+description: "Propose a versioned amendment to an existing CONSTITUTION.md with an impact report. Apply after approval."
 allowed-tools: Bash(git config *) Bash(git rev-parse *) Bash(date *) Bash(test *) Bash(cat *) Read Write Edit AskUserQuestion
 ---
 
@@ -117,8 +117,6 @@ Next:
 ```
 
 ## Gotchas
-
-_Add a line each time Claude trips on something._
 
 - Ratified date NEVER changes after creation. Only Last Amended moves.
 - MAJOR bumps are real breaking changes — don't downgrade to MINOR to feel safer.

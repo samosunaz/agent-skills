@@ -1,6 +1,6 @@
 ---
 name: implement
-description: Execute a self-contained Executor Plan step-by-step with human verification between phases, keeping a living Implementation Notes journal. Use when ready to implement a planned item.
+description: "Execute an approved plan in phases with human verification and a running Implementation Notes journal."
 allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git status *) Bash(git add *) Bash(git commit *) Bash(git rev-parse *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" journal *) Bash(gh *) Bash(awk *) Bash(test *) Read Edit Write Agent AskUserQuestion ListAgents SendMessage
 ---
 
@@ -137,8 +137,6 @@ Create a handoff only at a phase boundary, and only when the harness has emitted
 9. **Least code** — the smallest change that meets each Acceptance Criterion: no helper with one caller, no option nobody passes, no re-implementation of something the repo already has, no vendored item nobody imports. A later simplify pass is not where code that never needed writing gets removed.
 
 ## Gotchas
-
-_Add a line each time Claude trips on something._
 
 - The journal is an **Issue record** drafted in private scratch — Write/Edit `journal.md`, sync it at phase close. Never commit it.
 - There is no per-step "Done" status — progress is the AC checkboxes + journal. The work item closes via the PR's `Closes #N`, not here.

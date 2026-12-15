@@ -1,6 +1,6 @@
 ---
 name: address-pr-comments
-description: "Triage, verify, and resolve incoming PR comments — apply fixes, reply, resolve threads, close each pass with a Resolution marker comment, re-request review. Incremental: scopes to feedback since the last pass. Author side of the PR review gate. Trigger on 'address pr comments', 'address review feedback', 'resolve review threads', 'reply to review'."
+description: "Address new feedback on your own PR. Verify changes, reply to review threads and request another review."
 allowed-tools: Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git remote *) Bash(git rev-parse *) Bash(git config *) Bash(git status *) Bash(git worktree *) Bash(git fetch *) Bash(git checkout *) Bash(git switch *) Bash(git cherry-pick *) Bash(git stash *) Bash(git add *) Bash(git commit *) Bash(git push *) Bash(gh pr *) Bash(gh issue *) Bash(gh api *) Bash(gh event *) Bash(gh version *) Bash(awk *) Bash(head *) Bash(basename *) Bash(pwd *) Bash(test *) Read Grep Glob Edit Write Agent AskUserQuestion
 ---
 
@@ -220,8 +220,6 @@ On **1** (or `--watch`), run `gh event listen --resource {pr_url} --event com.gi
 - **Exit 8 (timeout) after 90m / 3 cycles, or any exit other than 0 or 8** → report and end.
 
 ## Gotchas
-
-_Add a line each time Claude trips on something._
 
 - REST `pulls/{n}/comments` is inline-only; top-level comments are under `issues/{n}/comments`. Fetch both or you'll miss half the feedback.
 - **The `samuel:run` metadata block is a separate block, appended after `<!-- samuel:address-pass -->` — never merged into it.** The pass marker's `contains` match depends on that exact closed form appearing intact in the body (`../../reference/github-operations.md` § Run metadata).

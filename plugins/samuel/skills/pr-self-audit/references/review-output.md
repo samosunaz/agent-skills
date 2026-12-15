@@ -141,7 +141,7 @@ The code looks good. The changes are coherent, follow the project's conventions,
 <!-- samuel:run
 phase: audit
 round: {P}
-agent: {claude | codex}
+agent: {agent}
 model: {model, or unknown}
 effort: {effort, or unknown}
 sha: {head_sha}

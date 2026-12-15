@@ -58,7 +58,5 @@ The artifact-level equivalent — stable paths a reviewer can actually open:
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - When quoting an example issue ref in prose (this file, a skill, a PR description), wrap it in backticks — otherwise GitHub autolinks it and the "this is dead text" point disproves itself.
 - `A2`'s three rotting-reference kinds (internal issue ref, counts snapshot, line range) are not exhaustive by construction — the shared property is "can change without the comment being touched." New kinds get added here, not re-derived per consumer.

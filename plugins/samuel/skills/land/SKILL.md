@@ -1,6 +1,6 @@
 ---
 name: land
-description: "Land a set of finished pull requests as one train: read each PR's real state from the host, order them by file overlap, merge the whole set behind ONE approval, re-verify what each merge invalidates, then sweep the branches, worktrees and panes they leave behind. Trigger on 'land', 'land these', 'merge it', 'merge the set', 'ship the train', 'clean up everything cleanable'."
+description: "Merge a set of finished PRs as an ordered train after approval, recheck affected PRs and clean up. “Land these”."
 allowed-tools: Bash(gh *) Bash(git branch *) Bash(git status *) Bash(git fetch *) Bash(git log *) Bash(git diff *) Bash(git merge-tree *) Bash(git rev-parse *) Bash(git worktree *) Bash(git push *) Bash(orca *) Bash(awk *) Bash(grep *) Bash(head *) Bash(wc *) Bash(xargs *) Read AskUserQuestion
 ---
 
@@ -53,8 +53,6 @@ Merging is the one outward action this skill performs, and the step-4 approval i
 7. **REPORT** — three lists and nothing else: what landed (PR → merge SHA), what was dropped and why (naming the skill that owns the fix), and what is still alive with the exact command that removes it.
 
 ## Gotchas
-
-_Add a line each time Claude trips on something._
 
 - **Merge state was reported by the human because nothing polled it.** "merged", "already merged" typed 16+ times in two weeks while the session held a stale picture. `gh pr view {n} --json state,mergedAt` is the whole fix — poll it, never accept testimony, including your own memory of having merged.
 - **The most entangled PR goes last** — and once a branch is updated from base, the previous green check and its signature prove nothing about the new SHA. Re-run the gate and re-sign before merging that PR.

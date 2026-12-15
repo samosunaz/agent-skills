@@ -87,8 +87,6 @@ If #105's base were `feat/104-core` instead of `main`, it would be stacked: same
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - Two dots instead of three in `git diff` counts base's own commits as the PR's changes and entangles everything with everything.
 - A rename shows as two paths; a PR that renames a file the next PR edits conflicts even though the overlap matrix reports zero shared paths. `--name-only` on `merge-tree` is what catches it — run §5 even when §2 says the PRs are independent.
 - `git merge-tree --write-tree` needs git ≥ 2.38; the older invocation silently means something else. Treat exit status `>1` as "unknown", never as "clean".

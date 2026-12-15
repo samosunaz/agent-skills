@@ -1,6 +1,6 @@
 ---
 name: iaas
-description: "Drive one item through Implement → [Audit → Address] × N → Simplify as chained headless phases, each with fresh context. The round ceiling comes from the plan's size chip or --rounds. Trigger on 'iaas', 'audit loop', 'run the audit rounds', 'implement audit address simplify'."
+description: "Implement a single item, run repeated audit and correction rounds in fresh contexts, then simplify. “Audit loop”."
 allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git branch *) Bash(git rev-parse *) Bash(git status *) Bash(git log *) Bash(git diff *) Bash(gh *) Bash(awk *) Bash(test *) Bash(date *) Bash(tail *) Bash(jq *) Bash(cd *) Bash(claude -p *) Bash(pgrep *) Read Write Edit Skill AskUserQuestion
 ---
 
@@ -10,7 +10,11 @@ Drive **one work item** through an implementation and a convergent review loop, 
 
 > **Phase contracts + the launch recipe**: `references/phase-contracts.md`.
 > **Checkpoints:** ask with `AskUserQuestion` when the runtime exposes it; otherwise use the numbered-text fallback — `../../reference/interaction-tools.md`.
-> **Autonomy:** which gates auto-advance and what gets recorded instead of asked — `../../reference/autonomy.md`.
+> **Autonomy:** which gates below auto-advance, and what gets recorded instead of asked — `../../reference/autonomy.md`. An **unattended** run — headless `claude -p`, CI, or `/samuel:conductor` — is `autonomous` and ignores the `Autonomy:` value in Context.
+
+## Context
+
+- Autonomy: !`awk '/^autonomy:[ \t]*attended-auto[ \t]*(#.*)?$/{print"attended-auto";f=1;exit} /^autonomy:/{print"interactive";f=1;exit} END{if(!f)exit 1}' .claude/samuel.md 2>/dev/null || awk '/^autonomy:[ \t]*attended-auto[ \t]*(#.*)?$/{print"attended-auto";f=1;exit} /^autonomy:/{print"interactive";f=1;exit} END{if(!f)print"interactive"}' ~/.claude/samuel.md 2>/dev/null || echo "interactive"`
 
 ## Mode
 
@@ -20,10 +24,11 @@ Drive **one work item** through an implementation and a convergent review loop, 
 /samuel:iaas 42 --rounds 0    — Implement + Simplify, no audit loop
 /samuel:iaas 42 --from audit  — the branch and draft PR already exist; start at the loop
 /samuel:iaas 42 --from audit --profile codex-only  — resume Cascade with its named routing profile
+/samuel:iaas 42 --from audit --profile antigravity-only
 /samuel:iaas 42 --ready       — let Simplify mark the PR ready for review (off by default)
 ```
 
-For a Cascade handoff, recover the profile from the run policy and check it against any explicit name. Stop on an unknown or conflicting profile. With `codex-only`, use `references/phase-contracts.md` § Codex-only phases for every launch, review trigger and publication decision. Standalone runs without a selected profile follow the defaults below.
+On entry and resume, reconcile `--profile` with the saved run policy. Stop on an unknown or conflicting selection. Persist the selected profile and pass it to every phase. In `references/phase-contracts.md` use **Codex-only phases** for `codex-only` and **Antigravity-only phases** for `antigravity-only`. These sections override the default launch chain, review triggers and publication instructions. Unprofiled runs keep the defaults.
 
 ## This skill never reimplements a phase
 
@@ -32,7 +37,7 @@ Each phase is an existing skill, launched as its own process. IAAS reads state, 
 | Phase | Skill it runs | Leaves behind |
 |---|---|---|
 | **I**mplement | `/samuel:implement` then `/samuel:done --draft` | commits, a **draft PR** (body carries a `samuel:run` block, `phase: implement`) |
-| **A**udit | `/samuel:pr-self-audit`, executing · on M and L also a read-only second audit by another model family (round 1) | ONE PR review carrying a `<!-- samuel:review-pass P={P} … -->` marker + a `samuel:run` block · the second audit's confirmed findings as one PR comment |
+| **A**udit | `/samuel:pr-self-audit`, executing · a read-only second audit in round 1 when the selected profile requires it (default M/L, another model family) | ONE PR review carrying a `<!-- samuel:review-pass P={P} … -->` marker + a `samuel:run` block · the second audit's confirmed findings as one PR comment |
 | **A**ddress | `/samuel:address-pr-comments` | fixes + ONE `## Resolution — pass {P}` comment + a `samuel:run` block |
 | **S**implify | `/samuel:interrogate` → native `/simplify` → `/samuel:remove-slop` | delete what should not exist, tidy what stays, then remove the slop — commits over the branch diff, or nothing; the `**Simplify pass:**` comment carries a `samuel:run` block (`phase: simplify`) when something changed |
 
@@ -51,9 +56,9 @@ Each phase is an existing skill, launched as its own process. IAAS reads state, 
 
 No chip on the item → treat as **M** and say so in the CONFIRM block. A `direct` chip is a ceiling of **0**: say so at CONFIRM and hand the item back to the open session (`../../reference/plan-templates.md` § Sizing, Direct lane) — an audit round on a stylesheet audits nothing the human's eyes did not already settle. A ceiling is a maximum, never a target: rounds stop the moment the loop converges, because every extra audit is a full model run against real money.
 
-**Before CONFIRM, check the barrier:** require `test -f {worktree}/.claude/autonomous-ship.json` for the default launch chain (setup in `../conductor/references/autonomous-run.md` § 2). For a Codex-only handoff, check the worker restrictions in `references/phase-contracts.md` § Codex-only phases before releasing any phase contract.
+**Before CONFIRM, check the barrier:** require `{worktree}/.claude/autonomous-ship.json` for the default and Codex-only chains (`../conductor/references/autonomous-run.md` § 2). For Codex-only and Antigravity-only, verify the selected profile’s worker restrictions before releasing any phase contract. Claude settings alone cannot enforce another runtime’s permissions.
 
-**CONFIRM the item, the ceiling and its source before launching anything.** **WAIT.** (Autonomous: proceed on the derived ceiling and record it. attended-auto: announce the ceiling and its source in one line.)
+**CONFIRM the item, the ceiling and its source before launching anything.** **WAIT.** (Autonomous: proceed on the derived ceiling and record it.) (attended-auto: announce the item, ceiling and source after the barrier passes. Continue only within the approved run and budget.)
 
 ## When the loop stops
 
@@ -72,11 +77,9 @@ Whichever fired, the report's last line is the output of `/samuel:land --dry-run
 
 ## Run accounting
 
-Capture cost, turns and tokens per phase (`--output-format stream-json`, read the `result` line), and post ONE run report to the rolling **`conductor:log`** issue — the same timeline the conductor and waves already write to (ADR 0003, format in `../../reference/automated-trigger.md` § The run report). Add a `rounds` column: the ceiling, how many actually ran, and which stop rule fired. Cost per accepted change is the number this makes visible; a wave of this shape has run $27-53. The model/effort behind each individual phase no longer needs the run report at all — every artifact a phase posts carries its own `samuel:run` block (`../../reference/github-operations.md` § Run metadata), readable straight off the PR.
+Capture cost, turns and tokens from each runtime (Claude `stream-json` result). Mark unavailable fields as unknown. At the authorized gate, post ONE run report to the rolling **`conductor:log`** issue — the same timeline the conductor and waves already write to (ADR 0003, format in `../../reference/automated-trigger.md` § The run report). Add a `rounds` column: the ceiling, how many actually ran, and which stop rule fired. Cost per accepted change is the number this makes visible; a wave of this shape has run $27-53. The model/effort behind each individual phase no longer needs the run report at all — every artifact a phase posts carries its own `samuel:run` block (`../../reference/github-operations.md` § Run metadata), readable straight off the PR.
 
 ## Gotchas
-
-_Add a line each time Claude trips on something._
 
 - **The audit must not share context with the implementer.** Launch it as its own process, never as a continuation — an auditor that watched the code being written reviews the reasoning, not the diff. Same doctrine as `/samuel:validate` Step 2.5, at process scale instead of subagent scale.
 - **An empty phase return is indistinguishable from a clean one.** Rule 4 exists because both print nothing; the branch's commit count is what separates them.
@@ -86,5 +89,5 @@ _Add a line each time Claude trips on something._
 - **IAAS audits behaviour.** Pixels the human judges from a capture get no audit loop and no worker phase — the reflex to wrap every item in fresh-context phases is what turns a thirty-line stylesheet change into an hour. The `direct` chip exists so that reflex has to argue with a value the human set.
 - **The size chip is read, never re-judged.** If the item has no chip, say so at CONFIRM rather than inventing a complexity estimate — a heuristic built on the agent's self-assessment is decorative (`../../reference/pipeline.md` § The unknowns seam).
 - Phase prompts go in via **stdin**, not as an argument — a multi-paragraph contract on the command line hits the shell's own limits and quoting rules.
-- Launch the next phase only after the previous one exited 0 and wrote a `success` result line to its own log; a phase that runs on top of a failed predecessor audits a tree nobody built.
+- Require verified completion before starting the next phase. For Claude this requires exit 0 and a `success` result line. For named profiles check the matching runtime result and deliverable.
 - **The only launch for a Claude phase is the backgrounded `claude -p` in `references/phase-contracts.md` § The chain.** An interactive `claude --name iaas-*` session never exits: six runs left 30 idle TUIs (~12 GB of memory). Diagnose leftovers with `pgrep -fl 'name iaas-'`.

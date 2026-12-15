@@ -1,6 +1,6 @@
 ---
 name: roadmap
-description: "Product Ownership session — read the product's real state and propose prioritized bets (what to build next and why), persisted as roadmap:* issues ready to promote into the pipeline. Discovery, upstream of plan. Trigger on 'roadmap', 'product direction', 'what to build next', 'what is next for the product', 'upcoming capabilities', 'opportunities', 'where to take this'."
+description: "Prioritize future product bets and record them as roadmap issues before planning. “What to build next”."
 allowed-tools: Bash(gh *) Bash(git log *) Bash(git branch *) Bash(awk *) Bash(test *) Bash(ls *) Bash(date *) Read Write Edit Glob Agent AskUserQuestion
 ---
 
@@ -56,7 +56,7 @@ State the north star from the vision/README; if absent or stale, propose one and
 
 ## Phase 3: GENERATE BETS
 
-Run the **discovery lenses** (`product-ownership.md`): capability completion · value/job · differentiation · friction/debt · adjacent expansion · founder/market signal. Generate a *wide* set of candidates (10–20), each as a one-liner: *job → outcome*. Don't filter yet. If a `--focus "{theme}"` arg was given, bias the lenses to it.
+Run the **discovery lenses** (`product-ownership.md`): capability completion · value/job · differentiation · friction/debt · adjacent expansion · founder/market signal. Explore distinct *job → outcome* candidates across the relevant lenses before ranking. Stop when new ideas repeat an existing outcome. If a `--focus "{theme}"` arg was given, bias the lenses to it.
 
 ## Phase 4: PRIORITIZE
 
@@ -108,8 +108,6 @@ When the founder commits a bet, hand it to the pipeline: `gh issue edit {n} -R {
 `/samuel:next` also surfaces `roadmap:now` bets and can route a chosen one through promotion.
 
 ## Gotchas
-
-_Add a line each time Claude trips on something._
 
 - Discovery ≠ delivery: never write an Executor Plan here. A bet is a mini-brief; the plan is `/samuel:plan` after promotion.
 - Don't invent market demand or revenue numbers — that's the founder's context. Surface options, ask, weight their signal.

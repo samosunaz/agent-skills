@@ -83,8 +83,6 @@ A repo may carry a `REVIEW.md` at its root. Its rules **override** these default
 
 ## Gotchas
 
-_Add a line each time Claude trips on something._
-
 - This file is the **single source** for the rubric. Do not re-inline severity/categories/thresholds into a consuming skill or agent — link here (skills) or inject it via prompt (subagents).
 - Severity drives `/samuel:validate`'s `Overall` verdict mechanically: any Blocker → FAIL. Keep the Blocker bar honest.
 - "High-signal only" is the whole point — a rubric that flags nits at Blocker severity makes the gate worthless.
