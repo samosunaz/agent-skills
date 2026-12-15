@@ -1,7 +1,7 @@
 ---
 name: address-pr-comments
 description: "Address new feedback on your own PR. Verify changes, reply to review threads and request another review."
-allowed-tools: Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git remote *) Bash(git rev-parse *) Bash(git config *) Bash(git status *) Bash(git worktree *) Bash(git fetch *) Bash(git checkout *) Bash(git switch *) Bash(git cherry-pick *) Bash(git stash *) Bash(git add *) Bash(git commit *) Bash(git push *) Bash(gh pr *) Bash(gh issue *) Bash(gh api *) Bash(gh event *) Bash(gh version *) Bash(awk *) Bash(head *) Bash(basename *) Bash(pwd *) Bash(test *) Read Grep Glob Edit Write Agent AskUserQuestion
+allowed-tools: Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git remote *) Bash(git rev-parse *) Bash(git config *) Bash(git status *) Bash(git worktree *) Bash(git fetch *) Bash(git checkout *) Bash(git switch *) Bash(git cherry-pick *) Bash(git stash *) Bash(git add *) Bash(git commit *) Bash(git push *) Bash(gh pr *) Bash(gh issue *) Bash(gh api *) Bash(gh event listen *) Bash(gh event subscription list) Bash(awk *) Bash(head *) Bash(basename *) Bash(pwd *) Bash(test *) Read Grep Glob Edit Write Agent AskUserQuestion
 ---
 
 # Address PR Comments
@@ -202,7 +202,7 @@ If a worktree was created in Step 2, recommend keeping it until merge. If checko
 
 ## Step 10: WAIT (`--watch` or interactive opt-in)
 
-Runs when Step 8 posted to an `OPEN` PR in an attended session (headless runs end at Step 9). Check whether `gh event listen` is available (`gh version` ≥ 2.105 and account access). When unavailable, end at Step 9.
+Runs when Step 8 posted to an `OPEN` PR in an attended session (headless runs end at Step 9). Use [Wait on a pull request](../../reference/github-operations.md#wait-on-a-pull-request) for the once-per-session Event Streams check. On `unavailable`, report that the user can invoke this skill again when a review arrives and end at Step 9.
 
 When `--watch` was passed or the user already opted into watching earlier in this session, enter the listener directly without re-asking (up to 3 cycles or 90 minutes total). Otherwise ask once:
 
@@ -212,9 +212,9 @@ Wait for the next review on PR #{number}?
 2. No, finish here
 ```
 
-On **1** (or `--watch`), run `gh event listen --resource {pr_url} --event com.github.pull_request.review.submitted.v1,com.github.pull_request.state.changed.v1,com.github.pull_request.merge_conflict.v1,com.github.pull_request.check_suite.status.changed.v1 --timeout 30m` in the background. Immediately after attaching, read the PR state (`gh pr view {number} -R {owner}/{repo} --json state,reviewDecision,mergeable`) and unprocessed review IDs to catch events that landed before attach, and re-read on every exit:
+On **1** (or `--watch`), follow the adapter's listen-before-read sequence above. Compare submitted IDs to the `Reviews:` IDs from Resolution markers and IDs inspected in empty passes during this watch. A review arriving mid-pass stays new unless that pass actually covered it. Keep one budget across passes, at most three listener cycles and 90 minutes from the first start.
 
-- **`MERGED`, `CLOSED`, `APPROVED` (with no blocking review), merge conflict, or CI failure** → stop the listener, report the state, and end.
+- **`MERGED`, `CLOSED`, `APPROVED` (with no blocking review), `mergeable` = `CONFLICTING`, or a failed check run or commit status in `statusCheckRollup`** → stop the listener, report the state, and end.
 - **Unprocessed review on an `OPEN` PR** → stop the listener and start the next pass from Step 1 (Step 6 still gates outward push/replies). After publishing, re-enter Step 10 automatically while under the 3-cycle / 90m cap.
 - **`OPEN`, nothing new** after an event or empty Step 4 pass → re-listen automatically within the cap without prompting.
 - **Exit 8 (timeout) after 90m / 3 cycles, or any exit other than 0 or 8** → report and end.

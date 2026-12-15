@@ -1,7 +1,7 @@
 ---
 name: pr-self-audit
 description: "Review a PR for bugs, security, and logic errors. High-signal only. Trigger on 'review pr', 'code review', 'audit this pr'."
-allowed-tools: Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git remote *) Bash(git rev-parse *) Bash(git config *) Bash(gh pr *) Bash(gh api *) Bash(head *) Read Grep Glob Agent AskUserQuestion
+allowed-tools: Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git remote *) Bash(git rev-parse *) Bash(git config *) Bash(gh pr *) Bash(gh issue view *) Bash(gh api *) Bash(head *) Read Grep Glob Agent AskUserQuestion
 ---
 
 # PR Self Audit
@@ -51,15 +51,17 @@ Severity, categories, the confidence bar (≥80%), the diff boundary, what NOT t
 ### Find the PR
 
 - **If PR number provided**: use it directly
-- **If URL provided**: extract number
+- **If URL provided**: use its repository and number throughout
 - **If no parameter**: check current branch from Context above
   - If branch has an open PR (from "PR list" in Context), use it
   - Otherwise: ask which PR to review
 
 ### Screening — skip if not worth reviewing
 
+Keep this single response for Steps 2 and 5, including prior reviews and their bodies. Stop on a failed read.
+
 ```bash
-gh pr view {number} --json state,isDraft,additions,deletions,changedFiles
+gh pr view {number} -R {owner}/{repo} --json id,url,state,isDraft,additions,deletions,changedFiles,files,title,body,headRefName,baseRefName,headRefOid,headRepository,headRepositoryOwner,author,labels,reviews
 ```
 
 | Condition | Action |
@@ -72,33 +74,21 @@ gh pr view {number} --json state,isDraft,additions,deletions,changedFiles
 
 ## Step 2: GATHER
 
-### Load PR context
+### Reuse the screening response
 
-```bash
-gh pr view {number} --json title,body,headRefName,baseRefName,author,labels
-```
+Use Step 1's title, body, branches, author and labels. Take changed paths from `files[].path`. If `files` is missing or its length differs from `changedFiles`, recover the inventory with `gh api --paginate "repos/{owner}/{repo}/pulls/{number}/files?per_page=100" --jq '.[].filename'`. Report any remaining coverage gap and withhold approval until the inventory is complete.
 
 ### Load diff
 
 ```bash
-gh pr diff {number}
+gh pr diff {number} -R {owner}/{repo}
 ```
 
-### Load changed files
+### Prior review passes
 
-```bash
-gh pr diff {number} --name-only
-```
+Keep the full `reviews` array for the block-clearing rule. Filter `reviews[]` for bodies starting with `<!-- samuel:review-pass` and keep your own (Context's `gh login`). Your own passes + 1 is `P`. None → `P` = 1 and this is a full sweep.
 
-### Load prior review passes
-
-```bash
-gh pr view {number} --json reviews,author,headRefOid
-```
-
-Filter `reviews[]` for bodies starting with `<!-- samuel:review-pass` and keep your own (Context's `gh login`). Your own passes + 1 is `P`. None → `P` = 1 and this is a full sweep.
-
-**With a prior pass of your own, this run is a delta**: review what changed since that pass's `commit.oid`, and re-verify the IDs its marker listed against the code at the current head. The rest is not re-litigated. Recipe and the exact `startswith` guard: `references/review-output.md` § Passes.
+**With a prior pass of your own, this run is a delta**: review what changed since that pass's `commit.oid`, and re-verify the IDs its marker listed against the code at the current head. If the prior commit is missing, run a full sweep and still re-verify those IDs. See `references/review-output.md` § Passes for the `startswith` guard.
 
 ### Load project conventions
 
@@ -131,7 +121,7 @@ Spawn review agents in a **single message** for maximum coverage:
 
 ### Acceptance criteria check (if there is an associated work item)
 
-If the PR is linked to a work item (`Closes #N` in the body), read it — `gh issue view {N}` (the Brief's Acceptance Criteria) — and cross-check against its acceptance criteria:
+If the PR is linked to a work item (`Closes #N` in the body), read it — `gh issue view {N} -R {owner}/{repo}` (the Brief's Acceptance Criteria) — and cross-check against its acceptance criteria:
 - Which criteria are covered by the changes?
 - Which criteria are NOT covered?
 - Are there changes that go BEYOND the task scope?
@@ -154,10 +144,7 @@ Assign **severity** (🔴 Blocker / 🟡 Important / 🔵 Nit) and **category** 
 
 ### Build file link base
 
-```bash
-REPO=$(gh pr view {number} --json headRepository --jq '.headRepository.owner.login + "/" + .headRepository.name')
-HEAD_SHA=$(gh pr view {number} --json headRefOid --jq '.headRefOid')
-```
+Use Step 1's `headRepositoryOwner.login` and `headRepository.name` for `{REPO}` and `headRefOid` for `{HEAD_SHA}`. The PR URL and review endpoint stay in the base repository. If the head repository is gone, verify the commit is accessible in the base repository before linking there.
 
 File link format: `[{file}:{line}](https://github.com/{REPO}/blob/{HEAD_SHA}/{file}#L{line})`
 
@@ -165,8 +152,8 @@ File link format: `[{file}:{line}](https://github.com/{REPO}/blob/{HEAD_SHA}/{fi
 
 ### Review report format
 
-Rendered from `references/review-output.md` § Review report format. Two lines are not optional: the
-`<!-- samuel:review-pass P={P} findings={...} -->` marker opens the body, and in delta mode the scope
+Rendered from `references/review-output.md` § Review report format. The
+`<!-- samuel:review-pass P={P} findings={...} -->` marker opens the body, and on repeat passes the scope
 line follows it. Every finding heading carries its ID (`B{n}` / `I{n}` / `N{n}`) — that is what makes
 it addressable from the next pass and from the author side.
 
@@ -192,7 +179,7 @@ disagreeing with the verdict, which is what option 2 collects.
 
 ## Step 6: PUBLISH (if user chooses)
 
-Summary and every inline comment go in **one single** POST to the reviews endpoint, carrying the
+Use the screened `headRefOid` as `commit_id`. Summary and every inline comment go in **one single** POST to the reviews endpoint, carrying the
 `event` already resolved at the checkpoint. Then **read `reviewDecision` back** and report what
 GitHub actually recorded — an `APPROVE` that leaves the PR at `REVIEW_REQUIRED` is a fact the reviewer
 needs now, not at merge time. Payload, the `position` rule, the individual-comment endpoint to avoid,

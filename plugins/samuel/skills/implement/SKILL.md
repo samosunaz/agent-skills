@@ -75,7 +75,7 @@ Impact: {…}
 
 **e.1. Assess the blast radius (after any recorded decision):**
 
-A decision recorded in (e) — or any journal `D`/`V` entry whose `Affects` is not `none` — may constrain work **outside this Issue**: sibling sub-issues under the same parent, or issues that declare `Depends on:` the current one. Discover the affected set (parent → siblings → dependents recipes: `../../reference/github-operations.md` § Blast radius), read each candidate's Brief + Executor Plan, and classify: unaffected · aware (comment only) · invalidated (comment + label).
+A decision recorded in (e) — or any journal `D`/`V` entry whose `Affects` is not `none` — may constrain work **outside this Issue**: sibling sub-issues under the same parent, issues it blocks natively, or issues that declare `Depends on:` the current one. Discover the affected set (use issue URLs across repositories, see `../../reference/github-operations.md` § Blast radius), read each candidate's Brief + Executor Plan, and classify: unaffected · aware (comment only) · invalidated (comment + label).
 
 Present the impact map:
 

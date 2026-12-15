@@ -26,11 +26,10 @@ breaking whoever reads it by machine — and someone does: the author side
 (`../../address-pr-comments/references/pr-comment-resolution.md` § Pass markers) recognizes a review
 from this skill by this marker, not by its heading.
 
-**Reading it back.** Step 2's fetch already brought the payload; this is a filter over it, not a new
-call:
+**Reading it back.** Step 2 filters the reviews from Step 1's screening response in memory.
 
 ```jq
-.reviews[] | select(.body | startswith("<!-- samuel:review-pass"))
+.reviews[] | select((.body // "") | startswith("<!-- samuel:review-pass"))
 | {id, state, sha: .commit.oid, author: .author.login, marker: (.body | split("\n")[0])}
 ```
 
@@ -56,13 +55,11 @@ header not derivable from what GitHub already renders around it:
 > Pass {P} (delta) against `{short sha}`. Re-verifies {IDs from the previous pass}; the rest is not re-litigated.
 
 Without it, "no findings" reads as "I reviewed everything" when it can mean "I reviewed two nits".
-Mandatory in delta mode, omitted entirely on the first pass.
+Omit it on the first pass. For a repeat full sweep, say why the prior commit could not anchor a delta and list the IDs re-verified.
 
 ## Review report format
 
-**The first two lines are not optional.** The marker is what lets the next pass know this one existed;
-without it `P` returns to 1 forever and the author side stops recognizing the pipeline. The scope line
-appears only in delta mode.
+The marker always comes first so the next pass can count it. Include the scope line on every repeat pass.
 
 **Every finding carries its ID in the heading.** That is the only thing making it addressable across
 passes: without it you cannot compose `findings=`, and delta mode's "Re-verifies {IDs}" would point at
@@ -70,7 +67,7 @@ something the previous body never displayed. Never reuse an ID across passes on 
 
 ```markdown
 <!-- samuel:review-pass P={P} findings={B1,I2,N1} -->
-{if delta:} Pass {P} (delta) against `{short sha}`. Re-verifies {IDs from the previous pass}; the rest is not re-litigated.
+{if P > 1:} {scope line per § The scope line}
 
 ## Review: {PR title} (#{number})
 
@@ -248,12 +245,13 @@ header of its hunk.
 
 ## Confirm
 
-The event you sent and the verdict GitHub recorded are not the same thing until you check. Read it, do
-not assume it:
+After the POST, confirm the new decision using the PR node `id` from Step 1. The screening response predates the review. Report a failed or missing node read as unconfirmed.
 
 ```bash
-gh pr view {number} --json reviewDecision --jq '.reviewDecision'
+gh api graphql -f id='{id}' -f query='query($id: ID!) { node(id: $id) { ... on PullRequest { reviewDecision headRefOid } } }' --jq '.data.node'
 ```
+
+If the returned `headRefOid` differs from `commit_id`, report the new head as unreviewed.
 
 ```
 Review published at: {pr-url} — event sent {APPROVE | COMMENT | REQUEST_CHANGES}
