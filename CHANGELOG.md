@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.5.1](https://github.com/samosunaz/agent-skills/compare/v5.5.0...v5.5.1) (2026-12-15)
+
+
+### 🩹 Fixes
+
+* **samuel:** route Astra roles to gpt-6.3-astra ([#138](https://github.com/samosunaz/agent-skills/issues/138)) ([057c805](https://github.com/samosunaz/agent-skills/commit/057c805e76fd381b03eb529cc7263cbe658076c4))
+
 ## [5.5.0](https://github.com/samosunaz/agent-skills/compare/v5.4.0...v5.5.0) (2026-12-15)
 
 
