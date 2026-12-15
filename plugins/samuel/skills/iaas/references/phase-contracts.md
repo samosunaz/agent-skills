@@ -13,6 +13,8 @@ argument hits the shell's quoting rules and length limits, so write it to a file
 Write the contracts under a run-scoped directory (`/tmp/iaas-{item}/`) so a second item running in
 parallel cannot overwrite them.
 
+For the Implement phase, the launcher verifies `record.sh context` in the target checkout before dispatch. The branch must be `{type}/{N}-{slug}` with the requested item and a known phase. Resolve it before starting any restricted worker.
+
 ## Standing rules — every phase gets this block appended
 
 Every phase also gets one **Run metadata** line, filled with the values this launch actually used

@@ -1,7 +1,7 @@
 ---
 name: validate
 description: Validate the implementation against the plan, verify acceptance criteria, run the project gate, resolve & seal the journal, and analyze documentation impact. Mandatory final step before done.
-allowed-tools: Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git rev-parse *) Bash(git merge-base *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" *) Bash(gh *) Bash(awk *) Bash(test *) Bash(bun *) Bash(npm *) Bash(pnpm *) Bash(node *) Bash(gitleaks *) Bash(semgrep *) Read Edit Write Agent AskUserQuestion
+allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git branch *) Bash(git log *) Bash(git diff *) Bash(git rev-parse *) Bash(git merge-base *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" baseline *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" draft *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" journal *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" publish *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" gate *) Bash(gh *) Bash(awk *) Bash(test *) Bash(bun *) Bash(npm *) Bash(pnpm *) Bash(node *) Bash(gitleaks *) Bash(semgrep *) Read Edit Write Agent AskUserQuestion
 ---
 
 # Validate
@@ -15,14 +15,14 @@ Verify the implementation satisfies the plan and the Brief's Acceptance Criteria
 - Current branch: !`git branch --show-current 2>/dev/null || echo "NO_BRANCH"`
 - HEAD SHA: !`git rev-parse HEAD 2>/dev/null || echo "NO_HEAD"`
 - Recent commits: !`git log --oneline -n 20 2>/dev/null || echo "No commits"`
-- Repo: !`awk -v k=repo -v d=NO_REPO 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_REPO"`
-- Item: !`awk -v k=item -v d=NO_ITEM 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_ITEM"`
-- Feature: !`awk -v k=feature_slug -v d=NO_FEATURE 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_FEATURE"`
+- Pipeline: !`bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context 2>/dev/null || echo "NO_ITEM"`
 - Constitution: !`test -f CONSTITUTION.md && echo "present" || echo "none"`
 - Review overrides: !`test -f REVIEW.md && echo "REVIEW.md present" || echo "none"`
 - Security scan: !`awk '/^security_scan:/{sub(/^[^:]*: */,"");sub(/[ \t]*#.*$/,"");print;f=1}END{if(!f)print"NO_SCAN"}' .claude/samuel.md 2>/dev/null || echo "NO_SCAN"`
 
-> **Tracker**: `../../reference/tracker.md`. **Adapter**: `../../reference/github-operations.md`. **Journal**: `../../reference/implementation-notes.md`. **Records**: `../../reference/process-records.md`. **State**: `../../reference/task-context.md`.
+> **Tracker**: `../../reference/tracker.md`. **Adapter**: `../../reference/github-operations.md`. **Journal**: `../../reference/implementation-notes.md`. **Records**: `../../reference/process-records.md`. **State**: `../../reference/pipeline-context.md`.
+
+Use Pipeline’s `item` and `repo`. On `NO_ITEM`, run `record.sh context` for the diagnostic and route missing pickup to `/samuel:start-task`. Stop on an item mismatch or `phase=unknown`.
 
 ## Step 0: Resolve the journal
 
@@ -126,8 +126,7 @@ Both writes need the run's authority (`../../reference/process-records.md` § Au
 2. **Publish the report**: `record.sh publish --kind validation` with the Step 3 flags and `--expect` from Step 2. The body is never committed. Code refs follow the adapter § Linking: SHA permalinks if the branch is pushed, plain `path:line` otherwise (the usual case pre-`done` — don't push just to mint links). Exit 8 means the tree, `HEAD` or base moved since the baseline, or another session published a validation since the Step 2 read: the report describes another tree or competes with another result, so read it and validate again. Exit 8 `CONFLICT: UNVERIFIED` is the exception: the indexed validation has a creator or editor this login cannot trust (often a CI token). Rerun the same publish with `--take-over` at any autonomy level and announce it in one line: the old record's creator, that it stays as history, that no verdict is inherited (`../../reference/process-records.md` § Recovery).
 3. A non-zero exit or an unposted report means `/samuel:done` has no proof to accept: report it and stop. The script already read both records back. The seal goes first so that no PASS is ever gateable over a `living` journal; a seal without its report only routes `done` back here. An unpublished result also leaves the **earlier** published report in place, which may be a PASS at this same `HEAD`: say so in the report, and run no `done` or `conductor --ship` until this result is published. Keep the draft: while it differs from the published record, `record.sh gate` stops with `unpublished-draft`.
 4. **Present** the report (+ doc updates).
-5. **Set phase**: `.claude/task-context/{item}.md` → `phase: validate`, `last_updated: {today}`.
-6. Recommend: PASS → `/samuel:done`; FAIL → fix, re-run; PASS WITH NOTES → address, then `/samuel:done`.
+5. Recommend: PASS → `/samuel:done`; FAIL → fix, re-run; PASS WITH NOTES → address, then `/samuel:done`.
 
 ## Important Guidelines
 

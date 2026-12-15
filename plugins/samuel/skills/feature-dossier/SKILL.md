@@ -1,7 +1,7 @@
 ---
 name: feature-dossier
 description: "Create or update a living feature dossier — enriched markdown + Mermaid diagrams/flows — in a versioned product catalog. For big features that change product behavior; reference for humans and AI before future modifications. Output language configurable (--lang, default es). Trigger on 'feature dossier', 'document this feature', 'document this capability', 'feature catalog', 'update dossier'."
-allowed-tools: Bash(git log *) Bash(git diff *) Bash(git rev-parse *) Bash(git branch *) Bash(git remote *) Bash(gh pr *) Bash(gh issue *) Bash(gh release *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(date *) Bash(awk *) Bash(test *) Bash(ls *) Read Write Edit Glob Agent AskUserQuestion
+allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git log *) Bash(git diff *) Bash(git rev-parse *) Bash(git branch *) Bash(git remote *) Bash(gh pr *) Bash(gh issue *) Bash(gh release *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(date *) Bash(test *) Bash(ls *) Read Write Edit Glob Agent AskUserQuestion
 ---
 
 # Feature Dossier
@@ -21,7 +21,7 @@ Generate and maintain a **living dossier** per platform capability: enriched mar
 - Recent releases: !`gh release list --limit 5 2>/dev/null || echo "No releases"`
 - Catalog present: !`test -d docs/product && echo "present" || echo "absent"`
 - Existing dossiers: !`ls docs/product 2>/dev/null || echo "NO_CATALOG"`
-- Feature: !`awk -v k=feature_slug -v d=NO_FEATURE 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_FEATURE"`
+- Pipeline: !`bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context 2>/dev/null || echo "NO_ITEM"`
 
 ## Critical Rules
 
@@ -41,7 +41,7 @@ Generate and maintain a **living dossier** per platform capability: enriched mar
 /samuel:feature-dossier --pr 470                      (by PR)
 /samuel:feature-dossier --lang en                     (output in English; default es)
 /samuel:feature-dossier --root docs/capabilities      (override catalog root)
-/samuel:feature-dossier                               (interactive / uses task-context if a feature is active)
+/samuel:feature-dossier                               (interactive / uses the branch slug when available)
 ```
 
 ---
@@ -50,10 +50,10 @@ Generate and maintain a **living dossier** per platform capability: enriched mar
 
 **Goal**: fix capability, mode, catalog root, and output language.
 
-1. **Identify the capability** from the argument (name, `ENG-XXX`, `--pr`) or, if empty, from `Feature` in task-context; if nothing, ask the user.
+1. **Identify the capability** from the argument (name, `ENG-XXX`, `--pr`) or, if empty, from Pipeline’s `slug`; if nothing, ask the user.
 2. **Resolve the catalog root.** Default `docs/product/`. If `Catalog present` = `absent`, Glob for an existing convention (`docs/`, `documentation/`) and confirm the root with the user before creating anything. Respect `--root`.
 3. **Resolve the output language** from `--lang` (default `es`).
-4. **Derive the slug** (kebab-case; reuse `feature_slug` if feature-aware) and **detect mode**:
+4. **Derive the slug** (kebab-case; reuse `slug` if feature-aware) and **detect mode**:
    - Read/Glob `<root>/<slug>/README.md`. Exists → **UPDATE**. Doesn't → **CREATE**.
    - Before assuming CREATE, compare against `Existing dossiers` in case the capability is already documented under another slug; if matched, offer UPDATE.
 5. **Confirm with the user**: capability, slug, root, mode (CREATE/UPDATE), output language. **WAIT.**

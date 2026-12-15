@@ -5,10 +5,11 @@ A work item produces process records on its way to a PR: the spec, the implement
 `../scripts/record.sh` is the only writer and reader of every record, and this file is its contract. Skills call it and never repeat its logic. Run it from the target checkout with the absolute path of the installed plugin directory (the parent of this `reference/` directory) as `{plugin-root}`:
 
 ```bash
+bash "{plugin-root}/scripts/record.sh" context  # no flags, see pipeline-context.md
 bash "{plugin-root}/scripts/record.sh" {mode} --repo {repo} --item {item} …
 ```
 
-A skill writes `{plugin-root}` as `{skill-dir}/../..`, where `{skill-dir}` is the absolute directory of its own `SKILL.md`: its `allowed-tools` grants `bash` on that exact path only (`${CLAUDE_SKILL_DIR}` in place of `{skill-dir}`), scoped to `read` or `journal` where the skill needs only that mode, and any other form of the path asks for permission.
+A skill writes `{plugin-root}` as `{skill-dir}/../..`, where `{skill-dir}` is the absolute directory of its own `SKILL.md`: its `allowed-tools` grants `bash` on that exact path only (`${CLAUDE_SKILL_DIR}` in place of `{skill-dir}`), scoped to the modes each skill uses, and any other form of the path asks for permission.
 
 It runs `gh version`, `gh auth status`, `gh issue view|edit|comment` and `gh issue artifact list|view|create|edit`, plus read-only Git. It never runs `delete` or `gh api`, and content always travels in a file.
 
@@ -21,7 +22,7 @@ It runs `gh version`, `gh auth status`, `gh issue view|edit|comment` and `gh iss
 | validation | `<!-- samuel:validation -->` | `/samuel:validate` | `done`, `conductor`, `create-review-md` |
 | handoff | `<!-- samuel:handoff -->` | `/samuel:session-handoff create` | `session-handoff resume`, `conductor` |
 
-`Status` values: spec `draft | clarified`; journal `living | sealed`; validation `PASS | PASS WITH NOTES | FAIL`; handoff the phase it stopped in (`task-context.md` § Phase Values).
+`Status` values: spec `draft | clarified`; journal `living | sealed`; validation `PASS | PASS WITH NOTES | FAIL`; handoff the phase it stopped in (`pipeline-context.md` § Phase values).
 
 ## Shape
 
@@ -109,7 +110,7 @@ A consumer acts on a record only when every check holds. Otherwise it stops and 
 |---|---|---|
 | Retrieved | a lookup failed, or an index is pending or ambiguous (5) | Report the stage and cause and stop; § Recovery. |
 | Exists | a successful read found no source (3) | The phase never ran or its write failed. Run the producer. |
-| Item | `Item` is not this Issue (4) | Wrong issue or orphaned context (`task-context.md` § Lifecycle). Stop. |
+| Item | `Item` is not this Issue (4) | Wrong Issue. Check the branch and the requested item. Stop. |
 | Source | `verified=no` (4 with `--current`) | Untrusted or malformed. Report the author and stop. |
 | Revision | validation: `--current` exits 4 | Stale proof. Re-run `/samuel:validate`. |
 | Status | the status does not allow the step (a `living` journal at `done`) | Run the step that sets it. |

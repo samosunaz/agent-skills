@@ -1,5 +1,5 @@
 <!-- The body of the samuel:spec record. record.sh writes the marker, the header and the run block. -->
-- **Feature**: {feature_slug}  ·  **Priority**: {P1 if MVP, P2 if v2, etc.}  ·  **Date**: {YYYY-MM-DD}  ·  **Constitution check**: {aligned / N violations / N/A}
+- **Feature**: {slug}  ·  **Priority**: {P1 if MVP, P2 if v2, etc.}  ·  **Date**: {YYYY-MM-DD}  ·  **Constitution check**: {aligned / N violations / N/A}
 
 ## User Scenarios
 

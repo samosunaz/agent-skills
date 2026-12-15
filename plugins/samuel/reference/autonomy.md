@@ -14,7 +14,7 @@ The middle level exists because a large share of interactive acks answer questio
 
 0. **The run is unattended** — `/samuel:conductor`, any headless `claude -p` + `/goal` invocation, or `GITHUB_ACTIONS=true` — → `autonomous`, unconditionally. The file key is ignored for the duration of the run, in either direction: it cannot grant the level and it cannot take it away. Two failures this closes. A conductor run that read `attended-auto` would inherit that level's *waits* — the dirty-tree gate below is marked `**waits**`, while the conductor's own clause stashes and records — and an unattended run that waits stalls until it times out. A headless run that stayed on `attended-auto` would be worse than either level: it announces to a chat with no reader, and the recording contract below then has it write **no** journal entry and **no** Issue comment, so the assumptions leave no trace at all. `autonomous`'s "always journal" column exists for exactly that reader-less case.
 
-Otherwise the key lives in `samuel.md`, resolved per-repo first, then globally, then defaulting off:
+For attended runs, an explicit instruction for this turn wins. Otherwise the default lives in `samuel.md`, resolved per-repo first, then globally, then defaulting off:
 
 1. `.claude/samuel.md` in the repo — per-repo override
 2. `~/.claude/samuel.md` — global default across every repo
@@ -49,7 +49,7 @@ Cited by **section**, never by line: this table's own arrival shifted every line
 | `done` | § Step 5 — return to main | option 1 |
 | `next` | § Process (2) — exactly one candidate | pull it |
 | `start-task` | § Branch / worktree | the mode the context recommends |
-| `start-task` | § Spec requirement | `false` |
+| `start-task` | § Spec requirement | follow the Issue, default `false` |
 | `start-task` | § Dirty working tree | **waits** — uncommitted work |
 | `session-handoff` | § Step 3 — resume options (resume mode) | option 1, continue the task |
 | `create-atomic-commit` | § Process (2) — the commit plan | commit as planned; the `main` guard in § Process (0) still asks |
@@ -76,7 +76,7 @@ No level auto-advances any of these. They are not checkpoints to be optimised; t
 - A red gate, or a `Blocker` from the independent reviewer
 - An incomplete Definition of Done
 - An open `Q-NNN` carrying `Blocking: yes`
-- Orphaned context — a `task-context.md` pointing at a CLOSED item
+- A resolved item that is CLOSED
 - Any outward action: `git push`, opening or merging a PR, marking one ready, publishing `pr-self-audit` comments, cross-posting to another Issue
 
 Five actions are outside that last line at every level and need no approval: a local commit on the run's own branch, a comment on the run's own Issue that § Recording contract asks for, a lifecycle message to the run's own coordinator, a retry of a read-only or idempotent command, and linking the run's own branch to its own Issue at pickup (`createLinkedBranch` at a commit that already exists on the remote, so no code leaves the machine). A list that names only what to stop on gets read wider than it was written, and a run that holds back its own record is as broken as one that pushes.
@@ -93,7 +93,7 @@ What separates `attended-auto` from `autonomous` is *where the record goes*, and
 
 The chat line is the review surface. It names the gate and the value taken, in one line, at the moment it happens — not batched into a summary at the end, which is a report nobody reads against a decision nobody can still change cheaply.
 
-The journal row is narrower than it looks, and deliberately so. Taking the obvious default at a gate is not a decision — that is the premise the whole level rests on — so thirteen of the fifteen gates above write nothing: five resolve before any journal exists (`next`, both `start-task` gates, `session-handoff`, `create-atomic-commit`), and the rest merely continue work already agreed. The exceptions are `done` § Step 1, which journals when the item was resolved from anywhere other than `task-context.md`: there the default picked *which issue the PR closes*, and that is an ambiguity with a wrong answer; and `implement` § Step 2 (a), where the default picks a testing seam the plan never named. Under `autonomous` the column is `always` because the chat line has no reader — the journal is the only surface left.
+The journal row is narrower than it looks, and deliberately so. Taking the obvious default at a gate is not a decision — that is the premise the whole level rests on — so thirteen of the fifteen gates above write nothing: five resolve before any journal exists (`next`, both `start-task` gates, `session-handoff`, `create-atomic-commit`), and the rest merely continue work already agreed. The exceptions are `done` § Step 1, which journals when the branch did not identify the item: there the default picked *which issue the PR closes*, and that is an ambiguity with a wrong answer; and `implement` § Step 2 (a), where the default picks a testing seam the plan never named. Under `autonomous` the column is `always` because the chat line has no reader — the journal is the only surface left.
 
 A run that writes a `D-NNN` per phase boundary is not being thorough; it is burying the entries that record real choices under a log of the level working as designed.
 

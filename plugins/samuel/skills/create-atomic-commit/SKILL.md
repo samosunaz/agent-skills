@@ -1,7 +1,7 @@
 ---
 name: create-atomic-commit
 description: Create git commits with user approval and no AI attribution. Reviews changes, plans atomic commits following conventional commits, and executes upon confirmation.
-allowed-tools: Bash(git branch *) Bash(git status *) Bash(git diff *) Bash(git log *) Bash(git add *) Bash(git commit *) Bash(git checkout *) Bash(cat *) Bash(awk *) Read Glob AskUserQuestion
+allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git branch *) Bash(git status *) Bash(git diff *) Bash(git log *) Bash(git add *) Bash(git commit *) Bash(git checkout *) Bash(cat *) Bash(awk *) Read Glob AskUserQuestion
 ---
 
 # Commit Changes
@@ -20,8 +20,7 @@ Create git commits for the changes made during this session.
 - Unstaged changes: !`git diff --stat 2>/dev/null || echo ""`
 - Recent commits (style reference): !`git log --oneline -5 2>/dev/null || echo "No commits"`
 - Commitlint config: !`cat commitlint.config.mjs 2>/dev/null || cat commitlint.config.js 2>/dev/null || cat commitlint.config.ts 2>/dev/null || cat .commitlintrc.json 2>/dev/null || echo "No commitlint config found"`
-- Item: !`awk -v k=item -v d=NO_ITEM 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_ITEM"`
-- Feature: !`awk -v k=feature_slug -v d=NO_FEATURE 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_FEATURE"`
+- Pipeline: !`bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context 2>/dev/null || echo "NO_ITEM"`
 
 ## Pre-requisites
 
@@ -41,17 +40,7 @@ If current branch is `main` or `master`:
 
 ### 0.5) Detect pipeline mode
 
-Determine if this commit is part of an active task pipeline:
-
-- **Pipeline mode ON** if ANY of:
-  - `.claude/task-context/{item}.md` exists and references `TASK-XXX`
-  - Branch name matches `TASK-[0-9]+`
-- **Pipeline mode OFF** otherwise (standard behavior, skip enrichment in step 1)
-
-If pipeline mode ON, extract:
-- **Task ID**: `TASK-XXX` from task context or branch name
-- **Phase**: current phase number and total from the Executor Plan (task context or Issue body)
-- **Task name**: from task context
+Pipeline mode is on when `record.sh context` returns an `item`. Use `#{item}` and the branch `slug`. Include the step or phase number only when already known from the Issue’s Executor Plan. With `NO_ITEM`, skip enrichment.
 
 ### 1) Plan your commit(s)
 
@@ -68,7 +57,7 @@ Using the context above:
 ```
 <type>(<scope>): <description>
 
-TASK-XXX | Phase N/M: <phase-name>
+#{item} | Phase N/M: <phase-name>
 
 Decisions:
 - <key technical decision and reasoning>
@@ -78,7 +67,7 @@ Next:
 ```
 
 Rules for pipeline body:
-- First line after blank: `TASK-XXX | Phase N/M: <name>` — omit phase if unknown
+- First line after blank: `#{item} | Phase N/M: <name>` — omit phase if unknown
 - `Decisions:` only if non-obvious choices were made. Omit for trivial commits.
 - `Next:` brief pointer to what follows. One or two lines maximum.
 - Total body under 10 lines. It's a mini-handoff, not a full handoff.
@@ -124,8 +113,7 @@ _Add a line each time Claude trips on something._
 - When on main, always suggest a branch BEFORE committing. Never commit directly to main.
 - Scope must match `scope-enum` in commitlint config. Check before using a scope.
 - Pipeline body is for substantial commits only. Trivial changes (typos, imports) get standard one-line commits even in pipeline mode.
-- `TASK-XXX` goes in the commit **body**, never in the subject — it breaks release-please parsing.
-- If `NO_TASK_CONTEXT` appears in context, pipeline mode is OFF. Do not guess.
+- `#{item}` goes in the commit **body**, never in the subject — it breaks release-please parsing.
 
 ## Remember
 

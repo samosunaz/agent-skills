@@ -2,6 +2,7 @@
 # The one reader and writer of a work item's process records (spec, journal,
 # validation, handoff). Contract: plugins/samuel/reference/process-records.md.
 #
+#   record.sh context
 #   record.sh status   --repo O/R --item N
 #   record.sh read     --repo O/R --item N --kind K [--current] [--out F]
 #   record.sh publish  --repo O/R --item N --kind K --status S --body-file F
@@ -32,10 +33,12 @@ WHO='def who: if type == "object" then (.login // "") elif type == "string" then
 
 die() { echo "record: $2" >&2; exit "$1"; }
 
-[ $# -ge 1 ] || die 2 "usage: record.sh status|read|publish|baseline|gate|draft|scratch|journal --repo O/R --item N ..."
+[ $# -ge 1 ] || die 2 "usage: record.sh context | record.sh status|read|publish|baseline|gate|draft|scratch|journal --repo O/R --item N ..."
 mode=$1; shift
 action=
-case "$mode" in status|read|publish|baseline|gate|draft|scratch) ;;
+case "$mode" in
+  context) [ "$#" = 0 ] || die 2 "usage: record.sh context" ;;
+  status|read|publish|baseline|gate|draft|scratch) ;;
   journal) action=${1-}; shift || true
     case "$action" in open|sync) ;; *) die 2 "journal open | sync" ;; esac ;;
   *) die 2 "unknown mode '$mode'" ;;
@@ -76,11 +79,29 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+if [ "$mode" = context ]; then
+  branch=$(git branch --show-current 2>/dev/null) || die 2 "context requires a Git checkout"
+  [[ "$branch" =~ ^[^/]+/([1-9][0-9]*)-([^/]+)$ ]] ||
+    die 2 "no item on branch '${branch:-detached HEAD}': expected <prefix>/<N>-<slug>"
+  item=${BASH_REMATCH[1]} slug=${BASH_REMATCH[2]}
+  root=$(git rev-parse --show-toplevel)
+  config="$root/.claude/samuel.md"
+  # A linked worktree usually lacks the ignored repo config.
+  if [ ! -f "$config" ]; then
+    primary=$(git worktree list --porcelain | sed -n '1s/^worktree //p')
+    config="$primary/.claude/samuel.md"
+  fi
+  [ -r "$config" ] || die 2 "missing repo config: $config"
+  repo=$(awk '/^repo:/{sub(/^[^:]*:[[:space:]]*/, ""); sub(/[[:space:]]*(#.*)?$/, ""); print; exit}' "$config")
+  constitution=none
+  [ ! -f "$root/CONSTITUTION.md" ] || constitution=CONSTITUTION.md
+fi
+
 printf '%s' "$repo" | grep -Eq '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$' || die 2 "--repo must be owner/name"
 printf '%s' "$item" | grep -Eq '^[1-9][0-9]*$' || die 2 "--item must be an Issue number"
 [ "$take_over" = 0 ] || [ "$mode" = publish ] || [ "$mode$action" = journalopen ] || die 2 "--take-over applies to publish and journal open only"
 case "$mode" in scratch|journal) kind=journal ;; baseline|gate) kind=validation ;; esac
-[ "$mode" = status ] || set_kind "$kind" || die 2 "--kind must be one of: $KINDS"
+[ "$mode" = context ] || [ "$mode" = status ] || set_kind "$kind" || die 2 "--kind must be one of: $KINDS"
 
 tmp=$(mktemp -d "${TMPDIR:-/tmp}/samuel-record.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
@@ -240,7 +261,9 @@ lc() { printf '%s' "$1" | tr '[:upper:]' '[:lower:]'; }
 # canonical URL GitHub returns for this Issue, only when it names the requested
 # repository (case-insensitive); an organization owner matches no actor login.
 fetch_issue() {
-  gh issue view "$item" -R "$repo" --json body,comments,url > "$tmp/issue.json" 2>"$tmp/err" \
+  local fields=body,comments,url
+  [ "$mode" != context ] || fields=$fields,labels,state
+  gh issue view "$item" -R "$repo" --json "$fields" > "$tmp/issue.json" 2>"$tmp/err" \
     || idx_stop issue-unreadable "gh issue view failed; a failed lookup is not absence: $(gherr)"
   jq -r .body "$tmp/issue.json" > "$tmp/base.md"
   onenl "$tmp/base.md"
@@ -340,8 +363,11 @@ legacy_resolve() {
 }
 identity() { if [ "$src_surface" = none ]; then echo none; else echo "$src_surface:$src_ref:$(digest "$tmp/src.md")"; fi; }
 list_named() {
-  gh issue artifact list "$item" -R "$repo" --json number,name,body,creator,updatedByActor,url,updatedAt \
-    > "$tmp/all.json" 2>"$tmp/err" || return 1
+  # Only context resolves several kinds against the same read-only snapshot.
+  if [ "$mode" != context ] || [ ! -f "$tmp/all.json" ]; then
+    gh issue artifact list "$item" -R "$repo" --json number,name,body,creator,updatedByActor,url,updatedAt \
+      > "$tmp/all.json" 2>"$tmp/err" || return 1
+  fi
   jq -c --arg n "$name" '[.[] | select(.name == $n)]' "$tmp/all.json" > "$tmp/named.json"
 }
 # The full read: index, then pending writes, then unindexed artifacts, then
@@ -371,6 +397,55 @@ resolve_all() {
   [ "$nc" != 1 ] || idx_stop index-missing "index missing: the Brief of #$item has no '$prefix' line, yet one $kind record was written (above). If a Brief rewrite dropped it, restore that exact line at the end of the Brief, before $PLAN_MARKER (the Issue's edit history shows it); if a write stopped before indexing, publish the same record again"
   idx_stop index-missing "index missing: the Brief of #$item has no '$prefix' line, yet $nc $kind records were written (above). Restore the line that was indexed before, from the Issue's edit history, at the end of the Brief before $PLAN_MARKER; the script never picks one"
 }
+
+# --- context: routing hints only. The close gate still verifies the proof. ----
+context_record() {
+  set_kind "$1"
+  resolve_all
+  [ "$src_surface" = none ] || {
+    [ "$src_item" = "#$item" ] && grep -Eqx "$statuses" <<<"$src_status"
+  } || die 4 "invalid $kind record for #$item"
+}
+
+context_phase() {
+  local labels journal
+  preflight; active_login; fetch_issue
+  jq -e '(.body | type) == "string" and (.labels | type) == "array"' "$tmp/issue.json" >/dev/null || return 1
+  labels=$(jq -r '.state, .labels[].name' "$tmp/issue.json")
+  if grep -Eqx 'CLOSED|pipeline:in-review' <<<"$labels"; then echo end; return; fi
+  if grep -qx 'pipeline:blocked' <<<"$labels"; then echo unknown; return; fi
+
+  context_record journal
+  journal=$src_status
+  context_record validation
+  case "$journal:$src_status" in
+    living:*|*:FAIL|sealed:) echo implement; return ;;
+    *:PASS|*:'PASS WITH NOTES') echo validate; return ;;
+  esac
+
+  if grep -Eqx 'pipeline:(ready|planned)' <<<"$labels" ||
+    run_split content "$tmp/base.md" | awk -v marker="$PLAN_MARKER" '
+      $0 == marker {plan=1; next}
+      !plan || /^[[:space:]]*$/ || /^## Executor Plan/ || /^> Self-contained/ || /^_Not planned yet/ || /^spec_required:/ {next}
+      {filled=1} END {exit !filled}'; then
+    echo plan; return
+  fi
+  context_record spec
+  if [ -n "$src_status" ]; then echo spec; else echo setup; fi
+}
+
+if [ "$mode" = context ]; then
+  phase=$(context_phase 2>/dev/null) || phase=unknown
+  spec_required=false
+  if [ -f "$tmp/base.md" ]; then
+    spec_required=$(awk '/^[[:space:]]*spec_required:[[:space:]]*(true|false)[[:space:]]*$/ {
+      sub(/.*:[[:space:]]*/, ""); sub(/[[:space:]]*$/, ""); value=$0
+    } END {print value ? value : "false"}' "$tmp/base.md")
+  fi
+  printf '%s\n' "item=$item" "slug=$slug" "branch=$branch" "repo=$repo" \
+    "phase=$phase" "spec_required=$spec_required" "constitution=$constitution"
+  exit 0
+fi
 
 # --- status: discovery only, verifies nothing ---------------------------------
 if [ "$mode" = status ]; then

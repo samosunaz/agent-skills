@@ -14,8 +14,10 @@ Drive inside a dedicated git worktree on a feature branch — never the primary 
 
 ```bash
 git worktree list                        # the conductor must run inside one of these
-git -C <worktree> branch --show-current  # must be a feature/* branch
+git -C <worktree> branch --show-current  # must be {type}/{item}-{slug}
 ```
+
+Before launch, confirm `record.sh context` in the target worktree resolves the intended Issue. For bootstrap from an item number, perform this check immediately after pickup.
 
 The SAFETY GATE aborts on a local main checkout or `main`/`master` (in CI, a non-main branch on the ephemeral runner is equivalent isolation — see `../../../reference/automated-trigger.md`).
 

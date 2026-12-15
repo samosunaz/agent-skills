@@ -1,7 +1,7 @@
 ---
 name: find-unknowns
-description: "Map-vs-territory audit — surface known unknowns, unknown knowns, and unknown unknowns of an idea, Issue, or diff before they get expensive. Modes: audit (default), preflight (Issue N), teach (--teach «domain»), quiz (--quiz [N]). Standalone — no task-context required. Trigger on 'find unknowns', 'unknowns', 'blind spot', 'what am i missing', 'quiz me'."
-allowed-tools: Bash(gh issue view *) Bash(gh issue comment *) Bash(gh pr view *) Bash(gh pr diff *) Bash(git diff *) Bash(git log *) Bash(git branch *) Bash(git rev-parse *) Bash(awk *) Bash(date *) Read Grep Glob Agent Write Edit AskUserQuestion
+description: "Map-vs-territory audit — surface known unknowns, unknown knowns, and unknown unknowns of an idea, Issue, or diff before they get expensive. Modes: audit (default), preflight (Issue N), teach (--teach «domain»), quiz (--quiz [N]). Standalone — no pipeline required. Trigger on 'find unknowns', 'unknowns', 'blind spot', 'what am i missing', 'quiz me'."
+allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(gh issue view *) Bash(gh issue comment *) Bash(gh pr view *) Bash(gh pr diff *) Bash(git diff *) Bash(git log *) Bash(git branch *) Bash(git rev-parse *) Bash(awk *) Bash(date *) Read Grep Glob Agent Write Edit AskUserQuestion
 ---
 
 # Find Unknowns (Map vs Territory)
@@ -14,7 +14,7 @@ The prompt, Brief, or plan is the **map**; the codebase and domain are the **ter
 
 ## Pipeline Position
 
-Standalone — runs with zero pipeline state, in any repo or none. When `.claude/task-context/{item}.md` or an Issue exists, it enriches the audit; it never requires them. Preflight is the natural pre-`pipeline:ready` companion (wrong assumptions are the top failure mode of unattended runs).
+Standalone — runs with zero pipeline state, in any repo or none. An explicit Issue or one resolved from the branch enriches the audit. Preflight is the natural pre-`pipeline:ready` companion (wrong assumptions are the top failure mode of unattended runs).
 
 ## Context
 
@@ -22,8 +22,7 @@ Standalone — runs with zero pipeline state, in any repo or none. When `.claude
 - Repo root: !`git rev-parse --show-toplevel 2>/dev/null || echo "NO_REPO_ROOT"`
 - Branch: !`git branch --show-current 2>/dev/null || echo "NO_BRANCH"`
 - Repo (repo config): !`awk '/^repo:/{sub(/^[^:]*: */,"");sub(/[ \t]*#.*$/,"");print;f=1}END{if(!f)print"NO_REPO"}' .claude/samuel.md 2>/dev/null || echo "NO_REPO"`
-- Active item: !`awk -v k=item -v d=NO_ITEM 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_ITEM"`
-- Phase: !`awk -v k=phase -v d=NO_PHASE 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_PHASE"`
+- Pipeline: !`bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context 2>/dev/null || echo "NO_ITEM"`
 
 ## Input resolution
 
@@ -31,7 +30,7 @@ Standalone — runs with zero pipeline state, in any repo or none. When `.claude
 |---|---|
 | Free text (an idea, a goal, a half-formed feature) | **AUDIT** the idea |
 | Bare number `N` | **PREFLIGHT** Issue N (`gh issue view N` Brief + Executor Plan vs territory) |
-| Nothing, with an Active item in Context | **AUDIT** the active feature at its current phase |
+| Nothing, with an `item` in Pipeline | **AUDIT** the active feature at its current phase |
 | `--teach «domain»` | **TEACH** the domain's unknown unknowns |
 | `--quiz [N]` | **QUIZ** on PR N's diff, else current branch vs default branch |
 
@@ -53,7 +52,7 @@ Standalone — runs with zero pipeline state, in any repo or none. When `.claude
    - **Interview** (known unknowns): ONE question per turn, max 5, ranked by "would the answer change the architecture?". Stop early once answers stop moving the design. Batch questions are forbidden — sequencing lets each answer reshape the next question.
    - **Recognition** (unknown knowns): where the map hides taste/subjective criteria (API shape, naming, UX flow, visual tone), offer 2-3 contrasting variations to react to. Recognition beats articulation.
 4. **Deliver the Unknowns Map** — format in `references/formats.md`: per finding, quadrant × cost-if-ignored × resolution path (answer / prototype / spike / accept-risk), closing with the **rewritten brief**: the sharper prompt the user should have written. That rewrite is the deliverable — the audit exists to produce it.
-5. **Persist by context.** An item resolved (task-context or an Issue given) → offer ONE consolidated comment on the Issue (decision surface). Bare idea → inline only. Never a committed file: the audit is a process record of this item, not a doc that outlives it.
+5. **Persist by context.** An item resolved (branch or explicit Issue) → offer ONE consolidated comment on the Issue (decision surface). Bare idea → inline only. Never a committed file: the audit is a process record of this item, not a doc that outlives it.
 
    Before posting any Issue comment from this skill, append `samuel:run` with `phase: find-unknowns` per [Run metadata](../../reference/github-operations.md#run-metadata--who-produced-this-artifact).
 

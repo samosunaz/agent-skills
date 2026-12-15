@@ -1,14 +1,14 @@
 # Pipeline Flows — Reference Diagrams
 
-Visual reference for the `samuel` plugin pipeline. These Mermaid diagrams are the canonical map of how the skills chain, which artifacts each produces, and how the `.claude/task-context/{item}.md` `phase` advances. They double as agent documentation — read this before driving the pipeline or building on it.
+Visual reference for the `samuel` plugin pipeline. These Mermaid diagrams are the canonical map of how the skills chain, which artifacts each produces, and how Issue records determine `phase`. They double as agent documentation — read this before driving the pipeline or building on it.
 
 Bracketed steps `[ ]` are **optional gates** (`spec`, `analyze`). The pipeline degrades gracefully when they — and `CONSTITUTION.md` — are absent.
 
-Related contracts: `tracker.md` (GitHub as SoT), `task-context.md` (frontmatter + phase), `plan-templates.md` (Brief + Executor Plan), `implementation-notes.md` (the journal), `process-records.md` (records on the Issue), `github-operations.md` (the adapter).
+Related contracts: `tracker.md` (GitHub as SoT), `pipeline-context.md` (resolver and phase precedence), `plan-templates.md` (Brief + Executor Plan), `implementation-notes.md` (the journal), `process-records.md` (records on the Issue), `github-operations.md` (the adapter).
 
 ## 1. Entry points — where to start
 
-The `phase` tracking is bootstrapped by `/samuel:start-task`. Without a task there is no `task-context.md`, so skills run **standalone** (no phase). Pick the entry that matches your situation.
+On an item branch, `record.sh context` resolves the pipeline position. Standalone skills can also run before pickup.
 
 ```mermaid
 flowchart TD
@@ -37,7 +37,7 @@ flowchart TD
 
 ## 2. Full pipeline — [S] → P → [A] → I → V
 
-The happy path bracketed by `start-task` and `done`. Each skill owns its phase and advances `task-context.md`.
+The happy path starts with pickup and ends with a PR. Each skill publishes its work to the Issue.
 
 ```mermaid
 flowchart LR
@@ -62,16 +62,17 @@ flowchart LR
 
 ## 3. Phase state machine
 
-The `phase` key in `.claude/task-context/{item}.md` is the single source of truth for where a feature is. This is what `/samuel:conductor` reads to decide the next step.
+`/samuel:conductor` reads `record.sh context` to decide the next step. A blocked Issue or a failed lookup yields `unknown` and stops dispatch. Pickup of an existing item resumes the recorded phase. The diagram shows the successful path and the route back to implementation.
 
 ```mermaid
 stateDiagram-v2
-    [*] --> setup: /samuel:start-task
+    [*] --> setup: /samuel:start-task, new item
     setup --> spec: /samuel:spec when spec_required
     setup --> plan: /samuel:plan otherwise
     spec --> plan: /samuel:plan
     plan --> implement: /samuel:implement
     implement --> validate: /samuel:validate
+    implement --> implement: failed validation, resume fixes
     validate --> closed: /samuel:done
     closed --> [*]
     note right of plan
@@ -114,11 +115,12 @@ stateDiagram-v2
 flowchart TD
     trigger["🌐 Automatic trigger (heartbeat)<br/>GitHub schedule / issues:labeled<br/>conductor.yml"]:::ext --> launch
     manual["👤 Manual: SSH / routine<br/>claude -p"]:::actor --> launch
-    launch["⚙️ /samuel:conductor [item] [--ship] + /goal"]:::svc --> gate{"SAFETY GATE<br/>isolated worktree OR CI runner?<br/>not on main?<br/>state or item present?"}:::decision
+    launch["⚙️ /samuel:conductor [item] [--ship] + /goal"]:::svc --> pickup{"Item given without<br/>an item branch?"}:::decision
+    pickup -->|yes| boot["⚙️ /samuel:start-task {item}<br/>worktree bootstrap"]:::svc
+    pickup -->|no| gate{"SAFETY GATE<br/>isolated worktree OR CI runner?<br/>not on main?<br/>item and phase known?"}:::decision
+    boot --> gate
     gate -->|no| abort["❌ ABORT<br/>print reason, exit"]:::fail
-    gate -->|"yes · no state + item given"| boot["⚙️ /samuel:start-task {item}<br/>worktree bootstrap"]:::svc
-    boot --> loop
-    gate -->|"yes · has state"| loop["⚙️ Read phase →<br/>dispatch next /samuel:* skill"]:::svc
+    gate -->|yes| loop["⚙️ record.sh context →<br/>dispatch next /samuel:* skill"]:::svc
     loop --> fic{"context<br/>pressure?"}:::decision
     fic -->|yes| handoff["⚙️ /samuel:session-handoff create"]:::svc
     handoff --> loop
@@ -187,4 +189,4 @@ flowchart LR
 
 ## Maintenance
 
-Keep these diagrams in sync with the skills. When a skill changes a phase transition, an artifact path, or a gate condition, update the matching diagram here and the phase table in `task-context.md`.
+Keep these diagrams, the skills and the phase table in `pipeline-context.md` in sync.

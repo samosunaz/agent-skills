@@ -1,7 +1,7 @@
 ---
 name: done
 description: "Close the loop — open a PR (Closes #N), mark the item done, and clean up. Supports --draft for autonomous runs. Trigger on 'done', 'finished', 'ship it', 'open the PR'."
-allowed-tools: Bash(git branch *) Bash(git config *) Bash(git rev-parse *) Bash(git remote *) Bash(git log *) Bash(git diff *) Bash(git merge-base *) Bash(git checkout *) Bash(git push *) Bash(git pull *) Bash(gh pr *) Bash(gh issue *) Bash(gh label *) Bash(gh signoff *) Bash(awk *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" *) Bash(rm *) Read Agent AskUserQuestion
+allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git branch *) Bash(git config *) Bash(git rev-parse *) Bash(git remote *) Bash(git log *) Bash(git diff *) Bash(git merge-base *) Bash(git checkout *) Bash(git push *) Bash(git pull *) Bash(gh pr *) Bash(gh issue *) Bash(gh label *) Bash(gh signoff *) Bash(awk *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" gate *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" scratch *) Read Agent AskUserQuestion
 ---
 
 # Done — Close the Loop
@@ -22,27 +22,25 @@ Open the PR, mark the Issue done, and clean up. The inverse of `start-task`. Sup
 
 - Current branch: !`git branch --show-current 2>/dev/null || echo "NO_BRANCH"`
 - Autonomy: !`awk '/^autonomy:[ \t]*attended-auto[ \t]*(#.*)?$/{print"attended-auto";f=1;exit} /^autonomy:/{print"interactive";f=1;exit} END{if(!f)exit 1}' .claude/samuel.md 2>/dev/null || awk '/^autonomy:[ \t]*attended-auto[ \t]*(#.*)?$/{print"attended-auto";f=1;exit} /^autonomy:/{print"interactive";f=1;exit} END{if(!f)print"interactive"}' ~/.claude/samuel.md 2>/dev/null || echo "interactive"`
-- Repo: !`awk -v k=repo -v d=NO_REPO 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_REPO"`
-- Item: !`awk -v k=item -v d=NO_ITEM 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_ITEM"`
-- Feature: !`awk -v k=feature_slug -v d=NO_FEATURE 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_FEATURE"`
+- Pipeline: !`bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context 2>/dev/null || echo "NO_ITEM"`
 - HEAD SHA: !`git rev-parse HEAD 2>/dev/null || echo "NO_HEAD"`
 - Signoff: !`awk '/^signoff:/{sub(/^[^:]*: */,"");sub(/[ \t]*#.*$/,"");print;f=1}END{if(!f)print"NO_SIGNOFF"}' .claude/samuel.md 2>/dev/null || echo "NO_SIGNOFF"`
 - Commits since main: !`git log --oneline origin/main..HEAD 2>/dev/null || echo "No commits"`
 - Files changed: !`git diff --stat origin/main..HEAD 2>/dev/null || echo ""`
 
-> **Tracker**: `../../reference/tracker.md`. Adapter: `../../reference/github-operations.md`. **Journal**: `../../reference/implementation-notes.md`. **Records**: `../../reference/process-records.md`. **State**: `../../reference/task-context.md`.
+> **Tracker**: `../../reference/tracker.md`. Adapter: `../../reference/github-operations.md`. **Journal**: `../../reference/implementation-notes.md`. **Records**: `../../reference/process-records.md`. **State**: `../../reference/pipeline-context.md`.
 
 ## Step 1: DETECT & CONFIRM
 
-Resolve the item: parameter → the number in the branch name → `Item` from task-context (the resolver already applied the branch; a value here with no number in the branch came from a lone file) → ask.
+Use the parameter or Pipeline’s `item`. A mismatch is a hard stop. With `NO_ITEM`, resolve `repo` per `tracker.md` and ask for the item if missing.
 
-**Then verify it is still open** — a context file can outlive its item (a crash before Step 5's cleanup, an older plugin) and then points at finished work (`reference/task-context.md` § Lifecycle):
+**Verify the Issue is still open** before composing the PR.
 
 ```bash
 gh issue view {item} -R {repo} --json state,title --jq '"\(.state) — \(.title)"'
 ```
 
-`CLOSED` = orphaned context, **not** the current task. Do not compose `Closes #{item}` on it: report the mismatch, re-resolve from the branch name, and if that yields nothing, stop and ask — a plan-reality mismatch, handled like any other. When the resolved item is closed *and* the branch has no Issue at all, offer to open one retroactively (Brief + AC derived from the actual diff) so `Closes #N` still holds.
+`CLOSED` or a failed lookup is a hard stop. Report the mismatch and never compose `Closes #{item}` for it.
 
 ```
 Closing #{item} — {title}
@@ -50,7 +48,7 @@ Branch: {branch}   →   PR into main   {(draft) if --draft}
 Correct? (Y/N)
 ```
 
-**WAIT.** (Autonomous: proceed; `--draft` implied. An orphaned context is a hard stop even unattended — a wrong `Closes #N` is not recoverable by the human at review time.) (attended-auto: proceed, announcing the resolved item and branch in one line, and record a `D-NNN` when the item came from anywhere other than `task-context.md`. The orphaned-context stop binds here too, for the same reason.)
+**WAIT.** (Autonomous: proceed; `--draft` implied. A closed item is a hard stop even unattended — a wrong `Closes #N` is not recoverable by the human at review time.) (attended-auto: proceed, announcing the resolved item and branch in one line, and record a `D-NNN` when the branch did not identify the item. The closed-item stop still applies.)
 
 ## Step 2: GATHER & SYNTHESIZE
 
@@ -162,10 +160,6 @@ When the run was **autonomous** (the diff is agent-authored), additionally sugge
 
 The `Closes #{item}` link closes the Issue at merge; until then it sits `pipeline:in-review`. Do **not** manually close it (let the merge do it). Report epic/related progress via `gh issue list` if relevant.
 
-### Pipeline phase
-
-Set `.claude/task-context/{item}.md` → `phase: end`, `last_updated: {today}` (worktree cleanup deletes it anyway; the PR/Issue is the surviving record).
-
 ### Durable knowledge at close (storage map: `../../reference/tracker.md`)
 
 Homes for what outlives the task — evaluate each. Source: the journal record (D/V/T/Q), the validation record, + this session. Evaluate all five, then render **one** checkpoint (multi-select) listing every candidate with its target file and a one-line Why. No candidates: say `Durable knowledge: none` and continue; a checkpoint with nothing to approve is not rendered. Autonomous runs list the candidates instead, as each item says.
@@ -238,7 +232,7 @@ EOF
 Return to main? 1) Yes (PR is open)   2) Stay on the branch for post-review changes
 ```
 
-If yes: `git checkout main && git pull origin main 2>/dev/null || true`. In both cases delete `.claude/task-context/{item}.md` now, and run `record.sh scratch --clean`: it removes the private scratch only when the journal is synced and every draft equals its published record; on exit 8 the unposted draft stays and is named in the summary (`../../reference/process-records.md` § Journal and drafts) — the PR is the surviving record, the file holds nothing but this item, and a leftover is exactly the orphaned context Step 1 guards against. Never delete the branch/worktree without explicit confirmation. (attended-auto: take option 1 and say so — the PR is open, so the branch is preserved either way and the choice is reversible with one `git checkout`. Branch/worktree deletion keeps its confirmation at every level.)
+If yes: `git checkout main && git pull origin main 2>/dev/null || true`. In both cases use the repo and item from Step 1 to run `record.sh scratch --clean`: it removes the private scratch only when the journal is synced and every draft equals its published record; on exit 8 the unposted draft stays and is named in the summary (`../../reference/process-records.md` § Journal and drafts). Never delete the branch/worktree without explicit confirmation. (attended-auto: take option 1 and say so — the PR is open, so the branch is preserved either way and the choice is reversible with one `git checkout`. Branch/worktree deletion keeps its confirmation at every level.)
 
 ### Final summary
 
@@ -264,10 +258,9 @@ Next: /samuel:next
 _Add a line each time Claude trips on something._
 
 - Don't manually `gh issue close` — `Closes #N` in the merged PR does it. Manually closing orphans the PR link.
-- **`phase: end` in task-context means "suspect", not "current".** Step 5 deletes the file, but a crash before it, or a file from an older plugin, leaves one pointing at the finished item. In #37 (`promo:bip`) the context still read `item: 25`, closed two PRs earlier — one unverified step from a `Closes #25` on unrelated work. Step 1's state check exists for exactly this.
 - The PR's TL;DR is not a copy of the Issue's. The Issue's was written before the work; this one reports what the work actually did — including where it diverged.
 - On an autonomous `--draft` run the TL;DR matters more, not less: it's the only part of a PR nobody watched being written that a human is guaranteed to read.
 - `--draft` is the autonomous default: the agent opens the PR, the human marks ready (`gh pr ready N`) + merges. Interactive runs may open ready-for-review.
 - PR title must satisfy commitlint if the repo has it.
-- `.claude/` is local — keep `.claude/` gitignored so task-context/samuel.md never land in a commit.
+- `.claude/` is local — keep `.claude/` gitignored so `samuel.md` never lands in a commit.
 - Push only with authority. The conductor opens the PR as the *last* autonomous step, never mid-implement.

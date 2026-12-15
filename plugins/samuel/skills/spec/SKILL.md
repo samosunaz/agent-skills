@@ -1,14 +1,14 @@
 ---
 name: spec
-description: "Generate a Spec doc (User Stories P1/P2/P3, FR-### MUST, SC-### measurable, Edge Cases) with up to 5 clarifications. Optional — only when spec_required. Trigger on 'create spec', 'write the spec', or after /samuel:start-task when spec_required."
-allowed-tools: Bash(git rev-parse *) Bash(git branch *) Bash(git merge-base *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" *) Bash(date *) Bash(awk *) Bash(cat *) Bash(gh *) Read Edit Write Agent AskUserQuestion
+description: "Generate a Spec doc (User Stories P1/P2/P3, FR-### MUST, SC-### measurable, Edge Cases) with up to 5 clarifications. Optional when requested or required. Trigger on 'create spec', 'write the spec', or after /samuel:start-task when spec_required."
+allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git rev-parse *) Bash(git branch *) Bash(git merge-base *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" draft *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" publish *) Bash(date *) Bash(cat *) Bash(gh *) Read Edit Write Agent AskUserQuestion
 ---
 
 # Spec
 
 Generate the canonical Spec doc for a feature. The spec captures **WHAT** users need and **WHY** in plain language. Implementation details (HOW) belong in `/samuel:plan` later.
 
-Optional by design: only runs when `spec_required: true` in `.claude/task-context/{item}.md`. Bugs and small features skip it entirely and go straight from `/samuel:start-task` to `/samuel:plan`.
+Run when the Issue says `spec_required: true` or the user explicitly requests a spec. Bugs and small features normally go straight to `/samuel:plan`.
 
 > **Checkpoints:** ask with `AskUserQuestion` when the runtime exposes it; otherwise use the numbered-text fallback — `../../reference/interaction-tools.md`.
 
@@ -16,7 +16,7 @@ Optional by design: only runs when `spec_required: true` in `.claude/task-contex
 
 ```
 /samuel:start-task → /samuel:spec → /samuel:plan → ...
-                      ↑ YOU ARE HERE (only if spec_required)
+                      ↑ YOU ARE HERE (if required or requested)
 ```
 
 ## Critical Rules
@@ -31,19 +31,15 @@ Optional by design: only runs when `spec_required: true` in `.claude/task-contex
 
 - Date: !`date '+%Y-%m-%d'`
 - Repo root: !`git rev-parse --show-toplevel 2>/dev/null || echo "NO_REPO_ROOT"`
-- Repo: !`awk -v k=repo -v d=NO_REPO 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_REPO"`
-- Item: !`awk -v k=item -v d=NO_ITEM 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_ITEM"`
-- Feature: !`awk -v k=feature_slug -v d=NO_FEATURE 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_FEATURE"`
-- Spec required: !`awk -v k=spec_required -v d=unknown 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "unknown"`
-- Constitution: !`awk -v k=constitution -v d=none 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "none"`
+- Pipeline: !`bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context 2>/dev/null || echo "NO_ITEM"`
 
-> **Tracker**: `../../reference/tracker.md`. **State**: `../../reference/task-context.md`. **Records**: `../../reference/process-records.md` — the spec is a `samuel:spec` record on the Issue, never a committed file.
+> **Tracker**: `../../reference/tracker.md`. **State**: `../../reference/pipeline-context.md`. **Records**: `../../reference/process-records.md` — the spec is a `samuel:spec` record on the Issue, never a committed file.
 
 ## Pre-checks
 
-If `Feature: NO_FEATURE`, abort: `"Cannot create spec: run /samuel:start-task first to bootstrap the feature."`
+On `NO_ITEM`, run `record.sh context` for the diagnostic. Use `/samuel:start-task` for a missing branch. Stop on `phase=unknown`.
 
-If `Feature` is set, read the `samuel:spec` record with `record.sh read --kind spec` (`../../reference/process-records.md` § Commands). If one exists (any source, including a legacy comment), ask:
+If `item` is set, read the `samuel:spec` record with `record.sh read --kind spec` (`../../reference/process-records.md` § Commands). If one exists (any source, including a legacy comment), ask:
 
 ```
 A spec record already exists on #{item}: {url}.
@@ -56,7 +52,7 @@ WAIT for choice.
 
 ## Phase 1: GATHER
 
-1. **Read `.claude/task-context/{item}.md`** to confirm feature_slug, item, spec_required, constitution.
+1. Confirm `slug`, `item`, `spec_required` and `constitution` from Pipeline.
 2. **Read the work item** — `gh issue view {item} -R {repo}` (the Brief seeds the requirements). Use its TL;DR/Scope/AC.
 3. **Read `CONSTITUTION.md`** if present. Extract MUST/SHOULD principles.
 
@@ -96,8 +92,6 @@ Run the Spec Quality Checklist: no implementation details, focused on user value
 
 Publish the draft as the `samuel:spec` record: `record.sh publish --kind spec --status draft|clarified --phase spec` plus the run flags (`samuel:run`, `../../reference/github-operations.md` § Run metadata) and `--on-fail` (`../../reference/process-records.md` § Commands, § Authority to publish). The script reads it back, so plan, analyze, validate and any headless session read the same text. Iterate mode publishes a new version of the same record. Nothing is committed. Without authority to publish, keep the draft and report it as unposted with its path. Exit 8 `CONFLICT: UNVERIFIED` (an indexed spec this login cannot trust): rerun the same publish with `--take-over` and announce it in one line (old creator, kept as history, nothing inherited), § Recovery.
 
-Update `.claude/task-context/{item}.md` frontmatter via Edit: `phase: spec`, `last_updated: {today}`.
-
 ## Phase 6: PRESENT
 
 ```
@@ -117,7 +111,7 @@ Next: /samuel:plan — decomposes the spec into a technical plan with phases.
 ## Pipeline integration
 
 - **Read by**: `/samuel:plan` (UNDERSTAND), `/samuel:analyze` (consistency), `/samuel:validate` (independent verification).
-- **Modifies**: the Issue (the `samuel:spec` record and its index line), `.claude/task-context/{item}.md` frontmatter.
+- **Modifies**: the Issue (the `samuel:spec` record and its index line).
 - **Triggered by**: `/samuel:start-task` when `spec_required: true`, or manual invocation.
 
 ## Gotchas
@@ -130,4 +124,4 @@ _Add a line each time Claude trips on something._
 - User Stories without `Independent Verification` are a smell. Rewrite to be independent or merge into a parent story.
 - The spec is an Issue record — draft it in scratch, post it, never commit it.
 - Iterate mode reads the existing spec, proposes surgical edits, confirms, applies. Don't wholesale rewrite unless Overwrite was chosen.
-- Spec is optional. If `spec_required: false`, this skill should not have been invoked — point the user to `/samuel:plan`.
+- Without an explicit request or `spec_required=true`, route to `/samuel:plan`.

@@ -63,8 +63,8 @@ Orca tracks the worktree by path and reads the branch from git, so the rename do
 
 **Stop and report. Do not fall back to the local mechanism.** Inside Orca the local path lands the checkout outside the app that manages every other worktree on the machine — the orphaned state this whole file exists to prevent — so degrading there turns a visible failure into a silent one. Print what the CLI said and let the human choose. A pickup that degrades after announcing Orca in CONFIRM also makes that block a lie.
 
-Never leave the pickup half-done: either a worktree exists and the task-context names it, or the pickup stopped and said why.
+Never leave the pickup half-done: either `record.sh context` in the new worktree resolves the requested item, or the pickup stopped and said why.
 
 ## What this file does not cover
 
-`/samuel:waves` carries its own Orca protocol (`skills/waves/references/wave-protocol.md`) — it dispatches many worktrees per run with different defaults (`--no-parent` always, no branch normalization, an `--agent` selector) and it resolves the repo id in its own preflight. `/samuel:conductor` inherits whatever the pickup made. Consolidating either onto this table is separate work; the mechanism lives here so that adoption is a pointer, not a copy.
+`/samuel:waves` carries its own Orca protocol (`skills/waves/references/wave-protocol.md`) — it dispatches many worktrees per run with different defaults (`--no-parent` always, branch normalization only for conductor launches, an `--agent` selector) and it resolves the repo id in its own preflight. `/samuel:conductor` inherits whatever the pickup made. Consolidating either onto this table is separate work; the mechanism lives here so that adoption is a pointer, not a copy.

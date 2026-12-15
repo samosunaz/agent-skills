@@ -1,7 +1,7 @@
 ---
 name: analyze
 description: "Read-only cross-artifact consistency check across spec, plan, tasks, journal, and constitution. Severity-tagged findings, no auto-edits. Trigger on 'analyze', 'consistency check', before implementing a non-trivial feature."
-allowed-tools: Bash(gh *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(which *) Bash(awk *) Bash(test *) Bash(date *) Bash(cat *) Bash(ls *) Read Agent
+allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(gh *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(which *) Bash(test *) Bash(date *) Bash(cat *) Bash(ls *) Read Agent
 ---
 
 # Analyze (Cross-Artifact Consistency)
@@ -28,13 +28,12 @@ A cross-artifact consistency pass over the work item (Brief + Executor Plan), an
 ## Context
 
 - Date: !`date '+%Y-%m-%d'`
-- Repo: !`awk -v k=repo -v d=NO_REPO 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_REPO"`
-- Item: !`awk -v k=item -v d=NO_ITEM 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_ITEM"`
-- Feature: !`awk -v k=feature_slug -v d=NO_FEATURE 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_FEATURE"`
-- Phase: !`awk -v k=phase -v d=NO_PHASE 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_PHASE"`
+- Pipeline: !`bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context 2>/dev/null || echo "NO_ITEM"`
 - Constitution: !`test -f CONSTITUTION.md && echo "CONSTITUTION.md present" || echo "none"`
 
-> **Tracker**: `../../reference/tracker.md`. **State**: `../../reference/task-context.md`. **Records**: `../../reference/process-records.md`.
+> **Tracker**: `../../reference/tracker.md`. **State**: `../../reference/pipeline-context.md`. **Records**: `../../reference/process-records.md`.
+
+Use Pipeline’s `item` and `repo`. On `NO_ITEM`, run `record.sh context` for the diagnostic and route missing pickup to `/samuel:start-task`. Stop on an item mismatch or `phase=unknown`.
 
 ## Pre-checks
 
@@ -42,8 +41,6 @@ Resolve the plan and any spec from the Issue:
 
 - **Plan** — the `<!-- samuel:plan -->` section of `gh issue view {item} -R {repo} --json body`. **If no Executor Plan exists** (item still `pipeline:triage`), abort: `"No Executor Plan for {item}. Run /samuel:plan first, then come back."`
 - **Spec** (optional) — the `samuel:spec` record, read with `record.sh read --kind spec` (`../../reference/process-records.md` § Commands). A record for another item is rejected, not read.
-
-If `Feature: NO_FEATURE`, abort: `"No active feature in .claude/task-context/{item}.md. Run /samuel:start-task first."`
 
 ## Phase 1: LOAD ARTIFACTS
 
@@ -180,7 +177,7 @@ If yes, for each top finding (CRITICAL → HIGH) prepare: the quoted current tex
 
 - **Reads**: the item Brief + Executor Plan (Issue body), the optional spec record, Issue decisions, `CONSTITUTION.md`.
 - **Modifies**: NOTHING. Read-only.
-- **Updates**: `.claude/task-context/{item}.md` is NOT touched by analyze (it's diagnostic). The conductor advances `phase` based on the user's follow-up action.
+- **Updates**: none. Analysis leaves the phase unchanged.
 - **Triggered by**: manual invocation or the conductor after `/samuel:plan` for non-trivial features.
 
 ## Gotchas

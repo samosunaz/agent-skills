@@ -1,35 +1,11 @@
 #!/bin/sh
 # PreCompact hook: injects handoff rules into the compaction summary so the resumed
-# session gets a self-contained handoff, plus the active branch and the item's
-# task-context frontmatter when one exists. /samuel:session-handoff stays the
-# deliberate checkpoint; this only raises the floor of every compaction.
-# Fails open: a missing piece (git, task-context) drops that piece, never the rules.
+# session gets a self-contained handoff. Missing Git or pipeline data never
+# suppresses the rules.
 # Output is plain stdout: Claude Code appends it to the compaction instructions. PreCompact
 # has no hookSpecificOutput variant, and a JSON one fails validation (2.1.289).
 
 cat > /dev/null 2>&1
-
-ROOT=$(git rev-parse --show-toplevel 2>/dev/null)
-[ -n "$ROOT" ] && cd "$ROOT" 2>/dev/null
-
-BRANCH=$(git branch --show-current 2>/dev/null)
-
-# Same order as the canonical resolver (reference/task-context.md § Reading):
-# branch number, else the only file in the directory, else the legacy single file.
-FILE=""
-NUM=$(printf '%s' "$BRANCH" | sed -n 's/^[^0-9]*\([0-9][0-9]*\).*/\1/p')
-if [ -n "$NUM" ] && [ -f ".claude/task-context/$NUM.md" ]; then
-  FILE=".claude/task-context/$NUM.md"
-elif [ -d .claude/task-context ]; then
-  set -- .claude/task-context/*.md
-  [ "$#" -eq 1 ] && [ -f "$1" ] && FILE="$1"
-fi
-[ -z "$FILE" ] && [ -f .claude/task-context.md ] && FILE=".claude/task-context.md"
-
-CTX=""
-if [ -n "$FILE" ]; then
-  CTX=$(awk 'NR==1 && $0!="---"{exit} {print} NR>1 && $0=="---"{exit}' "$FILE" 2>/dev/null)
-fi
 
 cat <<'EOF'
 COMPACTION HANDOFF RULES (from /samuel:session-handoff / Frequent Intentional Compaction).
@@ -54,6 +30,10 @@ self-contained handoff, not a recap. Structure it with these sections and rules:
 Style: terse bullets over prose; reference code by path:line, never inline large code
 blocks; state blockers and open questions explicitly.
 EOF
-[ -n "$BRANCH" ] && printf '\nActive git branch: %s\n' "$BRANCH"
-[ -n "$CTX" ] && printf '\nActive task-context frontmatter, %s (preserve verbatim in the summary):\n%s\n' "$FILE" "$CTX"
+if context=$(bash "$(dirname "$0")/record.sh" context 2>/dev/null); then
+  printf '\nActive pipeline (refresh with record.sh context on resume):\n%s\n' "$context"
+else
+  branch=$(git branch --show-current 2>/dev/null)
+  [ -z "$branch" ] || printf '\nActive git branch: %s\n' "$branch"
+fi
 exit 0

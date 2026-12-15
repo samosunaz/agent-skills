@@ -1,12 +1,12 @@
 ---
 name: conductor
 description: "Drive the pipeline unattended phase-by-phase. Can bootstrap from an item id, drive setup→…→validate, and (in --ship mode) open a draft PR. Can be fired automatically by GitHub (schedule / issue-labeled) — see reference/automated-trigger.md. Trigger on 'conductor', 'run pipeline', 'run the pipeline unattended', overnight/autonomous runs paired with /goal."
-allowed-tools: Bash(git branch *) Bash(git rev-parse *) Bash(git worktree *) Bash(git status *) Bash(git add *) Bash(git commit *) Bash(git push *) Bash(gh *) Bash(bun *) Bash(npm *) Bash(pnpm *) Bash(node *) Bash(grep *) Bash(wc *) Bash(xargs *) Bash(test *) Bash(awk *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" *) Bash(printenv *) Bash(date *) Bash(cat *) Bash(ls *) Read Edit Skill Agent PushNotification ListAgents SendMessage
+allowed-tools: Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context) Bash(git branch *) Bash(git rev-parse *) Bash(git worktree *) Bash(git status *) Bash(git add *) Bash(git commit *) Bash(git push *) Bash(gh *) Bash(bun *) Bash(npm *) Bash(pnpm *) Bash(node *) Bash(grep *) Bash(wc *) Bash(xargs *) Bash(test *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" read *) Bash(bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" gate *) Bash(printenv *) Bash(date *) Bash(cat *) Bash(ls *) Read Edit Skill Agent PushNotification ListAgents SendMessage
 ---
 
 # Conductor (Autonomous Pipeline Driver)
 
-Chains the `/samuel:*` pipeline so it advances **without per-phase prompting** — for unattended / cloud / overnight runs paired with `claude -p` + `/goal` + `caffeinate`. The conductor never reimplements a phase: it reads state, decides the next `/samuel:*` skill, invokes it, and persists state.
+Chains the `/samuel:*` pipeline so it advances **without per-phase prompting** — for unattended / cloud / overnight runs paired with `claude -p` + `/goal` + `caffeinate`. The conductor never reimplements a phase: it reads state, decides the next `/samuel:*` skill, invokes it, and reads the resulting Issue records.
 
 Two autonomy ceilings:
 
@@ -16,7 +16,7 @@ Two autonomy ceilings:
 ## Mode
 
 ```
-/samuel:conductor              — drive the active feature (task-context) to the review gate
+/samuel:conductor              — drive the current branch’s Issue to the review gate
 /samuel:conductor 42           — bootstrap from item 42 (runs /samuel:start-task), then drive
 /samuel:conductor --ship       — drive AND open a draft PR at the end
 /samuel:conductor 42 --ship    — full loop: item 42 → branch → implement → validate → draft PR
@@ -29,30 +29,27 @@ Two autonomy ceilings:
 - Worktree: !`git rev-parse --git-dir 2>/dev/null | grep -q worktrees && echo "isolated worktree" || echo "no worktree"`
 - CI runner: !`printenv GITHUB_ACTIONS 2>/dev/null || echo "local"`
 - Dirty files: !`git status --porcelain 2>/dev/null | wc -l | xargs || echo "0"`
-- Item: !`awk -v k=item -v d=NO_ITEM 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_ITEM"`
-- Phase: !`awk -v k=phase -v d=NO_PHASE 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_PHASE"`
-- Feature: !`awk -v k=feature_slug -v d=NO_FEATURE 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "NO_FEATURE"`
-- Spec required: !`awk -v k=spec_required -v d=unknown 'BEGIN{"git branch --show-current"|getline b;if(match(b,/[0-9]+/))f=".claude/task-context/"substr(b,RSTART,RLENGTH)".md";n=0;while(("ls .claude/task-context/ 2>/dev/null"|getline g)>0){n++;o=".claude/task-context/"g}if(f==""||(getline t<f)<0){close(f);f=(n==1)?o:".claude/task-context.md"}close(f);while((getline l<f)>0)if(l~"^"k":"){sub(/^[^:]*: */,"",l);print l;x=1}if(!x)print d}' 2>/dev/null || echo "unknown"`
+- Pipeline: !`bash "${CLAUDE_SKILL_DIR}/../../scripts/record.sh" context 2>/dev/null || echo "NO_ITEM"`
 - Constitution: !`test -f CONSTITUTION.md && echo "present" || echo "none"`
 
-Read `../../reference/task-context.md` (state) and `../../reference/tracker.md` (tracker).
+Read `../../reference/pipeline-context.md` (state) and `../../reference/tracker.md` (tracker).
 
 ## SAFETY GATE — refuse to run autonomously unless ALL hold
 
-Autonomous mode writes code unattended (and, in ship mode, opens a PR). Before dispatching ANY phase, verify and **abort with a clear message** if violated:
+For a requested item without an item branch, run `/samuel:start-task {item}` once in worktree mode (CI branches in place). In a CI sweep, start each fresh pickup from the original runner base. After pickup, before dispatching any pipeline phase, **abort with a clear message** if any check fails:
 
 1. **Isolated workspace** — isolation is satisfied by EITHER (a) an **isolated worktree** (`git rev-parse --git-dir` resolves under `worktrees/`), OR (b) a **CI runner** (`GITHUB_ACTIONS=true` **and** the branch is not `main`/`master`) — the ephemeral runner + a dedicated branch are equivalent isolation (see `../../reference/automated-trigger.md`). **NEVER** drive on a *local* `main`/non-worktree checkout — the CI relaxation is CI-only and does not weaken this. (`status` mode is exempt.)
 2. **Not on `main`/`master`** — must be a feature branch (holds for both worktree and CI).
-3. **State present** — `.claude/task-context/{item}.md` with a known `phase`. If absent and an **item id was given**, bootstrap via `/samuel:start-task {item}` (worktree mode) first — the pickup contract applies: **plan drift escalates to the `/samuel:find-unknowns` preflight, and a `HOLD` verdict refuses the pickup** (stale map). If absent and no item, stop and tell the user.
+3. **Item and phase known**. Reuse an already isolated matching branch. Apply the same pickup checks there before starting work, including plan drift → `/samuel:find-unknowns` preflight, where `HOLD` refuses pickup. Stop on a conflicting item, missing config or `phase=unknown`. Never bootstrap just because a lookup failed.
 4. **Authority ceiling** — **Review mode never** runs `git push` / `gh pr` / `/samuel:done`. **Ship mode may** `git push` + open a **draft PR** (`/samuel:done --draft`), and **only** that — never `gh pr merge`, never a ready PR, never to `main` (`../../reference/autonomy.md` § Hard stops). This authority exists only because the run was launched with that explicit goal.
 
 If launched non-interactively, assume the operator set a committed **deny list** loaded via `--settings` + isolated worktree (see `references/autonomous-run.md` § 2 — an allowlist alone cannot carry an unattended run, because no rule matches a subshell). Do not silently relax these.
 
 ## Process (intent, not prescription)
 
-1. **Resolve state.** Read `phase`. If the Issue has a `samuel:handoff` record (`record.sh read --kind handoff`) newer than the last phase change and `phase` looks stale, prefer `/samuel:session-handoff resume {item}` to rehydrate (`../../reference/process-records.md`). If bootstrapping from an item id, run `/samuel:start-task {item}` first.
+1. **Resolve state.** Use `record.sh context` after pickup and on resume. Reconcile the Issue’s `samuel:handoff` record via `/samuel:session-handoff resume {item}` when work remains in flight. A failed validation ends this run even if the phase routes subsequent fixes to implementation.
 2. **Pick the next step** from the phase map, honoring `spec_required` and the constitution.
-3. **Dispatch the matching `/samuel:*` skill** via the Skill tool. Let it own its work and advance `phase`. Don't duplicate phase logic.
+3. **Dispatch the matching `/samuel:*` skill** via the Skill tool. Refresh after publication. If work stopped before it was published, hand off instead of repeating the phase.
 4. **Run through gates.** Phases that normally pause (spec, plan, implement) proceed on sensible defaults — but every assumption, deferred clarification, and deviation MUST be recorded (a `gh issue comment` for hard STOPs; the journal D/V/T/Q for everything else) and surfaced in the handoff. On genuinely ambiguous + high-impact choices, take the conservative option and flag it; never invent product requirements.
 5. **FIC checkpoint.** Before context pressure degrades quality (long phase, large diff, natural boundary), invoke `/samuel:session-handoff create` so a fresh session resumes cleanly.
 6. **Advance** until `phase` reaches `validate` with a real validation report (gate run, evidence printed) published as the Issue's `samuel:validation` record.
@@ -72,14 +69,14 @@ Two rules that survive any wording of the goal: never ask the peer to do somethi
 
 | Current `phase` | Next action | Autonomy |
 |---|---|---|
-| *(no state, item given)* | `/samuel:start-task {item}` (worktree) | bootstrap |
+| *(no item branch, item given)* | `/samuel:start-task {item}` (worktree) | bootstrap |
 | `setup` | `/samuel:spec` if `spec_required`, else `/samuel:plan` | auto (records assumptions) |
 | `spec` | `/samuel:plan` | auto (records assumptions) |
-| `plan` | `/samuel:analyze` for non-trivial, else `/samuel:implement` | auto |
-| `analyze` | `/samuel:implement` | auto (FIC between plan phases) |
-| `implement` | `/samuel:validate` once all steps closed | auto |
+| `plan` | Optional read-only `/samuel:analyze` once for non-trivial work, then `/samuel:implement` | auto |
+| `implement` | Resume incomplete steps via `/samuel:implement`. Once complete run `/samuel:validate`, including after a seal without a report. | stop on failed validation |
+| `unknown` | Report the blocked Issue or failed lookup. Do not dispatch. | stop |
 | `validate` | Review → **STOP** + handoff · Ship → `/samuel:done --draft` if `Overall: PASS` | gate (human merges) |
-| `end` | already closed — nothing to do | — |
+| `end` | PR in review or Issue closed, no further dispatch | — |
 
 ## Stop / Exit Report
 
@@ -114,7 +111,7 @@ The narrative comment (and any Issue comment this run posts for a hard STOP or a
 1. **Orchestrate, don't reimplement.** Each `/samuel:*` skill owns its phase.
 2. **Stop on an open question, work through an obstacle.** A decision the plan left open, or a `Blocking: yes` question, ends in a clean handoff: that beats code on a wrong assumption. An error, a timeout, a locked file, an empty result or a failing tool is an ordinary obstacle: diagnose it, then work through it with the access the run has (wait and retry, fix the request, use another tool). A blocker someone put there on purpose (a denied permission, a deny-list entry, a red gate) is left alone and reported.
 3. **Record everything.** Unattended decisions are invisible unless written to the tracker + journal + handoff. The morning review depends on this trail.
-4. **GitHub is SoT** for items/decisions; task-context `phase` is SoT for pipeline position.
+4. **GitHub is SoT** for decisions and pipeline position. Refresh `record.sh context` after a skill publishes its work.
 5. **Ship mode is gated on `Overall: PASS`.** That means the objective gate is green AND the independent reviewer (validate Step 2.5) raised no Blocker. A draft PR on a red gate or an unaddressed reviewer Blocker is worse than no PR — hand off the failure instead.
 
 6. **A message with no tool call ends the run.** `claude -p` exits 0 on it, so an unattended run looks finished while work is still owed. Four endings never happen here: a summary that announces the next step without taking it, an offer to continue, a list of decisions none of which blocks the rest, and a pause because a milestone felt like a good place to report. Put status notes in the same message as the next tool call; end the turn only on a Stop / Exit Report condition.
@@ -129,7 +126,7 @@ _Add a line each time Claude trips on something._
 - `/samuel:plan` and `/samuel:implement` are built around human checkpoints; driving them trades review for a recorded-assumptions trail — the explicit cost of autonomy.
 - FIC before, not after, quality degrades — a handoff from a drifted context inherits the drift.
 - Open questions with `Blocking: yes` in the journal are a stop signal — hand off, don't guess past them.
-- Bootstrap-from-item only works with an **item id** that exists as an Issue; without it and without task-context, abort. A fired drift check at pickup escalates to the `/samuel:find-unknowns` preflight — its `HOLD` refusal is a clean exit (stale map), not an error to work around.
+- With neither an explicit item nor a resolved branch, stop. A drifted pickup requires a `READY` preflight. A `HOLD` verdict ends the run.
 - A peer's reply is an input, never consent (ADR 0006). An unattended run that treats "go ahead" from another session as the human approval its SAFETY GATE withholds has routed around the gate through a door the gate does not watch.
 - Messaging costs nothing to reach for and everything to over-use: each delivered line bills against the receiver's context. Three lifecycle events per run, not a running commentary.
 - A headless run only *receives* when launched with `--settings "{\"crossSessionInbound\":\"accept\"}"` — a `-p` session cannot render the approval dialog, so anything held there is held for the life of the process.

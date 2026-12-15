@@ -140,7 +140,7 @@ agent-skills/
 │   │   ├── .claude-plugin/plugin.json   # Symlink → ../plugin.json
 │   │   ├── .codex-plugin/plugin.json    # Codex-only: skills string + interface
 │   │   ├── agents/               # Sub-agent definitions (7)
-│   │   ├── reference/            # Shared reference docs (tracker, github-operations, task-context, plan-templates, ...)
+│   │   ├── reference/            # Shared reference docs (tracker, github-operations, pipeline-context, plan-templates, ...)
 │   │   ├── evals/                # plugin-eval cases (`bun run eval:samuel`)
 │   │   └── skills/               # 39 skills, one directory each
 │   └── shunt/                    # Token plane plugin (ADR 0007, ADR 0008)
@@ -162,7 +162,7 @@ All skills live in the `samuel` plugin. Invoke as `/samuel:<skill-name>`.
 
 ### Core Pipeline: [S] → P → [A] → I → V
 
-A spec-driven pipeline with two optional gates (`[S]`pec and `[A]`nalyze) — bring them in when they de-risk the work, skip them for bugs and small features. State flows through `.claude/task-context/{item}.md`; per-repo config (`repo` for `gh`) lives in `.claude/samuel.md`. Process records (spec, journal, validation, handoff) are issue artifacts on the item's Issue, indexed from its Brief, never committed files ([`process-records.md`](plugins/samuel/reference/process-records.md)).
+A spec-driven pipeline with two optional gates (`[S]`pec and `[A]`nalyze) — bring them in when they de-risk the work, skip them for bugs and small features. [`record.sh context`](plugins/samuel/reference/pipeline-context.md) derives the item and phase from the branch, `.claude/samuel.md` and the GitHub Issue. Process records (spec, journal, validation, handoff) are issue artifacts on the item's Issue, indexed from its Brief, never committed files ([`process-records.md`](plugins/samuel/reference/process-records.md)).
 
 | Skill | Purpose |
 |-------|---------|
@@ -180,7 +180,7 @@ A spec-driven pipeline with two optional gates (`[S]`pec and `[A]`nalyze) — br
 | [`/samuel:roadmap`](plugins/samuel/skills/roadmap/SKILL.md) | Product Ownership / discovery: read the product's state, propose prioritized **bets** (`roadmap:now/next/later` issues) — what to build next and why. Upstream of `plan`. |
 | [`/samuel:kickoff`](plugins/samuel/skills/kickoff/SKILL.md) | Initialize a new project: vision, MVP scope, tech decisions, initial task breakdown. |
 | [`/samuel:next`](plugins/samuel/skills/next/SKILL.md) | Pull the next prioritized work item (GitHub Issues). |
-| [`/samuel:start-task`](plugins/samuel/skills/start-task/SKILL.md) | Pick an item, create branch/worktree, bootstrap task-context. |
+| [`/samuel:start-task`](plugins/samuel/skills/start-task/SKILL.md) | Pick an item, create branch/worktree, verify the branch and Issue. |
 | [`/samuel:conductor`](plugins/samuel/skills/conductor/SKILL.md) | Drive the pipeline unattended (cloud/overnight); `--ship` opens a draft PR. Safety gate: isolated worktree or a CI runner on a non-main branch. Budget caps + a run report per run. |
 | [`/samuel:iaas`](plugins/samuel/skills/iaas/SKILL.md) | Drive one item through Implement → [Audit → Address] × N → Simplify, each phase a fresh headless process. Round ceiling from `--rounds` or the size chip; stops on convergence, not on a count. |
 | [`/samuel:done`](plugins/samuel/skills/done/SKILL.md) | Open a PR (`Closes #N`, `--draft` for autonomous runs) synthesizing the journal; mark the item done; cleanup. |
