@@ -372,26 +372,61 @@ GitHub has no native durable-decision index — Issue comments die when the Issu
 
 > Rule of thumb: matters only to *this* task → a comment. Constrains *future* work → write the ADR. Most are comments; few are ADRs.
 
-### ADR format (lightweight MADR)
+### ADR format (MADR 4.0.0 profile)
+
+ADRs follow [MADR 4.0.0](https://adr.github.io/madr/) with requirement keywords from BCP 14 ([RFC 2119](https://www.rfc-editor.org/rfc/rfc2119), [RFC 8174](https://www.rfc-editor.org/rfc/rfc8174)). The `format` token matches the generator the source registry uses, so a later `CURRENT.md` generator reads these files unchanged.
 
 ```markdown
-# {NNNN}. {title}
+---
+id: "{NNNN}"
+format: madr-4-lizos
+topic: {kebab-topic}
+replaces: []                # ids this record restates whole, e.g. ["0002"]
+date: {ISO}
+item: "#{issue}"
+---
 
-- **Status**: accepted | superseded by ADR-{MMMM} | deprecated
-- **Date**: {ISO}
-- **Item**: #{issue}
+# {title: the decision as one sentence}
 
-## Context
+## Context and Problem Statement
 {the problem and the forces at play}
 
-## Decision
-{what was chosen}
+## Decision Drivers
+* {driver}
 
-## Consequences
-{trade-offs — what this enables and what it costs}
+## Considered Options
+* {option A}
+* {option B}
+
+## Decision Outcome
+
+We chose option "{A}", because {reason}.
+
+### Rule
+
+- Rule: {one testable requirement with MUST / MUST NOT / SHOULD / SHOULD NOT / MAY}
+
+We rejected option "{B}", because {reason}.
+
+### Consequences
+* Good, because {…}
+* Bad, because {…}
+
+### Confirmation
+{the test, lint or review step that shows the rules hold}
+
+## More Information
+{related ADRs, issues, PRs}
 ```
 
-Number sequentially (`0001-…`); the `docs/decisions/` directory is the index (GitHub renders it, `ls`/grep find it) — the durable layer for architectural decisions.
+Rules for the record:
+
+- **No hand-written status.** An ADR is accepted when it merges. The record that replaces it is the only status signal.
+- **Every `- Rule:` line carries one BCP 14 keyword in capitals.** A line without a keyword is a description, so it belongs in Context or Consequences.
+- **A merged ADR is frozen.** Change a decision by writing a successor that restates the **whole topic** and lists the old id in `replaces`. Do not add amendment sections, and do not supersede "decision point N only": a reader must get the current rule from one file. The only edit to the old file is the frontmatter line `superseded_by: "{MMMM}"`, in the same PR.
+- **The threshold is high.** Write an ADR only for a decision that is hard to reverse, has two or more real options, or constrains future work. Naming, glossary entries, style and how-tos go to `CLAUDE.md`, a context file, a lint or the code.
+
+Number sequentially (`0001-…`); the `docs/decisions/` directory is the index (GitHub renders it, `ls`/grep find it) — the durable layer for architectural decisions. Records written before this profile stay as they are until a successor restates their topic.
 
 ### Validation record
 

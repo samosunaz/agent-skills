@@ -165,7 +165,7 @@ The `Closes #{item}` link closes the Issue at merge; until then it sits `pipelin
 
 Homes for what outlives the task — evaluate each. Source: the journal record (D/V/T/Q), the validation record, + this session. Evaluate all five, then render **one** checkpoint (multi-select) listing every candidate with its target file and a one-line Why. No candidates: say `Durable knowledge: none` and continue; a checkpoint with nothing to approve is not rendered. Autonomous runs list the candidates instead, as each item says.
 
-**1. ADRs** (`docs/decisions/`) — the *reasoning*. Confirm any *durable/architectural* decision was written as an ADR (`docs/decisions/NNNN-slug.md`) committed on the branch, not left only as an Issue comment. If one was escalated in the journal but no ADR exists, write it now so it rides this PR.
+**1. ADRs** (`docs/decisions/`) — the *reasoning*. Confirm any *durable/architectural* decision was written as an ADR (`docs/decisions/NNNN-slug.md`) committed on the branch, not left only as an Issue comment. If one was escalated in the journal but no ADR exists, write it now so it rides this PR. Use the format in `../../reference/github-operations.md` § ADR format. A decision that changes an existing ADR is a successor that restates the whole topic and lists the old id in `replaces`, never an amendment inside the old file.
 
 **2. Dossier** (`docs/product/`) — the *product*. If `/samuel:validate` flagged a **product-behavior change**:
 - *Interactive*: surface `/samuel:feature-dossier "{capability}"` so the dossier (`docs/product/<capability>/`) + README/CLAUDE.md pointer land in **this** PR.
