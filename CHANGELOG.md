@@ -1,5 +1,12 @@
 # Changelog
 
+## [5.5.2](https://github.com/samosunaz/agent-skills/compare/v5.5.1...v5.5.2) (2026-12-22)
+
+
+### 🩹 Fixes
+
+* **samuel:** route Claude roles to the 5.6 models and scope TDD test runs ([#140](https://github.com/samosunaz/agent-skills/issues/140)) ([b1f7c05](https://github.com/samosunaz/agent-skills/commit/b1f7c05be20517bcaa6d2745454146fcb0e102c3))
+
 ## [5.5.1](https://github.com/samosunaz/agent-skills/compare/v5.5.0...v5.5.1) (2026-12-15)
 
 
