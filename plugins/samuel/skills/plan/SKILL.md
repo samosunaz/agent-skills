@@ -48,7 +48,7 @@ Use the explicit Issue number when provided, otherwise Pipeline’s `item`. With
 
 ## Phase 2: DESIGN
 
-**Goal**: explore options, pick one, zero open questions.
+Before choosing a design, apply the **Approach** test in `../../reference/plan-templates.md`. Resolve routine details from evidence. Group independent decisions still needed from the user at the applicable checkpoint, each with a recommendation and its trade-off.
 
 Compare viable approaches that materially differ in cost, risk or behavior. If only one meets the constraints, explain why with `file:line` evidence.
 
@@ -66,7 +66,7 @@ Every issue body this skill writes, on create or rewrite, and every Issue commen
 
 1. Group work into ordered **Steps** with files, changes and verification. Keep cohesive changes together. Consider separate items for independent dependencies, verification or rollback (`../../reference/plan-templates.md`). Creating issues requires explicit authorization.
 2. Identify dependencies between Steps — **and between this item and sibling issues** (an epic split, an upstream decision, another open item whose merged code this plan assumes). Step order lives in the plan; inter-issue order is a native `blockedBy` edge, declared in Phase 4.
-3. Define **success criteria**: automated (the gate command) + manual. If the target repo has an e2e app, decide the journey's **e2e tier** now (green/yellow/manual-only, per the repo's e2e standard doc) and record it in the plan's Validation section.
+3. Define **success criteria** per the plan template. Separate the gate command, agent-run checks and steps requiring a human. If the target repo has an e2e app, decide the journey's **e2e tier** now (green/yellow/manual-only, per the repo's e2e standard doc) and record it in the plan's Validation section.
 
 4. Derive the **testing seams** — where the tests for this change observe behavior — when the repo has a test runner (a `test` script, a `phpunit.xml`/`pytest.ini`, a test target in the gate command). Prefer seams already under test and cite the prior art `file:line`. No runner → the section is `none — repo has no test suite`. Rules: `../../reference/testing-seams.md`.
 

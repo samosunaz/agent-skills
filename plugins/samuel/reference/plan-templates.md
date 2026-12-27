@@ -55,8 +55,11 @@ who never saw the chat understands the problem. No unresolved external reference
 {Evidence from research — concrete file:line, not "somewhere in the auth module".}
 
 ### Approach
-{The chosen design, stated decisively. If alternatives were weighed, name the
-choice and the one-line reason — the executor does not re-litigate it.}
+{State the design and why it delivers the full outcome. For a recurring failure
+or manual step, look for a way to remove its cause within scope. Before accepting
+a limiting assumption, test it on one safe, representative case within your
+authority. If you cannot test it, name the missing evidence. Keep the agreed
+criteria intact and flag wider work separately. Record only what changed the choice.}
 
 ### Testing seams
 - `path or signature` — existing | new — prior art `file:line`
@@ -85,7 +88,7 @@ If a step depends on a prior one, say so. No "figure out X" — the plan decides
 
 ### Validation
 - **Automated (gate):** `{exact command, e.g. bun run gate}` — must pass before done.
-- **Manual:** {steps a human/agent runs to confirm the AC behaviorally. For stateful or
+- **Manual:** {AC, authorized journey and expected observation. Identify any step requiring human access or judgment. For high-impact work include a case that could disprove the key claim. For stateful or
   multi-step flows, write them as Given/When/Then scenarios — the executor runs a script
   instead of interpreting prose, and each scenario maps 1:1 to the e2e journey below}.
 - **e2e tier:** {green|yellow|manual-only} — {one-line rationale; name the seam if yellow}.
