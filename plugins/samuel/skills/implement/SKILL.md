@@ -61,7 +61,7 @@ Every AC-tick body edit and every Issue comment from this skill carries a `samue
 
 **d. Journal**: append any `D/V/T/Q` surfaced this step to the scratch draft with their fields — `D`/`V` entries also carry `Affects` (issues outside this one the entry constrains, or `none`; a non-`none` value triggers e.1); re-render the counter line. Keep it append-only (supersede via `Status`, never renumber). When the re-rendered counter shows **open `Q-NNN` ≥ 3**, suggest pausing for `/samuel:find-unknowns` (audit) before the next phase — questions accumulating faster than they resolve is a map-quality signal, not bookkeeping. A suggestion only; per-entry `Blocking: yes` remains the sole gate.
 
-**e. Plan-reality mismatch → HARD STOP.** If the plan doesn't match the codebase:
+**e. Plan-reality mismatch → HARD STOP.** Check the difference against the ratified Step. A moved line, internal rename or equivalent helper is minor only if the approach, contracts, declared test seams, AC, files, outcome and `Verify:` all stay intact. Cite the evidence in a `V-NNN` with `Linked decision: none` and continue. If any of these must change or equivalence is unclear, stop before the affected edit in every mode:
 
 ```
 PLAN-REALITY MISMATCH
@@ -71,7 +71,7 @@ Impact: {…}
 1) Update plan to match, then continue   2) Discuss   3) Abort & re-plan
 ```
 
-**Do NOT improvise around it.** Before option 3 (re-plan), consider `/samuel:find-unknowns` (audit) first — a mismatch is evidence the map is stale, and a plan rewritten from the same map inherits the same blind spot. On resolution, record a decision (`gh issue comment`) **and** a `V-NNN` in the journal with `Linked decision`. If the decision is **durable/architectural** (constrains future work, not just this task), write an ADR `docs/decisions/NNNN-slug.md` on the branch instead of only a comment — see `../../reference/github-operations.md` (Decisions — three levels). (Conductor: choose the conservative option, record it, continue; if `Blocking: yes`, stop and hand off.)
+**Do NOT improvise around it.** Before option 3 (re-plan), consider `/samuel:find-unknowns` (audit) first — a mismatch is evidence the map is stale, and a plan rewritten from the same map inherits the same blind spot. On resolution, record a decision (`gh issue comment`) **and** a `V-NNN` in the journal with `Linked decision`. If the decision is **durable/architectural** (constrains future work, not just this task), write an ADR `docs/decisions/NNNN-slug.md` on the branch instead of only a comment — see `../../reference/github-operations.md` (Decisions — three levels). (Conductor: hand off with the evidence and recommended resolution. Resume only after the decision.)
 
 **e.1. Assess the blast radius (after any recorded decision):**
 

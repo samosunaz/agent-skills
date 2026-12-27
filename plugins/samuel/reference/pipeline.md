@@ -139,7 +139,7 @@ flowchart TD
     classDef fail fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
 ```
 
-> Every unattended assumption is recorded to the Issue (comment) + the journal record + a final handoff record — that trail is the morning review. Ship mode opens a PR only on `Overall: PASS` — a red gate **or** a Step 2.5 reviewer Blocker yields a handoff instead.
+> Every unattended assumption is recorded to the Issue (comment) + the journal record + a final handoff record — that trail is the morning review. Ship mode requires `Overall: PASS` under `/samuel:validate` Step 3. Hand off any other result.
 
 ## 6. Process records — who writes what
 

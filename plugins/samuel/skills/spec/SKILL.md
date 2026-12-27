@@ -72,9 +72,7 @@ Generate the spec following `references/spec-template.md` — frontmatter + User
 
 ## Phase 3: CLARIFY (interactive, optional)
 
-Prioritize questions by impact and uncertainty. Reuse evidence from the brief, code and prior answers.
-
-Ask **one question at a time**. Accept precise answers of any length. Preserve conditions and exceptions in the matching requirement and record the Q&A in `## Clarifications > ### Session {YYYY-MM-DD}`. Ask a follow-up only if the answer leaves a material ambiguity. Save the body to the private draft that `record.sh draft --kind spec` prints, after each integration (`../../reference/process-records.md` § Journal and drafts).
+Reuse evidence from the brief, code and prior answers. Group independent material decisions with a recommendation and trade-off for each. Wait for prerequisite answers before asking dependent questions. A partial reply settles only the decisions it clearly addresses. Accept precise answers of any length. Preserve conditions and exceptions in the matching requirement and record the Q&A in `## Clarifications > ### Session {YYYY-MM-DD}`. Ask a follow-up only if the answer leaves a material ambiguity. Save the body to the private draft that `record.sh draft --kind spec` prints, after each integration (`../../reference/process-records.md` § Journal and drafts).
 
 Skip the interview when no critical ambiguity remains. Stop asking when the user says "done". Keep unresolved decisions visible in the draft.
 

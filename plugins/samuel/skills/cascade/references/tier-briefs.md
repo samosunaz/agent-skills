@@ -61,6 +61,14 @@ OUT OF SCOPE: every line you cut carries a verdict — FOLD, FILE or DROP — un
 REPORT: the plan's location (issue body or file path), the three decisions you are least sure of, everything marked `[unmeasured]`, and a last line `Run: {agent} {your exact runtime model ID} {your effort}`.
 ```
 
+## Implementer mismatch rule
+
+Paste into LIMITS (mirrors `plugins/samuel/skills/implement/SKILL.md` Step 2e):
+
+```text
+Continue past a moved line, internal rename or equivalent helper only if the approach, contracts, declared test seams, AC, files, outcome and checks stay intact. Cite it with path:line in Result. If any must change or equivalence is unclear, stop before the edit and return a QUESTION with the evidence.
+```
+
 ## Ratification — the top tier's checklist before any code
 
 Run it yourself; this is the judgment the run is paying for. Record one line per item in the ratified plan's header.

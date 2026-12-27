@@ -39,7 +39,7 @@ Standalone — runs with zero pipeline state, in any repo or none. An explicit I
 | Quadrant | Question | Hunt technique |
 |---|---|---|
 | Known knowns | What does the map actually say? | Restate it — contradictions surface here |
-| Known unknowns | What do I know I haven't decided? | **Interview** — one question at a time, architecture-first |
+| Known unknowns | What do I know I haven't decided? | **Interview** — architecture first, grouped by dependency |
 | Unknown knowns | What's so obvious I'd never write it down? | **Recognition** — contrasting variations to react to, not articulate |
 | Unknown unknowns | What am I not considering at all? | **Blind-spot pass** — territory scan diffed against the map |
 
@@ -49,7 +49,7 @@ Standalone — runs with zero pipeline state, in any repo or none. An explicit I
 2. **Scan the territory.** When code is involved, spawn `component-locator` + `pattern-scanner` in ONE message (add `implementation-analyzer` when a specific module is named). When no repo is relevant, the domain itself is the territory — skip agents, use domain knowledge.
 3. **Hunt the quadrants** — blind-spot first (it can invalidate everything else):
    - **Blind-spot pass**: list what the territory demands that the map never mentions — adjacent modules, existing conventions and similar implementations, auth/permissions, migrations, state transitions, race conditions, rate limits, i18n, rollout/rollback. Score each by blast radius.
-   - **Interview** (known unknowns): ONE question per turn, max 5, ranked by "would the answer change the architecture?". Stop early once answers stop moving the design. Batch questions are forbidden — sequencing lets each answer reshape the next question.
+   - **Interview** (known unknowns): Use the brief, prior answers and code first. Ask only about decisions that could change the design, architecture first. Group independent questions within tool limits, each with a recommendation and trade-off. Wait for prerequisite answers before asking dependent questions. Keep unanswered decisions open. Stop when the design is settled or after five distinct questions in total.
    - **Recognition** (unknown knowns): where the map hides taste/subjective criteria (API shape, naming, UX flow, visual tone), offer 2-3 contrasting variations to react to. Recognition beats articulation.
 4. **Deliver the Unknowns Map** — format in `references/formats.md`: per finding, quadrant × cost-if-ignored × resolution path (answer / prototype / spike / accept-risk), closing with the **rewritten brief**: the sharper prompt the user should have written. That rewrite is the deliverable — the audit exists to produce it.
 5. **Persist by context.** An item resolved (branch or explicit Issue) → offer ONE consolidated comment on the Issue (decision surface). Bare idea → inline only. Never a committed file: the audit is a process record of this item, not a doc that outlives it.
