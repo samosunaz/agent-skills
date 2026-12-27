@@ -53,8 +53,8 @@ Before the gate, run `/samuel:interrogate` on the diff — surplus that ships pa
 
 1. **Run the project gate** — first take `record.sh baseline` (`../../reference/process-records.md` § Close gate): its `head=` and `base=` are the tree every check below describes, and a dirty tree stops here. In the same step run `record.sh read --kind validation` and keep its `source=` (`none` on exit 3; on any other non-zero exit keep nothing) as the `--expect` of the Step 5 publish, so a result another session published meanwhile exits 8 instead of being replaced. Then run the `Validation → Automated` command from the plan (e.g. `bun run gate`: typecheck+lint+build+guardrails) and capture its real output. **This is the local merge gate** — a red gate blocks PASS. The SHA goes in the report: it is what `/samuel:done` compares against before emitting a `signoff` status, so a commit added after this step can never inherit this gate's verdict (adapter § Signed-off checks).
 2. **Run the security scan** — `Security scan` in Context (from `.claude/samuel.md`, `../../reference/tracker.md`). A command → run it **exactly as written**; **non-zero exit = FAIL**, weighted like a red gate. `NO_SCAN` → skip **explicitly** ("no security scan configured — skipping"), the same degradable pattern as REVIEW.md below; never invent a command. Courtesy check on `NO_SCAN` only: if `.gitleaks.toml` / `.semgrep*` exists at the repo root, add an **informational** note — "scan config detected but not wired — add `security_scan:` to `.claude/samuel.md`" — and never gate on it.
-3. **Verify each Brief Acceptance Criterion** and the plan's DoD: run the check, record pass/fail with actual output. Flip satisfied AC `- [ ]`→`- [x]` in the Brief (fetch body → splice → `gh issue edit --body-file`; the splice replaces only the body's `validate` run block, `../../reference/github-operations.md` § Run metadata). If the plan declares an **e2e tier**: verify it was honored — the declared journey exists, runs green, and matches the tier (green/yellow/manual-only).
-4. **Manual criteria**: list what needs human testing, with steps.
+3. **Verify each Brief Acceptance Criterion** and the plan's DoD: reuse evidence for this baseline and run missing authorized checks. Flip only verified AC `- [ ]`→`- [x]` in the Brief (fetch body → splice → `gh issue edit --body-file`; the splice replaces only the body's `validate` run block, `../../reference/github-operations.md` § Run metadata). For an **e2e tier**, run the declared green journey or yellow journey from its approved seam. Keep a manual-only handoff with the human and verify the accessible logic separately.
+4. **Behavioral checks**: for app changes, exercise approved steps on a local or test target. For consequential changes, try a case that could disprove the highest-impact claim. Stay within authorized access and seams. Never infer permission to spend, publish or touch live data. Record sanitized observations for the tested revision separately from the gate. Failed observations are FAIL for that criterion. Leave unmet criteria unchecked. Track later PR actions under `/samuel:done`, outside this verdict. List only outstanding checks and required sign-off as PENDING, with the reason and smallest remaining action.
 5. **Edge cases & mismatch**: error paths, regressions; cross-check deviations against recorded decisions. Unrecorded deviation → record retroactively + `WORKFLOW NOTE`.
 
 ## Step 2.5: Independent Review (adversarial)
@@ -75,7 +75,7 @@ Missing reviewer, unverified named route, empty verdict or SHA drift means `Over
 - the **base ref** so the reviewer runs `git diff {base}...HEAD` itself using its permitted tools;
 - the Brief's Acceptance Criteria (+ the latest `samuel:spec` record's FR/SC if present);
 - the Executor Plan (the Steps the work was built from);
-- the **real gate output** from Step 2 (or "no objective gate");
+- the **real gate output** from Step 2 (or "no objective gate") and sanitized reproduction evidence for any observed AC failure, for independent assessment;
 - the full text of the **review rubric** — `Read` `../../reference/review-rubric.md` and paste it in (a subagent has no plugin base-dir to read it itself);
 - the repo's **`REVIEW.md`** when present (Review overrides in Context) — `Read` it and paste it in **after the rubric**, labeled as the project override; on conflict REVIEW.md wins (§ Project overrides, `../../reference/review-rubric.md`). Absent file → skip silently, the rubric alone governs.
 
@@ -94,7 +94,7 @@ The report is the body of the `samuel:validation` record, written to the draft `
 
 ```markdown
 ### Overall: [PASS | PASS WITH NOTES | FAIL]
-> Computed: red gate, **failing security scan**, **or** any reviewer Blocker → FAIL · reviewer Important (no Blocker) → PASS WITH NOTES · else PASS. A `SKIP`ped scan is neutral.
+> A red gate, failing security scan, observed failure of a required AC or DoD item, or any reviewer Blocker → FAIL. Otherwise a reviewer Important or a required AC or DoD item still pending → PASS WITH NOTES. Otherwise PASS. A skipped scan and optional checks are neutral.
 
 ### Gate
 {interrogate: deleted n / simplified n | nothing to cut}
@@ -105,12 +105,14 @@ The report is the body of the `samuel:validation` record, written to the draft `
 - **Verdict**: [APPROVE | REQUEST CHANGES]  ·  🔴 {n}  ·  🟡 {n}  ·  🔵 {n}   _(or "no objective gate — review-only")_
 
 ### Criteria
+{Agent-verified Brief AC: n/N, counting only observed passes. Note any remaining dependency.}
+
 | AC / DoD | Status | Evidence |
 |---|---|---|
-| AC1 … | PASS | `{command/output}` |
+| AC1 … | PASS / FAIL / PENDING | {command output or journey, environment, expected vs observed, evidence or reason pending} |
 
 ### Manual Testing Checklist
-1. {step-by-step} → expected {result}
+1. {reason pending and remaining step} → expected {result}, or none
 
 ### Issues (before merge)
 - **{B|I|N}{n}** [🔴 Blocker | 🟡 Important | 🔵 Nit] {description} at `file:line` — {fix}   _(reviewer + manual findings, rubric severity; IDs by severity initial — never `#{n}`, § Enumeration IDs)_
@@ -143,7 +145,7 @@ Both writes need the run's authority (`../../reference/process-records.md` § Au
 
 ## Gotchas
 
-- The gate command comes from the plan's `Validation → Automated` line — if absent, the plan was incomplete; ask for it and note the gap.
+- If the plan omits the required `Validation → Automated` command, look up the repo’s candidate and cite it when requesting confirmation. Hand off unattended.
 - `security_scan` is **repo-scoped** (`.claude/samuel.md`), never plan-scoped — don't look for it in the plan's Validation section, and don't let a plan override it.
 - A failing security scan computes into `Overall` exactly like a red gate: it is a FAIL, not a note. A missing field is a `SKIP` and weighs nothing.
 - The scan command is repo-defined, so it won't match this skill's `allowed-tools` patterns beyond `gitleaks`/`semgrep`. Interactive runs prompt. An **autonomous** run launches in bypass mode behind a deny list, so the scan runs without an entry of its own as long as no deny rule matches its command (`../conductor/references/autonomous-run.md` § 2). In that run a `SKIP` means the field is absent from `.claude/samuel.md`, not that a permission blocked the scan.

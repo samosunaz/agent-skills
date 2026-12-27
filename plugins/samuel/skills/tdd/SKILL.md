@@ -33,8 +33,10 @@ One behaviour per cycle. Never batch.
 2. **Write one failing test** there. Assert against the requirement, not against how the code will compute the answer.
 3. **Run it and read the failure.** A red you never saw is not a red. Confirm the message describes the missing behaviour, not a typo, a bad import, or a misconfigured runner.
 4. **Make it green with the smallest change** that satisfies the test. Nothing extra: unasked-for generality has no failing test holding it accountable.
-5. **Run the full suite.** A green slice that reddened a sibling is not done.
+5. **Run the tests this slice can affect**: the seam's own file and the tests of the code you touched. A green slice that reddened a sibling is not done.
 6. **Next slice.** Refactoring is not part of this loop — it belongs to review, where the green suite is the safety net that makes it cheap.
+
+When the last slice is green, run the full suite once. Fix any red before you report the loop done.
 
 Stop the loop and surface it when the same test goes red for a reason the plan did not anticipate. That is information about the plan, not an obstacle to route around.
 
