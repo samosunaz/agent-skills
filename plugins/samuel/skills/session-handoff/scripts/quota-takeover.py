@@ -32,13 +32,16 @@ SUBPROCESS_TIMEOUT_SECS = 5
 
 # Paths that must never be read or surfaced in extracted commands/metadata.
 SECRET_FILE_RE = re.compile(
-    r"(?<![A-Za-z0-9_.-])(?:\.env(?:\.[A-Za-z0-9._-]+)?|\.dev\.vars(?:\.[A-Za-z0-9._-]+)?|\.envrc)(?![A-Za-z0-9_.-])",
+    r"(?:(?<![A-Za-z0-9_.-])(?:\.(?:env|dev\.vars|envrc)(?:[._-][A-Za-z0-9._-]*)?)|"
+    r"(?<![A-Za-z0-9_.-])[A-Za-z0-9_-]+\.env(?:[._-][A-Za-z0-9._-]*)?)"
+    r"(?![A-Za-z0-9_.-])",
     re.IGNORECASE,
 )
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 FRAC_SECS_RE = re.compile(r"\.(\d+)")
+TZ_COMPACT_RE = re.compile(r"([+-]\d{2})(\d{2})$")
 BACKTICK_RUN_RE = re.compile(r"`+")
 REDACTED_PLACEHOLDER_RE = re.compile(r"\[REDACTED(?:_[A-Z_]+)?\]")
 
@@ -49,16 +52,27 @@ PEM_CLOSED_RE = re.compile(
 PEM_TRUNCATED_RE = re.compile(
     r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----"
     r"(?:[ \t]+[A-Za-z0-9+/=]{12,})?"
-    r"(?:[ \t]*\r?\n(?:(?:Proc-Type|DEK-Info|Version|Comment):[^\r\n]*|[ \t]*[A-Za-z0-9+/=]{12,}[ \t]*|[ \t]*)(?=\r?\n|$))*"
+    r"(?:(?:[ \t]*(?:\r?\n|(?:\\r)?\\n))(?:(?:Proc-Type|DEK-Info|Version|Comment):[^\r\n\\]*|"
+    r"[ \t]*[A-Za-z0-9+/=]{12,}(?![A-Za-z0-9_.-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)|[ \t]*))*"
 )
 JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b")
-AUTH_HEADER_RE = re.compile(
-    r"(?i)(\bauthorization[\"']?\s*[:=]\s*[\"']?)(?:(?:bearer|basic|token)\s+)?[^\s\"';,}{]{8,}"
+AUTH_DIGEST_RE = re.compile(r"(?i)(\bauthorization\s*[:=]\s*digest\s+)[^\r\n;'}{]+")
+AUTH_HEADER_QUOTED_RE = re.compile(
+    r"(?i)(\bauthorization(?:\\?[\"'])?\s*[:=]\s*)(?:\\\"(?:\\\\.|[^\"\\\r\n]){4,}\\\"|\"(?:\\.|[^\"\\\r\n]){4,}\"|'[^'\r\n]{4,}')"
 )
-BEARER_RE = re.compile(r"(?i)\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{12,}")
+AUTH_HEADER_RE = re.compile(
+    r"(?i)(\bauthorization\s*[:=]\s*)"
+    r"(?:(?:bearer|basic|token|apikey|api-key|key|bot|oauth|dpop|hmac|negotiate)\s+)?"
+    r"[^\s\"';,}{\r\n]{6,}"
+)
+COOKIE_HEADER_RE = re.compile(r"(?i)(\b(?:set-)?cookie\s*:\s*)[^\"'\r\n}{]+")
+BEARER_RE = re.compile(
+    r"(?i)\b(Bearer|Basic|Token)\s+(?:\"[^\"\n]{10,}\"|'[^'\n]{10,}'|[A-Za-z0-9._~+/=-]{12,})"
+)
 API_KEY_PATTERNS = (
     (re.compile(r"\bsk-(?:proj-|ant-|live-|test-)?[A-Za-z0-9_-]{16,}\b"), "[REDACTED_API_KEY]"),
     (re.compile(r"\b(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b"), "[REDACTED_API_KEY]"),
+    (re.compile(r"\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\b"), "[REDACTED_API_KEY]"),
     (re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9_]{20,}\b"), "[REDACTED_TOKEN]"),
     (re.compile(r"\bglpat-[A-Za-z0-9_-]{16,}\b"), "[REDACTED_TOKEN]"),
     (re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b"), "[REDACTED_TOKEN]"),
@@ -70,7 +84,7 @@ CRED_URL_RE = re.compile(
     r"([a-zA-Z][a-zA-Z0-9+.-]*://)([^/\s:@\"']+)?:([^/\s@\"']+)@"
 )
 TOKEN_URL_RE = re.compile(
-    r"([a-zA-Z][a-zA-Z0-9+.-]*://)([A-Za-z0-9._~+-]{12,})@"
+    r"([a-zA-Z][a-zA-Z0-9+.-]*://)([A-Za-z0-9._~+-]{8,})@"
 )
 SECRET_ASSIGN_RE = re.compile(
     r"(?i)\b([A-Z0-9_.-]*(?:"
@@ -78,11 +92,21 @@ SECRET_ASSIGN_RE = re.compile(
     r"CLIENT[-_]?SECRET|PRIVATE[-_]?KEY|SIGNING[-_]?SECRET|WEBHOOK[-_]?SECRET|"
     r"PASSWORD|PASSWD|TOKEN|SECRET|COOKIE|DATABASE[-_]?URL|CONNECTION[-_]?STRING|"
     r"JWT[-_]?SECRET|BEARER"
-    r")[A-Z0-9_.-]*)([\"']?\s*[=:]\s*)(?:\"([^\"\n]{4,})\"|'([^'\n]{4,})'|([^\s\"',;}{`]{6,}))"
+    r")[A-Z0-9_.-]*)((?:\\?[\"'])?\s*[=:]\s*)"
+    r"(?:\\\"((?:\\\\.|[^\"\\\n]){4,})\\\"|\"((?:\\.|[^\"\\\n]){4,})\"|'([^'\n]{4,})'|([^\s\"',;}{`\\]{6,}))"
 )
 CLI_SECRET_FLAG_RE = re.compile(
-    r"(?i)(--(?:password|passwd|token|api-?key|secret|client-?secret|access-?token|auth-?token|bearer)\s+)"
-    r"(?:\"[^\"\n]{4,}\"|'[^'\n]{4,}'|[^\s\"';|&]{4,})"
+    r"(?i)(--(?:password|passwd|token|api-?key|secret(?:-?key)?|client-?(?:secret|key)|"
+    r"access-?token|auth-?(?:token|header)|bearer)\s+)"
+    r"(?:\\\"(?:\\\\.|[^\"\\\n]){4,}\\\"|\"(?:\\.|[^\"\\\n]){4,}\"|'[^'\n]{4,}'|[^\s\"';|&]{4,})"
+)
+CURL_USER_RE = re.compile(
+    r"(?i)(\bcurl\b[^\n;|&]*?\s(?:-u|--user)(?:=|\s+))"
+    r"(?:\\\"(?:\\\\.|[^\"\\\n]){3,}\\\"|\"(?:\\.|[^\"\\\n]){3,}\"|'[^'\n]{3,}'|[^\s\"';|&]{3,})"
+)
+REDIS_AUTH_RE = re.compile(
+    r"(?i)(\bredis-cli\b[^\n;|&]*?\s(?:-a|--pass)(?:=|\s+))"
+    r"(?:\\\"(?:\\\\.|[^\"\\\n]){3,}\\\"|\"(?:\\.|[^\"\\\n]){3,}\"|'[^'\n]{3,}'|[^\s\"';|&]{3,})"
 )
 MYSQL_SHORT_PASS_RE = re.compile(
     r"(?i)(\bmysql\b[^\n;|&]*?\s-p)(?:\"[^\"\n]{4,}\"|'[^'\n]{4,}'|[^\s\"';|&]{4,})"
@@ -132,9 +156,10 @@ ORCA_WORKER_PREFIXES = (
     "follow-up from the coordinator",
 )
 BOT_NOISE_RE = re.compile(
-    r"(?i)^(?:\s*(?:orchestration message|heartbeat|cron tick|poll status)\b.*|"
-    r".*\borchestration message\b.*|"
-    r"\s*ping[\s?!.]*)$"
+    r"(?i)^\s*(?:"
+    r"orchestration message\b.*|"
+    r"(?:heartbeat|cron tick|poll status|ping)(?:[\s?!.-]*|:\s*.*)$"
+    r")"
 )
 TMP_DIR_PREFIXES = ("/tmp", "/private/tmp", "/var/folders", "/private/var/folders")
 
@@ -185,11 +210,12 @@ def parse_timestamp(value: Any) -> Optional[dt.datetime]:
     if value is None or isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
-        if not math.isfinite(float(value)):
-            return None
-        # Handle both seconds and milliseconds epoch timestamps.
-        epoch = float(value) / 1000.0 if float(value) > 1e11 else float(value)
         try:
+            fval = float(value)
+            if not math.isfinite(fval):
+                return None
+            # Handle both seconds and milliseconds epoch timestamps.
+            epoch = fval / 1000.0 if fval > 1e11 else fval
             return dt.datetime.fromtimestamp(epoch, tz=dt.timezone.utc)
         except (OverflowError, OSError, ValueError):
             return None
@@ -200,6 +226,8 @@ def parse_timestamp(value: Any) -> Optional[dt.datetime]:
         return None
     if raw.endswith(("Z", "z")):
         raw = raw[:-1] + "+00:00"
+    else:
+        raw = TZ_COMPACT_RE.sub(r"\1:\2", raw)
     # Python 3.9 fromisoformat() only accepts 3 or 6 fractional digits.
     raw = FRAC_SECS_RE.sub(lambda m: "." + (m.group(1) + "000000")[:6], raw, count=1)
     try:
@@ -220,7 +248,7 @@ def iso_utc(ts: Optional[dt.datetime]) -> Optional[str]:
 def _redact_secret_assign(match: re.Match) -> str:
     key = match.group(1)
     sep = match.group(2)
-    val = match.group(3) or match.group(4) or match.group(5) or ""
+    val = match.group(3) or match.group(4) or match.group(5) or match.group(6) or ""
     if key.lower() in BENIGN_TOKEN_KEYS and val.isdigit():
         return match.group(0)
     if REDACTED_PLACEHOLDER_RE.fullmatch(val):
@@ -238,7 +266,10 @@ def redact_secrets(text: str) -> str:
     cleaned = PEM_CLOSED_RE.sub("[REDACTED_PRIVATE_KEY]", cleaned)
     cleaned = PEM_TRUNCATED_RE.sub("[REDACTED_PRIVATE_KEY]", cleaned)
     cleaned = JWT_RE.sub("[REDACTED_JWT]", cleaned)
+    cleaned = AUTH_DIGEST_RE.sub(r"\1[REDACTED_AUTH]", cleaned)
+    cleaned = AUTH_HEADER_QUOTED_RE.sub(r"\1[REDACTED_AUTH]", cleaned)
     cleaned = AUTH_HEADER_RE.sub(r"\1[REDACTED_AUTH]", cleaned)
+    cleaned = COOKIE_HEADER_RE.sub(r"\1[REDACTED_COOKIE]", cleaned)
     cleaned = BEARER_RE.sub(r"\1 [REDACTED_TOKEN]", cleaned)
     for pattern, replacement in API_KEY_PATTERNS:
         cleaned = pattern.sub(replacement, cleaned)
@@ -246,6 +277,8 @@ def redact_secrets(text: str) -> str:
     cleaned = TOKEN_URL_RE.sub(r"\1[REDACTED]@", cleaned)
     cleaned = SECRET_ASSIGN_RE.sub(_redact_secret_assign, cleaned)
     cleaned = CLI_SECRET_FLAG_RE.sub(r"\1[REDACTED_SECRET]", cleaned)
+    cleaned = CURL_USER_RE.sub(r"\1[REDACTED_CRED]", cleaned)
+    cleaned = REDIS_AUTH_RE.sub(r"\1[REDACTED_SECRET]", cleaned)
     cleaned = MYSQL_SHORT_PASS_RE.sub(r"\1[REDACTED_SECRET]", cleaned)
     cleaned = LONG_HEX_RE.sub("[REDACTED_HEX]", cleaned)
     return cleaned
@@ -1203,8 +1236,7 @@ def _slug_matches_boundary(slug: str, repo_field: str, path_field: str, name_fie
     slug_low = slug.lower()
     if repo_field:
         repo_tokens = [tok for tok in re.split(r"[/\s:]+", repo_field.lower()) if tok]
-        if slug_low in repo_tokens:
-            return True
+        return slug_low in repo_tokens
     if path_field:
         path_parts = [p.lower() for p in Path(path_field).parts]
         if slug_low in path_parts[-2:]:
@@ -1565,10 +1597,10 @@ def build_payload(
             "repo_root": compact_text(git_state["repo_root"], 240) if git_state["repo_root"] else None,
             "branch": compact_text(git_state["branch"], 120) if git_state["branch"] else None,
             "head_subject": git_state["head_subject"],
-            "status_short": [strip_surrogates(x) for x in git_state["status_short"]],
-            "recent_commits": [strip_surrogates(x) for x in git_state["recent_commits"]],
-            "diff_stat": strip_surrogates(git_state["diff_stat"]),
-            "staged_diff_stat": strip_surrogates(git_state["staged_diff_stat"]),
+            "status_short": [redact_secrets(x) for x in git_state["status_short"]],
+            "recent_commits": [redact_secrets(x) for x in git_state["recent_commits"]],
+            "diff_stat": redact_secrets(git_state["diff_stat"]),
+            "staged_diff_stat": redact_secrets(git_state["staged_diff_stat"]),
         }
     )
     return {

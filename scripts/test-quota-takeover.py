@@ -118,6 +118,29 @@ class TestSecretRedaction(unittest.TestCase):
             ('API_KEY="[REDACTED] fake_actual_secret_999999"', "fake_actual_secret_999999"),
             ("docker login --password FakeCliPass12345", "FakeCliPass12345"),
             ("mysql -u root -pFakeMysqlPass123", "FakeMysqlPass123"),
+            # Pass 2 adversarial bypasses (B1, B2, B3, I1):
+            ("Authorization: ApiKey fake_apikey_header_secret_12345", "fake_apikey_header_secret_12345"),
+            ("Authorization: Bot fake_discord_bot_token_12345", "fake_discord_bot_token_12345"),
+            ("Authorization: Key fake_key_header_secret_12345", "fake_key_header_secret_12345"),
+            ("Authorization: Api-Key fake_apik_secret_12345", "fake_apik_secret_12345"),
+            ('Authorization: Digest username="u", response="fake_digest_resp_12345"', "fake_digest_resp_12345"),
+            ('curl -H "Authorization: ApiKey FakeApiKeySecret98765" https://example.com', "FakeApiKeySecret98765"),
+            ('echo "{\\"api_key\\": \\"fake_escaped_json_key_12345\\"}"', "fake_escaped_json_key_12345"),
+            ('curl -d "{\\"password\\":\\"fake_escaped_pw_98765\\"}"', "fake_escaped_pw_98765"),
+            ('{"api_key":"fake\\"withquote12345"}', "withquote12345"),
+            ('app --password \\"FakeEscapedCliPass123\\"', "FakeEscapedCliPass123"),
+            ("-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEA1234567890abcdef trailing", "MIIEpAIBAAKCAQEA1234567890abcdef"),
+            ('-----BEGIN RSA PRIVATE KEY-----\nMIIEpAIBAAKCAQEA1234567890abcdef"', "MIIEpAIBAAKCAQEA1234567890abcdef"),
+            ("-----BEGIN EC PRIVATE KEY-----\\nMHcCAQEEIFakeEcPrivateKeyBody123456789", "MHcCAQEEIFakeEcPrivateKeyBody123456789"),
+            ("SG.fakeSendGridPart1234.fakeSendGridPart567890abcdef", "fakeSendGridPart567890abcdef"),
+            ("curl -u admin:FakeCurlBasicPass123 https://api.example.com", "FakeCurlBasicPass123"),
+            ("curl --user admin:FakeCurlBasicPass456 https://api.example.com", "FakeCurlBasicPass456"),
+            ("redis-cli -a FakeRedisPass123 ping", "FakeRedisPass123"),
+            ("app --secret-key FakeSecretKey12345", "FakeSecretKey12345"),
+            ("app --auth-header FakeAuthHeader12345", "FakeAuthHeader12345"),
+            ("COOKIE: sid=FakeCookieSession12345; auth=FakeAuthVal67890", "FakeAuthVal67890"),
+            ('Bearer "FakeQuotedBearer12345"', "FakeQuotedBearer12345"),
+            ("https://fake12345@github.com/org/repo.git", "fake12345"),
         ]
         for raw, secret in cases:
             out = QT.redact_secrets(raw)
@@ -143,16 +166,40 @@ class TestSecretRedaction(unittest.TestCase):
             "cat .env#comment",
             "cat .env\\",
             "bash -lc $(cat .env)",
+            "cat .env-prod",
+            "cat .env_prod",
+            "cat .env.",
+            "cat .dev.vars-staging",
+            "cat .envrc.local",
+            "cat prod.env",
+            "cat app.env.local",
         ):
             self.assertEqual(QT.sanitize_command(cmd), "[REDACTED_SECRET_FILE_CMD]", f"failed on: {cmd!r}")
         self.assertEqual(QT.sanitize_command("pytest tests/unit"), "pytest tests/unit")
+        self.assertEqual(QT.sanitize_command("python3 env.py"), "python3 env.py")
 
     def test_timestamps_surrogates_slash_args_and_markdown_escaping(self) -> None:
-        # Python 3.9 RFC3339Nano and short fractional seconds + bool rejection.
+        # Python 3.9 RFC3339Nano, compact offsets, huge int overflow, and bool rejection.
         self.assertIsNone(QT.parse_timestamp(True))
+        self.assertIsNone(QT.parse_timestamp(10**400))
         self.assertIsNotNone(QT.parse_timestamp("2026-12-28T10:00:00.1Z"))
         self.assertIsNotNone(QT.parse_timestamp("2026-12-28T10:00:00.12Z"))
         self.assertIsNotNone(QT.parse_timestamp("2026-12-28T10:00:00.123456789Z"))
+        self.assertIsNotNone(QT.parse_timestamp("2026-12-28T10:00:00+0000"))
+
+        # Legitimate developer prompts starting with heartbeat/cron/poll/orchestration are preserved.
+        for dev_prompt in (
+            "fix the orchestration message handler",
+            "heartbeat endpoint returns 500 on staging",
+            "cron tick job duplicates invoices",
+            "poll status button stays disabled",
+        ):
+            self.assertEqual(QT.extract_user_prompt(dev_prompt)[0], dev_prompt)
+        self.assertIsNone(QT.extract_user_prompt("orchestration message from monitor")[0])
+        self.assertIsNone(QT.extract_user_prompt("heartbeat")[0])
+
+        # Orca slug boundary check respects explicit repo mismatch.
+        self.assertFalse(QT._slug_matches_boundary("app", "other/mono", "/other/app/unrelated", "unrelated"))
 
         # Slash command args are preserved.
         prompt, _, _ = QT.extract_user_prompt(
