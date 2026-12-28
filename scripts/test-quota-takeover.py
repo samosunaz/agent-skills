@@ -141,10 +141,33 @@ class TestSecretRedaction(unittest.TestCase):
             ("COOKIE: sid=FakeCookieSession12345; auth=FakeAuthVal67890", "FakeAuthVal67890"),
             ('Bearer "FakeQuotedBearer12345"', "FakeQuotedBearer12345"),
             ("https://fake12345@github.com/org/repo.git", "fake12345"),
+            # Pass 3 adversarial bypasses (B1, I1, I2, N1):
+            ('Authorization: Bearer "super_long_bearer_1234567890abcdef123456"', "super_long_bearer_1234567890abcdef123456"),
+            ('Authorization: ApiKey "super_long_secret_1234567890abcdef123456"', "super_long_secret_1234567890abcdef123456"),
+            ('Authorization: Api-Key "super_long_apik_1234567890abcdef123456"', "super_long_apik_1234567890abcdef123456"),
+            ('Authorization: Bot "super_long_bot_token_1234567890abcdef123456"', "super_long_bot_token_1234567890abcdef123456"),
+            ("Authorization: ApiKey 'fake12345'", "fake12345"),
+            ('Authorization: Bearer \\"fake12345\\"', "fake12345"),
+            ("Authorization: ApiKey fake1", "fake1"),
+            ("Authorization: OAuth oauth_consumer_key=abc, oauth_signature=FakeOAuthSig98765", "FakeOAuthSig98765"),
+            ('Authorization: Digest realm="a;b", response="FakeDigestSemi98765"', "FakeDigestSemi98765"),
+            ('echo "{\\"api_key\\": \\"fake\\\\\\"inner98765\\"}"', "inner98765"),
+            ('echo "{\\"Authorization\\": \\"Digest username=\\\\\\"u\\\\\\", response=\\\\\\"FakeEscDigest98765\\\\\\"\\"}"', "FakeEscDigest98765"),
+            ('app --password \\"Fake\\\\\\"EscCli123\\"', "EscCli123"),
+            ('curl -u \\"admin:Fake\\\\\\"Curl123\\" https://example.com', "Curl123"),
+            ('redis-cli -a \\"Fake\\\\\\"Redis123\\" ping', "Redis123"),
+            ("app --auth-header=FakeAuthHdrEq123", "FakeAuthHdrEq123"),
+            ("app --client-key=FakeClientKeyEq123", "FakeClientKeyEq123"),
+            ("curl -uadmin:FakeCurlGlued123 https://example.com", "FakeCurlGlued123"),
+            ("redis-cli -aFakeRedisGlued123 ping", "FakeRedisGlued123"),
+            ('{\\"key\\": \\"-----BEGIN RSA PRIVATE KEY-----\\\\nMIIEpAIBAAKCAQEA1234567890abcdef\\"}', "MIIEpAIBAAKCAQEA1234567890abcdef"),
         ]
         for raw, secret in cases:
             out = QT.redact_secrets(raw)
             self.assertNotIn(secret, out, f"leaked secret for input: {raw!r} -> {out!r}")
+        # Benign lowercase passwordless URL username is preserved; Digest isn't doubled.
+        self.assertEqual(QT.redact_secrets("https://postgres@localhost/db"), "https://postgres@localhost/db")
+        self.assertNotIn("[REDACTED_AUTH] [REDACTED_AUTH]", QT.redact_secrets('Authorization: Digest response="FakeDigest123"'))
 
     def test_preserves_benign_token_counters_and_uuids(self) -> None:
         text = "max_tokens=4096 input_tokens: 1200 session=8b4cd169-f4a0-4b35-ba78-46e0c5ec4f10"

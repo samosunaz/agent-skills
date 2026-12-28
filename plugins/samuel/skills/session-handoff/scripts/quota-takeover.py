@@ -45,6 +45,10 @@ TZ_COMPACT_RE = re.compile(r"([+-]\d{2})(\d{2})$")
 BACKTICK_RUN_RE = re.compile(r"`+")
 REDACTED_PLACEHOLDER_RE = re.compile(r"\[REDACTED(?:_[A-Z_]+)?\]")
 
+# Shared value patterns supporting shell-escaped \"...\" (including inner \\\"), "...", and '...'.
+_ESC_DQUOT = r"(?:\\\\\\\"|\\\\.|[^\"\\\n])"
+_DQUOT = r"(?:\\.|[^\"\\\n])"
+
 # Secret redaction patterns applied to every extracted text field before output.
 PEM_CLOSED_RE = re.compile(
     r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----"
@@ -52,22 +56,28 @@ PEM_CLOSED_RE = re.compile(
 PEM_TRUNCATED_RE = re.compile(
     r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----"
     r"(?:[ \t]+[A-Za-z0-9+/=]{12,})?"
-    r"(?:(?:[ \t]*(?:\r?\n|(?:\\r)?\\n))(?:(?:Proc-Type|DEK-Info|Version|Comment):[^\r\n\\]*|"
+    r"(?:(?:[ \t]*(?:\r?\n|(?:\\{1,2}r)?\\{1,2}n))(?:(?:Proc-Type|DEK-Info|Version|Comment):[^\r\n\\]*|"
     r"[ \t]*[A-Za-z0-9+/=]{12,}(?![A-Za-z0-9_.-]*\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)|[ \t]*))*"
 )
 JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b")
-AUTH_DIGEST_RE = re.compile(r"(?i)(\bauthorization\s*[:=]\s*digest\s+)[^\r\n;'}{]+")
 AUTH_HEADER_QUOTED_RE = re.compile(
-    r"(?i)(\bauthorization(?:\\?[\"'])?\s*[:=]\s*)(?:\\\"(?:\\\\.|[^\"\\\r\n]){4,}\\\"|\"(?:\\.|[^\"\\\r\n]){4,}\"|'[^'\r\n]{4,}')"
+    rf"(?i)(\bauthorization(?:\\?[\"'])?\s*[:=]\s*)(?:\\\"{_ESC_DQUOT}{{4,}}\\\"|\"{_DQUOT}{{4,}}\"|'[^'\r\n]{{4,}}')"
+)
+AUTH_MULTI_PARAM_RE = re.compile(
+    r"(?i)(\bauthorization\s*[:=]\s*(?:digest|oauth)\s+)(?!\[REDACTED)[^\r\n}{]+"
+)
+AUTH_SCHEME_RE = re.compile(
+    r"(?i)(\bauthorization\s*[:=]\s*(?:bearer|basic|token|apikey|api-key|key|bot|dpop|hmac|negotiate)\s+)"
+    rf"(?!\[REDACTED)(?:\\\"{_ESC_DQUOT}+\\\"|\"{_DQUOT}+\"|'[^'\r\n]+'|[^\s\"';,}}{{\r\n]+)"
 )
 AUTH_HEADER_RE = re.compile(
     r"(?i)(\bauthorization\s*[:=]\s*)"
-    r"(?:(?:bearer|basic|token|apikey|api-key|key|bot|oauth|dpop|hmac|negotiate)\s+)?"
+    r"(?!\[REDACTED|(?:bearer|basic|token|apikey|api-key|key|bot|digest|oauth|dpop|hmac|negotiate)\b)"
     r"[^\s\"';,}{\r\n]{6,}"
 )
 COOKIE_HEADER_RE = re.compile(r"(?i)(\b(?:set-)?cookie\s*:\s*)[^\"'\r\n}{]+")
 BEARER_RE = re.compile(
-    r"(?i)\b(Bearer|Basic|Token)\s+(?:\"[^\"\n]{10,}\"|'[^'\n]{10,}'|[A-Za-z0-9._~+/=-]{12,})"
+    rf"(?i)\b(Bearer|Basic|Token)\s+(?:\\\"{_ESC_DQUOT}{{8,}}\\\"|\"{_DQUOT}{{8,}}\"|'[^'\n]{{8,}}'|[A-Za-z0-9._~+/=-]{{12,}})"
 )
 API_KEY_PATTERNS = (
     (re.compile(r"\bsk-(?:proj-|ant-|live-|test-)?[A-Za-z0-9_-]{16,}\b"), "[REDACTED_API_KEY]"),
@@ -83,8 +93,9 @@ API_KEY_PATTERNS = (
 CRED_URL_RE = re.compile(
     r"([a-zA-Z][a-zA-Z0-9+.-]*://)([^/\s:@\"']+)?:([^/\s@\"']+)@"
 )
+# Redact token-only URL userinfo (>=12 chars, or >=8 chars containing a digit/symbol so plain usernames like 'postgres' survive).
 TOKEN_URL_RE = re.compile(
-    r"([a-zA-Z][a-zA-Z0-9+.-]*://)([A-Za-z0-9._~+-]{8,})@"
+    r"([a-zA-Z][a-zA-Z0-9+.-]*://)(?:(?=[A-Za-z0-9._~+-]*[0-9_~+-])[A-Za-z0-9._~+-]{8,}|[A-Za-z0-9._~+-]{12,})@"
 )
 SECRET_ASSIGN_RE = re.compile(
     r"(?i)\b([A-Z0-9_.-]*(?:"
@@ -93,23 +104,23 @@ SECRET_ASSIGN_RE = re.compile(
     r"PASSWORD|PASSWD|TOKEN|SECRET|COOKIE|DATABASE[-_]?URL|CONNECTION[-_]?STRING|"
     r"JWT[-_]?SECRET|BEARER"
     r")[A-Z0-9_.-]*)((?:\\?[\"'])?\s*[=:]\s*)"
-    r"(?:\\\"((?:\\\\.|[^\"\\\n]){4,})\\\"|\"((?:\\.|[^\"\\\n]){4,})\"|'([^'\n]{4,})'|([^\s\"',;}{`\\]{6,}))"
+    rf"(?:\\\"({_ESC_DQUOT}{{4,}})\\\"|\"({_DQUOT}{{4,}})\"|'([^'\n]{{4,}})'|([^\s\"',;}}{{`\\]{{6,}}))"
 )
 CLI_SECRET_FLAG_RE = re.compile(
     r"(?i)(--(?:password|passwd|token|api-?key|secret(?:-?key)?|client-?(?:secret|key)|"
-    r"access-?token|auth-?(?:token|header)|bearer)\s+)"
-    r"(?:\\\"(?:\\\\.|[^\"\\\n]){4,}\\\"|\"(?:\\.|[^\"\\\n]){4,}\"|'[^'\n]{4,}'|[^\s\"';|&]{4,})"
+    r"access-?token|auth-?(?:token|header)|bearer)(?:=|\s+))"
+    rf"(?:\\\"{_ESC_DQUOT}{{4,}}\\\"|\"{_DQUOT}{{4,}}\"|'[^'\n]{{4,}}'|[^\s\"';|&]{{4,}})"
 )
 CURL_USER_RE = re.compile(
-    r"(?i)(\bcurl\b[^\n;|&]*?\s(?:-u|--user)(?:=|\s+))"
-    r"(?:\\\"(?:\\\\.|[^\"\\\n]){3,}\\\"|\"(?:\\.|[^\"\\\n]){3,}\"|'[^'\n]{3,}'|[^\s\"';|&]{3,})"
+    r"(?i)(\bcurl\b[^|\n;&]{0,200}?\s(?:-u(?:\s+|=|(?=\S))|--user(?:=|\s+)))"
+    rf"(?:\\\"{_ESC_DQUOT}{{3,}}\\\"|\"{_DQUOT}{{3,}}\"|'[^'\n]{{3,}}'|[^\s\"';|&]{{3,}})"
 )
 REDIS_AUTH_RE = re.compile(
-    r"(?i)(\bredis-cli\b[^\n;|&]*?\s(?:-a|--pass)(?:=|\s+))"
-    r"(?:\\\"(?:\\\\.|[^\"\\\n]){3,}\\\"|\"(?:\\.|[^\"\\\n]){3,}\"|'[^'\n]{3,}'|[^\s\"';|&]{3,})"
+    r"(?i)(\bredis-cli\b[^|\n;&]{0,200}?\s(?:-a(?:\s+|=|(?=\S))|--pass(?:=|\s+)))"
+    rf"(?:\\\"{_ESC_DQUOT}{{3,}}\\\"|\"{_DQUOT}{{3,}}\"|'[^'\n]{{3,}}'|[^\s\"';|&]{{3,}})"
 )
 MYSQL_SHORT_PASS_RE = re.compile(
-    r"(?i)(\bmysql\b[^\n;|&]*?\s-p)(?:\"[^\"\n]{4,}\"|'[^'\n]{4,}'|[^\s\"';|&]{4,})"
+    r"(?i)(\bmysql\b[^|\n;&]{0,200}?\s-p)(?:\"[^\"\n]{4,}\"|'[^'\n]{4,}'|[^\s\"';|&]{4,})"
 )
 # Numeric counters like max_tokens=100 or token_count: 42 are not secrets.
 BENIGN_TOKEN_KEYS = {
@@ -266,8 +277,9 @@ def redact_secrets(text: str) -> str:
     cleaned = PEM_CLOSED_RE.sub("[REDACTED_PRIVATE_KEY]", cleaned)
     cleaned = PEM_TRUNCATED_RE.sub("[REDACTED_PRIVATE_KEY]", cleaned)
     cleaned = JWT_RE.sub("[REDACTED_JWT]", cleaned)
-    cleaned = AUTH_DIGEST_RE.sub(r"\1[REDACTED_AUTH]", cleaned)
     cleaned = AUTH_HEADER_QUOTED_RE.sub(r"\1[REDACTED_AUTH]", cleaned)
+    cleaned = AUTH_MULTI_PARAM_RE.sub(r"\1[REDACTED_AUTH]", cleaned)
+    cleaned = AUTH_SCHEME_RE.sub(r"\1[REDACTED_AUTH]", cleaned)
     cleaned = AUTH_HEADER_RE.sub(r"\1[REDACTED_AUTH]", cleaned)
     cleaned = COOKIE_HEADER_RE.sub(r"\1[REDACTED_COOKIE]", cleaned)
     cleaned = BEARER_RE.sub(r"\1 [REDACTED_TOKEN]", cleaned)
