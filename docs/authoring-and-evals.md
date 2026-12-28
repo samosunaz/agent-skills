@@ -58,6 +58,8 @@ Use `!` backtick pattern to inject runtime data before the model reads the promp
 2. **No shell expansion in inline `!` commands.** The permission checker rejects shell substitutions and cannot decompose a subshell. Use flat commands with an echo fallback. Claude Code substitutes `${CLAUDE_SKILL_DIR}` before shell evaluation. Rule 4 permits this only for the exact `record.sh context` call and matching permission in `plugins/samuel/reference/pipeline-context.md`.
 3. **Every binary a command runs MUST appear in that skill's own `allowed-tools`.** Declare every binary in a pipeline (`Bash(wc *)` and `Bash(xargs *)`). `scripts/lint-skill-context.sh` enforces all rules, including over `template/SKILL.md`.
 
+`bun run check:context` also checks the Agy examples in `model-routing.md` and `antigravity-workers.md`. Give the prompt flag its brief directly. Agy rejects a flag in that position.
+
 ### Gotchas
 
 Keep the `## Gotchas` heading in every skill, even when empty. Put only operational guidance under it. Keep maintenance instructions here.

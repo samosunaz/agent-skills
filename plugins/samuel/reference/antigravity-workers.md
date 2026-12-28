@@ -21,12 +21,14 @@ Plugin `agents/*.md` files use Claude Code frontmatter (`tools:` strings and `op
 
 ```sh
 # Fresh adversarial audit on frozen SHA (run from the isolated worktree)
-agy -p --agent adversarial-reviewer \
+agy --agent adversarial-reviewer \
   --model gemini-4-neon-xhigh \
   --mode=auto --sandbox \
   --add-dir <canonical-main-repo>/.git \
-  "<brief>"
+  -p="<brief>"
 ```
+
+Keep `-p="<brief>"` as the final argument. Agy takes the argument after a standalone `-p` as the prompt and exits with an error when it is a flag (verified on `agy 1.6.4`). For a local syntax check, use a synthetic brief and append `--version`. `--help` can return success before checking argument order.
 
 1. **Never pass `--mode=plan` with `agy -p`**: in headless mode it falls back to `request-review` and auto-denies `run_command`. Use `--agent cascade-planner --mode=auto --sandbox` instead.
 2. **Never pass `--add-dir <main-repo>` to a worktree implementer**: it mounts the primary checkout and breaks write isolation. Only pass `--add-dir <main-repo>/.git` to a reviewer when `git diff` needs the common git dir.
