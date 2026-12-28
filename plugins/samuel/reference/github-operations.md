@@ -423,7 +423,7 @@ Rules for the record:
 
 - **No hand-written status.** An ADR is accepted when it merges. The record that replaces it is the only status signal.
 - **Every `- Rule:` line carries one BCP 14 keyword in capitals.** A line without a keyword is a description, so it belongs in Context or Consequences.
-- **A merged ADR is frozen.** Change a decision by writing a successor that restates the **whole topic** and lists the old id in `replaces`. Do not add amendment sections, and do not supersede "decision point N only": a reader must get the current rule from one file. The only edit to the old file is the frontmatter line `superseded_by: "{MMMM}"`, in the same PR.
+- **A merged ADR is frozen.** Change a decision by writing a successor that restates the **whole topic** and lists the old id in `replaces`. Do not add amendment sections, and do not supersede "decision point N only": a reader must get the current rule from one file. The only edit to the old file is the frontmatter line `superseded_by: "{MMMM}"`, in the same PR. A record from before this profile has no frontmatter: add a block with only that line.
 - **The threshold is high.** Write an ADR only for a decision that is hard to reverse, has two or more real options, or constrains future work. Naming, glossary entries, style and how-tos go to `CLAUDE.md`, a context file, a lint or the code.
 
 Number sequentially (`0001-…`); the `docs/decisions/` directory is the index (GitHub renders it, `ls`/grep find it) — the durable layer for architectural decisions. Records written before this profile stay as they are until a successor restates their topic.
