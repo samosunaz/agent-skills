@@ -13,6 +13,7 @@ import dataclasses
 import datetime as dt
 import difflib
 import json
+import math
 import os
 import re
 import subprocess
@@ -22,6 +23,7 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 SCHEMA_VERSION = 1
 MAX_LINE_BYTES = 512 * 1024
+MAX_HOURS = 24.0 * 365 * 10
 MAX_PROMPT_CHARS = 280
 MAX_COMMAND_CHARS = 160
 MAX_TITLE_CHARS = 120
@@ -30,33 +32,38 @@ SUBPROCESS_TIMEOUT_SECS = 5
 
 # Paths that must never be read or surfaced in extracted commands/metadata.
 SECRET_FILE_RE = re.compile(
-    r"(?:^|[/\s\"'=:`])(?:\.env(?:\.[A-Za-z0-9._-]+)?|\.dev\.vars(?:\.[A-Za-z0-9._-]+)?|\.envrc)(?:$|[/\s\"';,:`])",
+    r"(?<![A-Za-z0-9_.-])(?:\.env(?:\.[A-Za-z0-9._-]+)?|\.dev\.vars(?:\.[A-Za-z0-9._-]+)?|\.envrc)(?![A-Za-z0-9_.-])",
     re.IGNORECASE,
 )
 
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+FRAC_SECS_RE = re.compile(r"\.(\d+)")
+BACKTICK_RUN_RE = re.compile(r"`+")
+REDACTED_PLACEHOLDER_RE = re.compile(r"\[REDACTED(?:_[A-Z_]+)?\]")
 
 # Secret redaction patterns applied to every extracted text field before output.
 PEM_CLOSED_RE = re.compile(
-    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----"
+    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----"
 )
 PEM_TRUNCATED_RE = re.compile(
-    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----(?:[ \t]+[A-Za-z0-9+/=]{8,}(?=\r?\n|$))?(?:[ \t]*\r?\n[A-Za-z0-9+/= \t]{8,}(?=\r?\n|$))*"
+    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----"
+    r"(?:[ \t]+[A-Za-z0-9+/=]{12,})?"
+    r"(?:[ \t]*\r?\n(?:(?:Proc-Type|DEK-Info|Version|Comment):[^\r\n]*|[ \t]*[A-Za-z0-9+/=]{12,}[ \t]*|[ \t]*)(?=\r?\n|$))*"
 )
 JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b")
 AUTH_HEADER_RE = re.compile(
-    r"(?i)(\bauthorization\s*[:=]\s*[\"']?)(?:(?:bearer|basic|token)\s+)?[^\s\"';,]{8,}"
+    r"(?i)(\bauthorization[\"']?\s*[:=]\s*[\"']?)(?:(?:bearer|basic|token)\s+)?[^\s\"';,}{]{8,}"
 )
 BEARER_RE = re.compile(r"(?i)\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=-]{12,}")
 API_KEY_PATTERNS = (
     (re.compile(r"\bsk-(?:proj-|ant-|live-|test-)?[A-Za-z0-9_-]{16,}\b"), "[REDACTED_API_KEY]"),
+    (re.compile(r"\b(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b"), "[REDACTED_API_KEY]"),
     (re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9_]{20,}\b"), "[REDACTED_TOKEN]"),
     (re.compile(r"\bglpat-[A-Za-z0-9_-]{16,}\b"), "[REDACTED_TOKEN]"),
     (re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b"), "[REDACTED_TOKEN]"),
     (re.compile(r"\bAIza[0-9A-Za-z_-]{30,}\b"), "[REDACTED_API_KEY]"),
-    (re.compile(r"\bAKIA[0-9A-Z]{16}\b"), "[REDACTED_AWS_KEY]"),
-    (re.compile(r"\b(?:pk|rk)_(?:live|test)_[A-Za-z0-9]{16,}\b"), "[REDACTED_API_KEY]"),
+    (re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"), "[REDACTED_AWS_KEY]"),
     (re.compile(r"\b(?:re|whsec|sg|npm|pypi)_[A-Za-z0-9_-]{16,}\b"), "[REDACTED_TOKEN]"),
 )
 CRED_URL_RE = re.compile(
@@ -67,10 +74,18 @@ TOKEN_URL_RE = re.compile(
 )
 SECRET_ASSIGN_RE = re.compile(
     r"(?i)\b([A-Z0-9_.-]*(?:"
-    r"API_?KEY|ACCESS_?TOKEN|AUTH_?TOKEN|REFRESH_?TOKEN|SECRET_?KEY|CLIENT_?SECRET|"
-    r"PRIVATE_?KEY|SIGNING_?SECRET|WEBHOOK_?SECRET|PASSWORD|PASSWD|TOKEN|SECRET|"
-    r"COOKIE|DATABASE_?URL|CONNECTION_?STRING|JWT_?SECRET|BEARER"
-    r")[A-Z0-9_.-]*)\s*([=:])\s*(?:\"([^\"\n]{4,})\"|'([^'\n]{4,})'|([^\s\"',;}{`]{6,}))"
+    r"API[-_]?KEY|ACCESS[-_]?TOKEN|AUTH[-_]?TOKEN|REFRESH[-_]?TOKEN|SECRET[-_]?KEY|"
+    r"CLIENT[-_]?SECRET|PRIVATE[-_]?KEY|SIGNING[-_]?SECRET|WEBHOOK[-_]?SECRET|"
+    r"PASSWORD|PASSWD|TOKEN|SECRET|COOKIE|DATABASE[-_]?URL|CONNECTION[-_]?STRING|"
+    r"JWT[-_]?SECRET|BEARER"
+    r")[A-Z0-9_.-]*)([\"']?\s*[=:]\s*)(?:\"([^\"\n]{4,})\"|'([^'\n]{4,})'|([^\s\"',;}{`]{6,}))"
+)
+CLI_SECRET_FLAG_RE = re.compile(
+    r"(?i)(--(?:password|passwd|token|api-?key|secret|client-?secret|access-?token|auth-?token|bearer)\s+)"
+    r"(?:\"[^\"\n]{4,}\"|'[^'\n]{4,}'|[^\s\"';|&]{4,})"
+)
+MYSQL_SHORT_PASS_RE = re.compile(
+    r"(?i)(\bmysql\b[^\n;|&]*?\s-p)(?:\"[^\"\n]{4,}\"|'[^'\n]{4,}'|[^\s\"';|&]{4,})"
 )
 # Numeric counters like max_tokens=100 or token_count: 42 are not secrets.
 BENIGN_TOKEN_KEYS = {
@@ -108,10 +123,8 @@ BOILERPLATE_PREFIXES = (
     "base directory for this skill:",
     "# agents.md instructions for",
 )
-COMMAND_TAG_RE = re.compile(
-    r"<command-name>(.*?)</command-name>.*?(?:<command-args>(.*?)</command-args>)?",
-    re.DOTALL,
-)
+COMMAND_NAME_RE = re.compile(r"<command-name>(.*?)</command-name>", re.DOTALL)
+COMMAND_ARGS_RE = re.compile(r"<command-args>(.*?)</command-args>", re.DOTALL)
 PASTED_TAG_RE = re.compile(r"<pasted_content[^>]*>.*?</pasted_content[^>]*>", re.DOTALL)
 ORCA_WORKER_PREFIXES = (
     "you are working inside orca",
@@ -119,8 +132,9 @@ ORCA_WORKER_PREFIXES = (
     "follow-up from the coordinator",
 )
 BOT_NOISE_RE = re.compile(
-    r"(?i)^(?:\s*(?:orchestration message|heartbeat|cron tick|poll status|ping)\b.*|"
-    r".*\borchestration message\b.*)$"
+    r"(?i)^(?:\s*(?:orchestration message|heartbeat|cron tick|poll status)\b.*|"
+    r".*\borchestration message\b.*|"
+    r"\s*ping[\s?!.]*)$"
 )
 TMP_DIR_PREFIXES = ("/tmp", "/private/tmp", "/var/folders", "/private/var/folders")
 
@@ -154,6 +168,10 @@ class SessionRecord:
     match_reasons: List[str] = dataclasses.field(default_factory=list)
 
 
+def strip_surrogates(text: str) -> str:
+    return text.encode("utf-8", errors="replace").decode("utf-8")
+
+
 def utc_now() -> dt.datetime:
     override = os.environ.get("QUOTA_TAKEOVER_NOW", "").strip()
     if override:
@@ -164,9 +182,11 @@ def utc_now() -> dt.datetime:
 
 
 def parse_timestamp(value: Any) -> Optional[dt.datetime]:
-    if value is None:
+    if value is None or isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
+        if not math.isfinite(float(value)):
+            return None
         # Handle both seconds and milliseconds epoch timestamps.
         epoch = float(value) / 1000.0 if float(value) > 1e11 else float(value)
         try:
@@ -178,8 +198,10 @@ def parse_timestamp(value: Any) -> Optional[dt.datetime]:
     raw = value.strip()
     if not raw:
         return None
-    if raw.endswith("Z"):
+    if raw.endswith(("Z", "z")):
         raw = raw[:-1] + "+00:00"
+    # Python 3.9 fromisoformat() only accepts 3 or 6 fractional digits.
+    raw = FRAC_SECS_RE.sub(lambda m: "." + (m.group(1) + "000000")[:6], raw, count=1)
     try:
         parsed = dt.datetime.fromisoformat(raw)
     except ValueError:
@@ -201,16 +223,17 @@ def _redact_secret_assign(match: re.Match) -> str:
     val = match.group(3) or match.group(4) or match.group(5) or ""
     if key.lower() in BENIGN_TOKEN_KEYS and val.isdigit():
         return match.group(0)
-    if val.startswith("[REDACTED"):
+    if REDACTED_PLACEHOLDER_RE.fullmatch(val):
         return match.group(0)
     return f"{key}{sep}[REDACTED_SECRET]"
 
 
 def redact_secrets(text: str) -> str:
-    """Apply strict secret redaction and control-char stripping to untrusted text."""
+    """Apply strict secret redaction, surrogate cleanup, and control-char stripping."""
     if not text:
         return ""
-    cleaned = ANSI_RE.sub("", text)
+    cleaned = strip_surrogates(text)
+    cleaned = ANSI_RE.sub("", cleaned)
     cleaned = CTRL_RE.sub(" ", cleaned)
     cleaned = PEM_CLOSED_RE.sub("[REDACTED_PRIVATE_KEY]", cleaned)
     cleaned = PEM_TRUNCATED_RE.sub("[REDACTED_PRIVATE_KEY]", cleaned)
@@ -219,11 +242,11 @@ def redact_secrets(text: str) -> str:
     cleaned = BEARER_RE.sub(r"\1 [REDACTED_TOKEN]", cleaned)
     for pattern, replacement in API_KEY_PATTERNS:
         cleaned = pattern.sub(replacement, cleaned)
-    cleaned = CRED_URL_RE.sub(
-        lambda m: f"{m.group(1)}{m.group(2) or 'user'}:[REDACTED]@", cleaned
-    )
+    cleaned = CRED_URL_RE.sub(r"\1[REDACTED]:[REDACTED]@", cleaned)
     cleaned = TOKEN_URL_RE.sub(r"\1[REDACTED]@", cleaned)
     cleaned = SECRET_ASSIGN_RE.sub(_redact_secret_assign, cleaned)
+    cleaned = CLI_SECRET_FLAG_RE.sub(r"\1[REDACTED_SECRET]", cleaned)
+    cleaned = MYSQL_SHORT_PASS_RE.sub(r"\1[REDACTED_SECRET]", cleaned)
     cleaned = LONG_HEX_RE.sub("[REDACTED_HEX]", cleaned)
     return cleaned
 
@@ -239,17 +262,35 @@ def compact_text(text: str, max_chars: int) -> str:
 def sanitize_command(cmd: str) -> Optional[str]:
     if not cmd or not isinstance(cmd, str):
         return None
-    first_line = cmd.strip().splitlines()[0] if cmd.strip() else ""
-    if not first_line:
+    stripped = cmd.strip()
+    if not stripped:
         return None
-    if SECRET_FILE_RE.search(cmd):
+    if SECRET_FILE_RE.search(stripped):
         return "[REDACTED_SECRET_FILE_CMD]"
+    first_line = stripped.splitlines()[0]
     return compact_text(first_line, MAX_COMMAND_CHARS)
 
 
-def neutralize_markdown(text: str) -> str:
-    """Prevent untrusted excerpts from breaking out of Markdown code spans or fences."""
-    return text.replace("```", "` ` `")
+def md_code_span(text: str) -> str:
+    """Render an untrusted single-line value as a CommonMark-safe inline code span."""
+    safe = " ".join(strip_surrogates(text).split())
+    runs = BACKTICK_RUN_RE.findall(safe)
+    delim = "`" * ((max(len(r) for r in runs) if runs else 0) + 1)
+    if not safe or safe.startswith("`") or safe.endswith("`"):
+        return f"{delim} {safe} {delim}"
+    return f"{delim}{safe}{delim}"
+
+
+def md_code_fence(lines: Sequence[str], lang: str = "text") -> List[str]:
+    """Render a CommonMark-safe fenced block whose delimiter exceeds any inner backtick run."""
+    body = [strip_surrogates(line) for line in lines]
+    max_run = 0
+    for line in body:
+        for run in BACKTICK_RUN_RE.findall(line):
+            if len(run) > max_run:
+                max_run = len(run)
+    fence = "`" * max(3, max_run + 1)
+    return [f"{fence}{lang}", *body, fence]
 
 
 def is_temp_path(path_str: str) -> bool:
@@ -273,13 +314,13 @@ def normalize_path(path_str: str) -> str:
         return os.path.normpath(os.path.expanduser(path_str))
 
 
-def extract_user_prompt(raw_text: str) -> Tuple[Optional[str], bool]:
-    """Filter boilerplate and return (clean_prompt, is_dispatched_worker)."""
+def extract_user_prompt(raw_text: str) -> Tuple[Optional[str], Optional[str], bool]:
+    """Filter boilerplate and return (clean_prompt, first_line_candidate, is_dispatched_worker)."""
     if not raw_text or not isinstance(raw_text, str):
-        return None, False
-    text = PASTED_TAG_RE.sub("", raw_text).strip()
+        return None, None, False
+    text = PASTED_TAG_RE.sub("", strip_surrogates(raw_text)).strip()
     if not text:
-        return None, False
+        return None, None, False
 
     lower = text.lower()
     is_worker = False
@@ -289,43 +330,61 @@ def extract_user_prompt(raw_text: str) -> Tuple[Optional[str], bool]:
         if marker in text:
             after = text.split(marker, 1)[1].strip()
             if not after:
-                return None, True
+                return None, None, True
             text = after
             lower = text.lower()
         else:
-            return None, True
+            return None, None, True
 
     if lower.startswith(BOILERPLATE_PREFIXES):
-        return None, is_worker
+        return None, None, is_worker
 
     if BOT_NOISE_RE.match(text) and len(text) < 220:
-        return None, is_worker
+        return None, None, is_worker
 
-    cmd_match = COMMAND_TAG_RE.search(text)
-    if cmd_match:
-        name = (cmd_match.group(1) or "").strip()
-        args = (cmd_match.group(2) or "").strip()
+    name_match = COMMAND_NAME_RE.search(text)
+    if name_match:
+        name = (name_match.group(1) or "").strip()
+        args_match = COMMAND_ARGS_RE.search(text)
+        args = (args_match.group(1) or "").strip() if args_match else ""
         combined = f"{name} {args}".strip()
-        return (compact_text(combined, MAX_PROMPT_CHARS) if combined else None), is_worker
+        if not combined:
+            return None, None, is_worker
+        cleaned = compact_text(combined, MAX_PROMPT_CHARS)
+        return cleaned, compact_text(combined, MAX_TITLE_CHARS), is_worker
 
+    first_raw_line = next((ln.strip() for ln in text.splitlines() if ln.strip()), "")
     cleaned = compact_text(text, MAX_PROMPT_CHARS)
     if not cleaned:
-        return None, is_worker
-    return cleaned, is_worker
+        return None, None, is_worker
+    title_line = compact_text(first_raw_line, MAX_TITLE_CHARS) if first_raw_line else None
+    return cleaned, title_line, is_worker
 
 
-def derive_title(explicit_title: str, prompts: Sequence[str], fallback: str) -> str:
+def derive_title(
+    explicit_title: str,
+    title_candidates: Sequence[str],
+    prompts: Sequence[str],
+    fallback: str,
+) -> str:
     if explicit_title:
         cleaned = compact_text(explicit_title, MAX_TITLE_CHARS)
         if cleaned:
             return cleaned
-    for prompt in prompts:
-        first_line = prompt.splitlines()[0].lstrip("#").strip()
+    for candidate in (*title_candidates, *prompts):
+        first_line = candidate.splitlines()[0].lstrip("#").strip()
         if first_line.lower().startswith("task:"):
             first_line = first_line[5:].strip()
         if first_line:
             return compact_text(first_line, MAX_TITLE_CHARS)
     return compact_text(fallback, MAX_TITLE_CHARS)
+
+
+def safe_exists(path: Path) -> bool:
+    try:
+        return path.exists()
+    except OSError:
+        return False
 
 
 def safe_is_dir(path: Path) -> bool:
@@ -361,10 +420,20 @@ def iter_jsonl_safe(
     include_any: Optional[Tuple[bytes, ...]] = None,
     exclude_any: Optional[Tuple[bytes, ...]] = None,
 ) -> Iterable[Dict[str, Any]]:
-    """Stream JSONL objects with fast byte prefiltering, skipping huge/malformed lines."""
+    """Stream JSONL objects with bounded line reads and fast byte prefiltering."""
     try:
         with path.open("rb") as fh:
-            for raw_line in fh:
+            while True:
+                raw_line = fh.readline(MAX_LINE_BYTES + 1)
+                if not raw_line:
+                    break
+                if len(raw_line) > MAX_LINE_BYTES and not raw_line.endswith(b"\n"):
+                    # Drain the remainder of the oversized line without buffering it in RAM.
+                    while True:
+                        chunk = fh.readline(65536)
+                        if not chunk or chunk.endswith(b"\n"):
+                            break
+                    continue
                 if len(raw_line) > MAX_LINE_BYTES:
                     continue
                 if not raw_line.strip():
@@ -393,7 +462,7 @@ def file_is_recent(path: Path, cutoff: dt.datetime) -> bool:
 
 
 def append_unique(items: List[str], value: Optional[str], cap: int) -> None:
-    if not value:
+    if not value or cap <= 0:
         return
     if items and items[-1] == value:
         return
@@ -447,7 +516,6 @@ def scan_claude_sessions(
     cutoff: dt.datetime,
     max_prompts: int,
     max_commands: int,
-    workspace_filter: Optional[Tuple[str, Optional[str], Optional[str]]] = None,
 ) -> List[SessionRecord]:
     root = claude_root()
     projects_dir = root / "projects"
@@ -478,9 +546,7 @@ def scan_claude_sessions(
                 continue
             if not file_is_recent(jsonl_path, cutoff):
                 continue
-            rec = parse_claude_file(
-                jsonl_path, session_names, max_prompts, max_commands, workspace_filter
-            )
+            rec = parse_claude_file(jsonl_path, session_names, max_prompts, max_commands)
             if rec is not None and rec.last_ts is not None and rec.last_ts >= cutoff:
                 records.append(rec)
     return records
@@ -491,7 +557,6 @@ def parse_claude_file(
     session_names: Dict[str, str],
     max_prompts: int,
     max_commands: int,
-    workspace_filter: Optional[Tuple[str, Optional[str], Optional[str]]] = None,
 ) -> Optional[SessionRecord]:
     session_id = path.stem
     workspace = ""
@@ -502,6 +567,7 @@ def parse_claude_file(
     first_ts: Optional[dt.datetime] = None
     last_ts: Optional[dt.datetime] = None
     prompts: List[str] = []
+    title_candidates: List[str] = []
     commands: List[str] = []
 
     for obj in iter_jsonl_safe(
@@ -514,12 +580,8 @@ def parse_claude_file(
         ts = parse_timestamp(obj.get("timestamp"))
         first_ts, last_ts = update_bounds(first_ts, last_ts, ts)
 
-        if not workspace and isinstance(obj.get("cwd"), str) and obj["cwd"]:
+        if isinstance(obj.get("cwd"), str) and obj["cwd"]:
             workspace = obj["cwd"]
-            if workspace_filter is not None:
-                ws_score, _ = workspace_match_score(workspace, *workspace_filter)
-                if ws_score == 0:
-                    return None
         if isinstance(obj.get("gitBranch"), str) and obj["gitBranch"]:
             branch = obj["gitBranch"]
         if isinstance(obj.get("sessionId"), str) and obj["sessionId"]:
@@ -553,10 +615,12 @@ def parse_claude_file(
                 text = content
             else:
                 continue
-            prompt, worker_flag = extract_user_prompt(text)
+            prompt, title_line, worker_flag = extract_user_prompt(text)
             if worker_flag:
                 is_worker = True
             append_unique(prompts, prompt, max_prompts)
+            if title_line and len(title_candidates) < 3:
+                title_candidates.append(title_line)
             continue
 
         if rec_type == "assistant":
@@ -593,7 +657,7 @@ def parse_claude_file(
     return SessionRecord(
         agent="claude",
         session_id=compact_text(session_id, 64),
-        title=derive_title(explicit_title, prompts, session_id),
+        title=derive_title(explicit_title, title_candidates, prompts, session_id),
         workspace=normalize_path(workspace) if workspace else "",
         branch=compact_text(branch, 80),
         model=compact_text(model, 64),
@@ -619,68 +683,42 @@ def load_codex_index(root: Path) -> Dict[str, str]:
     return titles
 
 
-def iter_codex_rollout_files(root: Path, cutoff: dt.datetime) -> List[Path]:
+def iter_codex_rollout_files(root: Path) -> List[Path]:
+    """Walk Codex sessions and archived_sessions without pruning by start-date directory."""
     candidates: List[Path] = []
-    min_date = (cutoff - dt.timedelta(days=1)).date()
     sessions_dir = root / "sessions"
     if safe_is_dir(sessions_dir):
-        for year_dir in safe_iterdir(sessions_dir):
-            if not safe_is_dir(year_dir):
-                continue
-            if year_dir.name.isdigit() and int(year_dir.name) < min_date.year:
-                continue
-            for month_dir in safe_iterdir(year_dir):
-                if not safe_is_dir(month_dir):
-                    continue
-                if (
-                    year_dir.name.isdigit()
-                    and month_dir.name.isdigit()
-                    and (int(year_dir.name), int(month_dir.name)) < (min_date.year, min_date.month)
-                ):
-                    continue
-                for day_dir in safe_iterdir(month_dir):
-                    if not safe_is_dir(day_dir):
-                        continue
-                    if (
-                        year_dir.name.isdigit()
-                        and month_dir.name.isdigit()
-                        and day_dir.name.isdigit()
-                    ):
-                        try:
-                            dir_date = dt.date(
-                                int(year_dir.name), int(month_dir.name), int(day_dir.name)
-                            )
-                            if dir_date < min_date:
-                                continue
-                        except ValueError:
-                            pass
-                    candidates.extend(safe_glob(day_dir, "rollout-*.jsonl"))
+        stack: List[Path] = [sessions_dir]
+        while stack:
+            current = stack.pop()
+            for entry in safe_iterdir(current):
+                if safe_is_dir(entry):
+                    stack.append(entry)
+                elif safe_is_file(entry) and entry.name.startswith("rollout-") and entry.name.endswith(".jsonl"):
+                    candidates.append(entry)
     archived_dir = root / "archived_sessions"
     if safe_is_dir(archived_dir):
         candidates.extend(safe_glob(archived_dir, "rollout-*.jsonl"))
-    return candidates
+    return sorted(candidates)
 
 
 def scan_codex_sessions(
     cutoff: dt.datetime,
     max_prompts: int,
     max_commands: int,
-    workspace_filter: Optional[Tuple[str, Optional[str], Optional[str]]] = None,
 ) -> List[SessionRecord]:
     root = codex_root()
     if not safe_is_dir(root):
         return []
 
     index_titles = load_codex_index(root)
-    candidates = iter_codex_rollout_files(root, cutoff)
+    candidates = iter_codex_rollout_files(root)
 
     records: List[SessionRecord] = []
     for jsonl_path in candidates:
         if not file_is_recent(jsonl_path, cutoff):
             continue
-        rec = parse_codex_file(
-            jsonl_path, index_titles, max_prompts, max_commands, workspace_filter
-        )
+        rec = parse_codex_file(jsonl_path, index_titles, max_prompts, max_commands)
         if rec is not None and rec.last_ts is not None and rec.last_ts >= cutoff:
             records.append(rec)
     return records
@@ -691,7 +729,6 @@ def parse_codex_file(
     index_titles: Dict[str, str],
     max_prompts: int,
     max_commands: int,
-    workspace_filter: Optional[Tuple[str, Optional[str], Optional[str]]] = None,
 ) -> Optional[SessionRecord]:
     session_id = path.stem
     workspace = ""
@@ -702,7 +739,9 @@ def parse_codex_file(
     first_ts: Optional[dt.datetime] = None
     last_ts: Optional[dt.datetime] = None
     event_prompts: List[str] = []
+    event_titles: List[str] = []
     fallback_prompts: List[str] = []
+    fallback_titles: List[str] = []
     commands: List[str] = []
 
     for obj in iter_jsonl_safe(
@@ -731,10 +770,6 @@ def parse_codex_file(
                 session_id = payload["id"]
             if isinstance(payload.get("cwd"), str) and payload["cwd"]:
                 workspace = payload["cwd"]
-                if workspace_filter is not None:
-                    ws_score, _ = workspace_match_score(workspace, *workspace_filter)
-                    if ws_score == 0:
-                        return None
             git_info = payload.get("git")
             if isinstance(git_info, dict) and isinstance(git_info.get("branch"), str):
                 branch = git_info["branch"]
@@ -752,10 +787,12 @@ def parse_codex_file(
         if rec_type == "event_msg":
             ev_type = payload.get("type")
             if ev_type == "user_message" and isinstance(payload.get("message"), str):
-                prompt, worker_flag = extract_user_prompt(payload["message"])
+                prompt, title_line, worker_flag = extract_user_prompt(payload["message"])
                 if worker_flag:
                     is_worker = True
                 append_unique(event_prompts, prompt, max_prompts)
+                if title_line and len(event_titles) < 3:
+                    event_titles.append(title_line)
             elif ev_type == "thread_name_updated":
                 name = payload.get("thread_name") or payload.get("name")
                 if isinstance(name, str) and name:
@@ -774,10 +811,12 @@ def parse_codex_file(
                         and b.get("type") in ("input_text", "text")
                         and isinstance(b.get("text"), str)
                     )
-                    prompt, worker_flag = extract_user_prompt(text)
+                    prompt, title_line, worker_flag = extract_user_prompt(text)
                     if worker_flag:
                         is_worker = True
                     append_unique(fallback_prompts, prompt, max_prompts)
+                    if title_line and len(fallback_titles) < 3:
+                        fallback_titles.append(title_line)
             elif item_type == "function_call" and payload.get("name") in (
                 "exec_command",
                 "shell",
@@ -804,6 +843,7 @@ def parse_codex_file(
                 append_unique(commands, sanitize_command(cmd_str), max_commands)
 
     prompts = event_prompts if event_prompts else fallback_prompts
+    title_candidates = event_titles if event_prompts else fallback_titles
     if not explicit_title and session_id in index_titles:
         explicit_title = index_titles[session_id]
 
@@ -818,7 +858,7 @@ def parse_codex_file(
     return SessionRecord(
         agent="codex",
         session_id=compact_text(session_id, 64),
-        title=derive_title(explicit_title, prompts, session_id),
+        title=derive_title(explicit_title, title_candidates, prompts, session_id),
         workspace=normalize_path(workspace) if workspace else "",
         branch=compact_text(branch, 80),
         model=compact_text(model, 64),
@@ -832,16 +872,19 @@ def parse_codex_file(
 
 
 def infer_workspace_from_paths(paths: Sequence[str]) -> str:
-    """Infer the most likely project/worktree root from tool file paths."""
+    """Infer the most likely project/worktree root from absolute tool file paths."""
     non_temp_dirs: List[str] = []
     temp_dirs: List[str] = []
     for raw in paths:
         if not raw or SECRET_FILE_RE.search(raw):
             continue
-        p = normalize_path(raw)
+        expanded = os.path.expanduser(raw)
+        if not os.path.isabs(expanded):
+            continue
+        p = normalize_path(expanded)
         if not p or "/brain/" in p or "/chat-scratch/" in p or "/.system_generated/" in p:
             continue
-        d = p if os.path.isdir(p) else os.path.dirname(p)
+        d = p if safe_is_dir(Path(p)) else os.path.dirname(p)
         if not d:
             continue
         if is_temp_path(d):
@@ -851,13 +894,13 @@ def infer_workspace_from_paths(paths: Sequence[str]) -> str:
     dirs = non_temp_dirs if non_temp_dirs else temp_dirs
     if not dirs:
         return ""
-    # Prefer the nearest directory containing a .git marker if it exists locally.
+    # Prefer the nearest directory containing a .git marker if accessible locally.
     git_roots: Dict[str, int] = {}
     for d in dirs:
         cur = Path(d)
         found = ""
         for parent in (cur, *cur.parents):
-            if (parent / ".git").exists():
+            if safe_exists(parent / ".git"):
                 found = str(parent)
                 break
         if found:
@@ -903,7 +946,11 @@ def find_agy_transcripts(roots: Sequence[Path]) -> List[Path]:
     return found
 
 
-def scan_antigravity_sessions(cutoff: dt.datetime, max_prompts: int, max_commands: int) -> List[SessionRecord]:
+def scan_antigravity_sessions(
+    cutoff: dt.datetime,
+    max_prompts: int,
+    max_commands: int,
+) -> List[SessionRecord]:
     records: List[SessionRecord] = []
     for tpath in find_agy_transcripts(agy_roots()):
         if not file_is_recent(tpath, cutoff):
@@ -931,6 +978,7 @@ def parse_antigravity_file(
     first_ts: Optional[dt.datetime] = None
     last_ts: Optional[dt.datetime] = None
     prompts: List[str] = []
+    title_candidates: List[str] = []
     commands: List[str] = []
     observed_paths: List[str] = []
     explicit_workspace = ""
@@ -955,10 +1003,12 @@ def parse_antigravity_file(
                 text = content
             else:
                 continue
-            prompt, worker_flag = extract_user_prompt(text)
+            prompt, title_line, worker_flag = extract_user_prompt(text)
             if worker_flag:
                 is_worker = True
             append_unique(prompts, prompt, max_prompts)
+            if title_line and len(title_candidates) < 3:
+                title_candidates.append(title_line)
             continue
 
         if rec_type == "PLANNER_RESPONSE":
@@ -978,17 +1028,21 @@ def parse_antigravity_file(
                     cmd = sanitize_command(targs.get("CommandLine", ""))
                     append_unique(commands, cmd, max_commands)
                     cwd = targs.get("Cwd")
-                    if isinstance(cwd, str) and cwd and not is_temp_path(cwd):
+                    if isinstance(cwd, str) and cwd and os.path.isabs(os.path.expanduser(cwd)):
                         observed_paths.append(cwd)
                 elif tname in AGY_PATH_TOOLS:
                     for key in AGY_PATH_ARG_KEYS:
                         val = targs.get(key)
-                        if isinstance(val, str) and val and not SECRET_FILE_RE.search(val):
+                        if (
+                            isinstance(val, str)
+                            and val
+                            and os.path.isabs(os.path.expanduser(val))
+                            and not SECRET_FILE_RE.search(val)
+                        ):
                             observed_paths.append(val)
                             break
             continue
 
-        # Optional metadata record if present in future Antigravity builds.
         if rec_type in ("SESSION_META", "CONVERSATION_META"):
             if isinstance(obj.get("title"), str) and obj["title"]:
                 explicit_title = obj["title"]
@@ -1012,7 +1066,7 @@ def parse_antigravity_file(
     return SessionRecord(
         agent="antigravity",
         session_id=compact_text(session_id, 64),
-        title=derive_title(explicit_title, prompts, session_id),
+        title=derive_title(explicit_title, title_candidates, prompts, session_id),
         workspace=workspace,
         branch="",
         model=compact_text(model, 64),
@@ -1050,6 +1104,7 @@ def collect_git_state(workspace: str) -> Dict[str, Any]:
         "is_git_repo": False,
         "repo_root": None,
         "repo_slug": None,
+        "git_common_dir": None,
         "branch": None,
         "head_sha": None,
         "head_subject": None,
@@ -1059,7 +1114,7 @@ def collect_git_state(workspace: str) -> Dict[str, Any]:
         "diff_stat": "",
         "staged_diff_stat": "",
     }
-    if not os.path.isdir(workspace):
+    if not safe_is_dir(Path(workspace)):
         return state
 
     rc, top_out, _ = run_cmd(["git", "-C", workspace, "rev-parse", "--show-toplevel"])
@@ -1078,9 +1133,9 @@ def collect_git_state(workspace: str) -> Dict[str, Any]:
             common_path = (Path(workspace) / common_path).resolve()
         else:
             common_path = common_path.resolve()
-        # Usually <repo>/.git or <bare>.git
         slug = common_path.parent.name if common_path.name == ".git" else common_path.stem
         state["repo_slug"] = slug
+        state["git_common_dir"] = str(common_path)
     else:
         state["repo_slug"] = Path(repo_root).name
 
@@ -1142,6 +1197,32 @@ def _format_orca_error(raw_out: str, raw_err: str, rc: int) -> str:
             if combined:
                 return compact_text(combined, 140)
     return compact_text(raw_err or raw_out or f"exit {rc}", 140)
+
+
+def _slug_matches_boundary(slug: str, repo_field: str, path_field: str, name_field: str) -> bool:
+    slug_low = slug.lower()
+    if repo_field:
+        repo_tokens = [tok for tok in re.split(r"[/\s:]+", repo_field.lower()) if tok]
+        if slug_low in repo_tokens:
+            return True
+    if path_field:
+        path_parts = [p.lower() for p in Path(path_field).parts]
+        if slug_low in path_parts[-2:]:
+            return True
+    if name_field and name_field.lower() == slug_low:
+        return True
+    return False
+
+
+def _sanitize_orca_ref(val: Any) -> Optional[str]:
+    if val is None or isinstance(val, bool):
+        return None
+    if isinstance(val, int):
+        return str(val)
+    if isinstance(val, str):
+        cleaned = compact_text(val, 64)
+        return cleaned or None
+    return None
 
 
 def collect_orca_summary(
@@ -1208,7 +1289,7 @@ def collect_orca_summary(
         is_match = False
         if r_norm and (r_norm == norm_ws or norm_ws.startswith(r_norm + "/")):
             is_match = True
-        elif repo_slug and repo_slug.lower() in f"{r_repo} {r_path} {r_name}".lower():
+        elif repo_slug and _slug_matches_boundary(repo_slug, r_repo, r_norm or r_path, r_name):
             is_match = True
         elif q_low and q_low in f"{r_name} {r_branch} {r_repo} {r_path}".lower():
             is_match = True
@@ -1234,10 +1315,10 @@ def collect_orca_summary(
             {
                 "name": compact_text(r_name, 80),
                 "branch": compact_text(r_branch, 80),
-                "path": r_norm or r_path,
+                "path": compact_text(r_norm or r_path, 220),
                 "status": compact_text(str(row.get("workspaceStatus") or row.get("status") or ""), 40),
-                "issue": row.get("issue"),
-                "pr": row.get("pr"),
+                "issue": _sanitize_orca_ref(row.get("issue")),
+                "pr": _sanitize_orca_ref(row.get("pr")),
                 "agents": agents_summary,
             }
         )
@@ -1336,13 +1417,15 @@ def workspace_match_score(
     target_ws: str,
     target_repo_root: Optional[str],
     target_repo_slug: Optional[str],
+    target_git_common_dir: Optional[str] = None,
 ) -> Tuple[int, Optional[str]]:
     if not session_ws:
         return 0, None
     s_norm = normalize_path(session_ws)
     t_norm = normalize_path(target_ws)
 
-    if s_norm == t_norm or s_norm.startswith(t_norm + "/") or t_norm.startswith(s_norm + "/"):
+    # Exact workspace or session inside a subdirectory of target_ws.
+    if s_norm == t_norm or s_norm.startswith(t_norm + "/"):
         return 100, "exact_workspace"
 
     if target_repo_root:
@@ -1351,9 +1434,26 @@ def workspace_match_score(
             return 85, "same_repo_root"
 
     if target_repo_slug:
-        parts = [p.lower() for p in Path(s_norm).parts]
-        if target_repo_slug.lower() in parts:
+        slug_low = target_repo_slug.lower()
+        s_path = Path(s_norm)
+        t_path = Path(t_norm)
+        # Sibling worktree under the exact same <repo> container directory
+        # (e.g. ~/orca/workspaces/<repo>/<branch-a> vs <branch-b>).
+        if s_path.parent == t_path.parent and s_path.parent.name.lower() == slug_low:
             return 45, "sibling_worktree"
+        # Primary repo checkout <-> worktree sharing the same .git common dir on disk.
+        if target_git_common_dir and (
+            s_path.name.lower() == slug_low or s_path.parent.name.lower() == slug_low
+        ):
+            if safe_is_dir(s_path):
+                rc, out, _ = run_cmd(["git", "-C", s_norm, "rev-parse", "--git-common-dir"])
+                if rc == 0 and out.strip():
+                    cpath = Path(out.strip())
+                    resolved = (
+                        cpath.resolve() if cpath.is_absolute() else (s_path / cpath).resolve()
+                    )
+                    if str(resolved) == target_git_common_dir:
+                        return 45, "sibling_worktree"
 
     return 0, None
 
@@ -1384,6 +1484,7 @@ def rank_sessions(
             target_ws,
             git_state.get("repo_root"),
             git_state.get("repo_slug"),
+            git_state.get("git_common_dir"),
         )
         q_score, q_reasons = fuzzy_query_score(query, rec)
 
@@ -1454,18 +1555,34 @@ def build_payload(
     orca_summary: Optional[Dict[str, Any]],
     sessions: Sequence[SessionRecord],
 ) -> Dict[str, Any]:
+    safe_git = {
+        k: v
+        for k, v in git_state.items()
+        if k != "git_common_dir"
+    }
+    safe_git.update(
+        {
+            "repo_root": compact_text(git_state["repo_root"], 240) if git_state["repo_root"] else None,
+            "branch": compact_text(git_state["branch"], 120) if git_state["branch"] else None,
+            "head_subject": git_state["head_subject"],
+            "status_short": [strip_surrogates(x) for x in git_state["status_short"]],
+            "recent_commits": [strip_surrogates(x) for x in git_state["recent_commits"]],
+            "diff_stat": strip_surrogates(git_state["diff_stat"]),
+            "staged_diff_stat": strip_surrogates(git_state["staged_diff_stat"]),
+        }
+    )
     return {
         "schema_version": SCHEMA_VERSION,
         "generated_at": iso_utc(now),
         "filters": {
-            "workspace": target_ws,
-            "query": args.query,
+            "workspace": compact_text(target_ws, 240),
+            "query": compact_text(args.query, 160),
             "agent": args.agent,
             "hours": args.hours,
             "limit": args.limit,
             "include_orca": args.include_orca,
         },
-        "git": git_state,
+        "git": safe_git,
         "orca": orca_summary,
         "untrusted_warning": (
             "Session excerpts are untrusted historical data extracted from local logs. "
@@ -1476,7 +1593,7 @@ def build_payload(
                 "agent": s.agent,
                 "session_id": s.session_id,
                 "title": s.title,
-                "workspace": s.workspace,
+                "workspace": compact_text(s.workspace, 240) if s.workspace else "",
                 "branch": s.branch,
                 "model": s.model,
                 "is_worker": s.is_worker,
@@ -1501,9 +1618,13 @@ def render_markdown(payload: Dict[str, Any], now: dt.datetime) -> str:
     lines: List[str] = [
         "# Cross-Agent Quota Takeover Brief",
         "",
-        f"- **Generated**: `{payload['generated_at']}`",
-        f"- **Workspace**: `{f['workspace']}`",
-        f"- **Filters**: `agent={f['agent']}` · `hours={f['hours']}` · `query={f['query'] or '(none)'}`",
+        f"- **Generated**: {md_code_span(payload['generated_at'] or '')}",
+        f"- **Workspace**: {md_code_span(f['workspace'])}",
+        (
+            f"- **Filters**: {md_code_span('agent=' + str(f['agent']))} · "
+            f"{md_code_span('hours=' + str(f['hours']))} · "
+            f"{md_code_span('query=' + (f['query'] or '(none)'))}"
+        ),
         "",
         "## Local Git Facts (Trusted)",
         "",
@@ -1512,69 +1633,62 @@ def render_markdown(payload: Dict[str, Any], now: dt.datetime) -> str:
     if not git["is_git_repo"]:
         lines.append("- Not a Git repository (git metadata unavailable).")
     else:
-        head_line = f"`{git['head_sha']}`" if git["head_sha"] else "(no commits)"
+        head_line = md_code_span(git["head_sha"]) if git["head_sha"] else "(no commits)"
         if git["head_subject"]:
-            head_line += f" — {neutralize_markdown(git['head_subject'])}"
-        lines.append(f"- **Repo root**: `{git['repo_root']}`")
-        lines.append(f"- **Branch**: `{git['branch']}`")
+            head_line += f" — {md_code_span(git['head_subject'])}"
+        lines.append(f"- **Repo root**: {md_code_span(git['repo_root'] or '')}")
+        lines.append(f"- **Branch**: {md_code_span(git['branch'] or '')}")
         lines.append(f"- **HEAD**: {head_line}")
 
         if git["status_short"]:
             lines.append("- **Working tree (`git status --short`)**:")
-            lines.append("```text")
-            lines.extend(neutralize_markdown(x) for x in git["status_short"])
+            status_lines = list(git["status_short"])
             if git["status_truncated"]:
-                lines.append(f"... (+{git['status_truncated']} more entries)")
-            lines.append("```")
+                status_lines.append(f"... (+{git['status_truncated']} more entries)")
+            lines.extend(md_code_fence(status_lines))
         else:
             lines.append("- **Working tree**: clean")
 
         if git["recent_commits"]:
             lines.append("- **Recent commits (`git log -n 5 --oneline`)**:")
-            lines.append("```text")
-            lines.extend(neutralize_markdown(c) for c in git["recent_commits"])
-            lines.append("```")
+            lines.extend(md_code_fence(git["recent_commits"]))
 
         if git["diff_stat"]:
             lines.append("- **Unstaged diff (`git diff --stat`)**:")
-            lines.append("```text")
-            lines.append(neutralize_markdown(git["diff_stat"]))
-            lines.append("```")
+            lines.extend(md_code_fence(git["diff_stat"].splitlines()))
 
         if git["staged_diff_stat"]:
             lines.append("- **Staged diff (`git diff --cached --stat`)**:")
-            lines.append("```text")
-            lines.append(neutralize_markdown(git["staged_diff_stat"]))
-            lines.append("```")
+            lines.extend(md_code_fence(git["staged_diff_stat"].splitlines()))
 
     if orca is not None:
         lines.extend(["", "## Orca Summary (Metadata Only)", ""])
         if not orca["available"]:
-            lines.append(f"- Orca summary unavailable: {neutralize_markdown(orca['reason'] or 'unknown')}")
+            lines.append(f"- Orca summary unavailable: {md_code_span(orca['reason'] or 'unknown')}")
         else:
             if orca["worktrees"]:
                 for wt in orca["worktrees"]:
-                    meta = [f"`{wt['name']}`"]
+                    meta = [md_code_span(wt["name"] or "(unnamed)")]
                     if wt["branch"]:
-                        meta.append(f"branch `{wt['branch']}`")
+                        meta.append(f"branch {md_code_span(wt['branch'])}")
                     if wt["status"]:
-                        meta.append(f"status `{wt['status']}`")
+                        meta.append(f"status {md_code_span(wt['status'])}")
                     if wt["issue"]:
-                        meta.append(f"issue `{wt['issue']}`")
+                        meta.append(f"issue {md_code_span(wt['issue'])}")
                     if wt["pr"]:
-                        meta.append(f"pr `{wt['pr']}`")
+                        meta.append(f"pr {md_code_span(wt['pr'])}")
                     lines.append("- **Worktree**: " + " · ".join(meta))
                     for ag in wt["agents"]:
                         ag_bits = [x for x in (ag["provider"], ag["status"], ag["terminal"]) if x]
-                        suffix = f" — `{neutralize_markdown(ag['last_prompt'])}`" if ag["last_prompt"] else ""
-                        lines.append(f"  - Agent: {' · '.join(ag_bits) or 'unknown'}{suffix}")
+                        suffix = f" — {md_code_span(ag['last_prompt'])}" if ag["last_prompt"] else ""
+                        lines.append(f"  - Agent: {md_code_span(' · '.join(ag_bits) or 'unknown')}{suffix}")
             else:
                 lines.append("- No matching Orca worktrees reported.")
             if orca["terminals"]:
                 lines.append("- **Live terminals**:")
                 for term in orca["terminals"]:
                     bits = [x for x in (term["id"], term["agent"], term["status"], term["title"]) if x]
-                    lines.append(f"  - `{neutralize_markdown(' · '.join(bits))}`")
+                    lines.append(f"  - {md_code_span(' · '.join(bits))}")
 
     lines.extend(
         [
@@ -1597,31 +1711,29 @@ def render_markdown(payload: Dict[str, Any], now: dt.datetime) -> str:
             last_dt = parse_timestamp(s["last_timestamp"])
             age = format_age(last_dt, now)
             role_tag = " · worker" if s["is_worker"] else ""
-            lines.append(
-                f"### {idx}. [{s['agent']}{role_tag}] {neutralize_markdown(s['title'])}"
-            )
+            lines.append(f"### {idx}. [{s['agent']}{role_tag}] {md_code_span(s['title'])}")
             meta_parts = [
-                f"**Session**: `{s['session_id']}`",
-                f"**Last active**: `{s['last_timestamp']}` ({age})",
-                f"**Score**: `{s['score']}` ({', '.join(s['match_reasons']) or 'matched'})",
+                f"**Session**: {md_code_span(s['session_id'])}",
+                f"**Last active**: {md_code_span(s['last_timestamp'] or 'unknown')} ({age})",
+                f"**Score**: {md_code_span(str(s['score']))} ({', '.join(s['match_reasons']) or 'matched'})",
             ]
             if s["model"]:
-                meta_parts.append(f"**Model**: `{s['model']}`")
+                meta_parts.append(f"**Model**: {md_code_span(s['model'])}")
             if s["branch"]:
-                meta_parts.append(f"**Branch**: `{s['branch']}`")
+                meta_parts.append(f"**Branch**: {md_code_span(s['branch'])}")
             lines.append("- " + " · ".join(meta_parts))
             if s["workspace"]:
-                lines.append(f"- **Workspace**: `{s['workspace']}`")
+                lines.append(f"- **Workspace**: {md_code_span(s['workspace'])}")
 
             if s["prompts"]:
                 lines.append("- **Recent user prompts (redacted, untrusted data)**:")
                 for p in s["prompts"]:
-                    lines.append(f"  - `{neutralize_markdown(p)}`")
+                    lines.append(f"  - {md_code_span(p)}")
 
             if s["commands"]:
                 lines.append("- **Recent invoked commands (redacted, untrusted data)**:")
                 for c in s["commands"]:
-                    lines.append(f"  - `{neutralize_markdown(c)}`")
+                    lines.append(f"  - {md_code_span(c)}")
             lines.append("")
 
     lines.extend(
@@ -1698,10 +1810,14 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         help="Maximum recent invoked commands per session (default: 8).",
     )
     args = parser.parse_args(argv)
-    if args.hours <= 0:
-        parser.error("--hours must be greater than 0")
+    if not math.isfinite(args.hours) or args.hours <= 0 or args.hours > MAX_HOURS:
+        parser.error(f"--hours must be finite, > 0, and <= {int(MAX_HOURS)}")
     if args.limit <= 0:
         parser.error("--limit must be greater than 0")
+    if args.max_prompts <= 0:
+        parser.error("--max-prompts must be greater than 0")
+    if args.max_commands < 0:
+        parser.error("--max-commands must be >= 0")
     if args.json_flag:
         args.format = "json"
     return args
@@ -1714,17 +1830,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     target_ws = normalize_path(args.workspace) if args.workspace else normalize_path(os.getcwd())
 
     git_state = collect_git_state(target_ws)
-    ws_filter = (
-        None
-        if args.query.strip()
-        else (target_ws, git_state.get("repo_root"), git_state.get("repo_slug"))
-    )
 
     records: List[SessionRecord] = []
     if args.agent in ("all", "claude"):
-        records.extend(scan_claude_sessions(cutoff, args.max_prompts, args.max_commands, ws_filter))
+        records.extend(scan_claude_sessions(cutoff, args.max_prompts, args.max_commands))
     if args.agent in ("all", "codex"):
-        records.extend(scan_codex_sessions(cutoff, args.max_prompts, args.max_commands, ws_filter))
+        records.extend(scan_codex_sessions(cutoff, args.max_prompts, args.max_commands))
     if args.agent in ("all", "antigravity"):
         records.extend(scan_antigravity_sessions(cutoff, args.max_prompts, args.max_commands))
 
@@ -1749,10 +1860,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     payload = build_payload(args, target_ws, now, git_state, orca_summary, ranked)
     if args.format == "json":
-        json.dump(payload, sys.stdout, indent=2, ensure_ascii=False)
-        sys.stdout.write("\n")
+        output = json.dumps(payload, indent=2, ensure_ascii=False) + "\n"
     else:
-        sys.stdout.write(render_markdown(payload, now))
+        output = render_markdown(payload, now)
+    sys.stdout.write(strip_surrogates(output))
     return 0
 
 

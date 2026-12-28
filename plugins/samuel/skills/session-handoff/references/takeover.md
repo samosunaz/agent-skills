@@ -32,8 +32,8 @@ The helper reads **only** structured metadata and user-prompt records:
 | Agent | Source | Extracted fields | Never read |
 |---|---|---|---|
 | Claude Code | `~/.claude/projects/*/*.jsonl` (skipping `agent-*` and `isSidechain`) + `~/.claude/sessions/*.json` | `cwd`, `gitBranch`, `sessionId`, `model`, `custom-title`/`summary`, user text prompts, `Bash` command strings | `tool_result`, assistant prose/thinking, `Write`/`Edit` contents |
-| Codex | `~/.codex/sessions/**/rollout-*.jsonl`, `~/.codex/archived_sessions/rollout-*.jsonl`, `session_index.jsonl` | `session_meta`, `turn_context`, `event_msg/user_message`, `thread_name_updated`, shell tool command strings | `function_call_output`, reasoning, assistant messages |
-| Antigravity | `~/Library/Application Support/orca/agy-sessions/*/brain/*/.system_generated/logs/transcript.jsonl`, `~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl` | `USER_INPUT`, `PLANNER_RESPONSE` model, `run_command` command strings, non-secret directory prefixes for workspace inference | `transcript_full.jsonl`, `GENERIC`, `SYSTEM_MESSAGE`, thinking, file contents |
+| Codex | `~/.codex/sessions/**/rollout-*.jsonl`, `~/.codex/archived_sessions/rollout-*.jsonl`, `session_index.jsonl` | `session_meta`, `turn_context`, `event_msg/user_message` (and `response_item/message` user fallback), `thread_name_updated`, shell tool command strings | `function_call_output`, reasoning, assistant messages |
+| Antigravity | `~/Library/Application Support/orca/agy-sessions/*/brain/*/.system_generated/logs/transcript.jsonl`, `~/.gemini/antigravity/brain/*/.system_generated/logs/transcript.jsonl`, `~/Library/Application Support/Antigravity/brain/*/.system_generated/logs/transcript.jsonl` | `USER_INPUT`, `PLANNER_RESPONSE` model, `run_command` command strings, non-secret absolute directory prefixes for workspace inference | `transcript_full.jsonl`, `GENERIC`, `SYSTEM_MESSAGE`, thinking, file contents |
 
 ## Security & Trust Boundaries
 
