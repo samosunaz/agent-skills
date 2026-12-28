@@ -22,7 +22,10 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 SCHEMA_VERSION = 1
-MAX_LINE_BYTES = 512 * 1024
+# Prompts with pasted screenshots carry megabytes of base64 on one line.
+MAX_LINE_BYTES = 8 * 1024 * 1024
+# Bounds regex work while staying far beyond the longest emitted excerpt.
+MAX_REDACT_CHARS = 20_000
 MAX_HOURS = 24.0 * 365 * 10
 MAX_PROMPT_CHARS = 280
 MAX_COMMAND_CHARS = 160
@@ -38,6 +41,11 @@ SECRET_FILE_RE = re.compile(
     re.IGNORECASE,
 )
 
+# Commands that store a secret take its value as an argument or through a pipe.
+SECRET_STORE_CMD_RE = re.compile(
+    r"(?i)\bsecrets?\s+(?:set|put|create|add|bulk)\b|\bvault\s+(?:write|login|kv\s+put)\b"
+)
+
 ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[ -/]*[@-~]")
 CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 FRAC_SECS_RE = re.compile(r"\.(\d+)")
@@ -48,6 +56,8 @@ REDACTED_PLACEHOLDER_RE = re.compile(r"\[REDACTED(?:_[A-Z_]+)?\]")
 # Shared value patterns supporting shell-escaped \"...\" (including inner \\\"), "...", and '...'.
 _ESC_DQUOT = r"(?:\\\\\\\"|\\\\.|[^\"\\\n])"
 _DQUOT = r"(?:\\.|[^\"\\\n])"
+# Quote left open because the value continues past the extracted line.
+_OPEN_QUOTE = r"\\?\"[^\"\n]{4,}|\\?'[^'\n]{4,}"
 
 # Secret redaction patterns applied to every extracted text field before output.
 PEM_CLOSED_RE = re.compile(
@@ -61,7 +71,7 @@ PEM_TRUNCATED_RE = re.compile(
 )
 JWT_RE = re.compile(r"\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b")
 AUTH_HEADER_QUOTED_RE = re.compile(
-    rf"(?i)(\bauthorization(?:\\?[\"'])?\s*[:=]\s*)(?:\\\"{_ESC_DQUOT}{{4,}}\\\"|\"{_DQUOT}{{4,}}\"|'[^'\r\n]{{4,}}')"
+    rf"(?i)(\bauthorization(?:\\?[\"'])?\s*[:=]\s*)(?:\\\"{_ESC_DQUOT}{{4,}}\\\"|\"{_DQUOT}{{4,}}\"|'[^'\r\n]{{4,}}'|{_OPEN_QUOTE})"
 )
 AUTH_MULTI_PARAM_RE = re.compile(
     r"(?i)(\bauthorization\s*[:=]\s*(?:digest|oauth)\s+)(?!\[REDACTED)[^\r\n}{]+"
@@ -73,11 +83,13 @@ AUTH_SCHEME_RE = re.compile(
 AUTH_HEADER_RE = re.compile(
     r"(?i)(\bauthorization\s*[:=]\s*)"
     r"(?!\[REDACTED|(?:bearer|basic|token|apikey|api-key|key|bot|digest|oauth|dpop|hmac|negotiate)\b)"
-    r"[^\s\"';,}{\r\n]{6,}"
+    r"(?:[\w-]+[ \t]+(?=\S*\d|\S{16})[^\s\"';,}{]{6,}|[^\s\"';,}{]{6,})"
 )
-COOKIE_HEADER_RE = re.compile(r"(?i)(\b(?:set-)?cookie\s*:\s*)[^\"'\r\n}{]+")
+COOKIE_HEADER_RE = re.compile(r"(?i)(\b(?:set-)?cookie\s*:\s*)(?:=\\?\"[^\"\r\n]*\"|[^\"'\r\n}{])+")
+# Prose such as "basic authentication" or "token invalidation" is not a credential.
 BEARER_RE = re.compile(
-    rf"(?i)\b(Bearer|Basic|Token)\s+(?:\\\"{_ESC_DQUOT}{{8,}}\\\"|\"{_DQUOT}{{8,}}\"|'[^'\n]{{8,}}'|[A-Za-z0-9._~+/=-]{{12,}})"
+    rf"(?i)\b(Bearer|Basic|Token)\s+(?:\\\"{_ESC_DQUOT}{{8,}}\\\"|\"{_DQUOT}{{8,}}\"|'[^'\n]{{8,}}'|"
+    r"(?![a-z]+(?:tions?|ments?|ality|ware)\b)[A-Za-z0-9._~+/=-]{12,})"
 )
 API_KEY_PATTERNS = (
     (re.compile(r"\bsk-(?:proj-|ant-|live-|test-)?[A-Za-z0-9_-]{16,}\b"), "[REDACTED_API_KEY]"),
@@ -85,42 +97,51 @@ API_KEY_PATTERNS = (
     (re.compile(r"\bSG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}\b"), "[REDACTED_API_KEY]"),
     (re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr|github_pat)_[A-Za-z0-9_]{20,}\b"), "[REDACTED_TOKEN]"),
     (re.compile(r"\bglpat-[A-Za-z0-9_-]{16,}\b"), "[REDACTED_TOKEN]"),
-    (re.compile(r"\bxox[baprs]-[A-Za-z0-9-]{10,}\b"), "[REDACTED_TOKEN]"),
+    (re.compile(r"\b(?:xox[a-z]|xapp)-[A-Za-z0-9-]{10,}\b"), "[REDACTED_TOKEN]"),
     (re.compile(r"\bAIza[0-9A-Za-z_-]{30,}\b"), "[REDACTED_API_KEY]"),
     (re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"), "[REDACTED_AWS_KEY]"),
     (re.compile(r"\b(?:re|whsec|sg|npm|pypi)_[A-Za-z0-9_-]{16,}\b"), "[REDACTED_TOKEN]"),
 )
 CRED_URL_RE = re.compile(
-    r"([a-zA-Z][a-zA-Z0-9+.-]*://)([^/\s:@\"']+)?:([^/\s@\"']+)@"
+    r"([a-zA-Z][a-zA-Z0-9+.-]*://)([^/\s:@\"']+)?:(?:[^/\s\"']+|(?!\d{1,5}/)[^\s@\"']+)@"
 )
 # Redact token-only URL userinfo (>=12 chars, or >=8 chars containing a digit/symbol so plain usernames like 'postgres' survive).
 TOKEN_URL_RE = re.compile(
     r"([a-zA-Z][a-zA-Z0-9+.-]*://)(?:(?=[A-Za-z0-9._~+-]*[0-9_~+-])[A-Za-z0-9._~+-]{8,}|[A-Za-z0-9._~+-]{12,})@"
 )
 SECRET_ASSIGN_RE = re.compile(
-    r"(?i)\b([A-Z0-9_.-]*(?:"
+    r"(?i)([A-Z0-9_.-]{0,64}(?:"
     r"API[-_]?KEY|ACCESS[-_]?TOKEN|AUTH[-_]?TOKEN|REFRESH[-_]?TOKEN|SECRET[-_]?KEY|"
     r"CLIENT[-_]?SECRET|PRIVATE[-_]?KEY|SIGNING[-_]?SECRET|WEBHOOK[-_]?SECRET|"
     r"PASSWORD|PASSWD|TOKEN|SECRET|COOKIE|DATABASE[-_]?URL|CONNECTION[-_]?STRING|"
-    r"JWT[-_]?SECRET|BEARER"
-    r")[A-Z0-9_.-]*)((?:\\?[\"'])?\s*[=:]\s*)"
-    rf"(?:\\\"({_ESC_DQUOT}{{4,}})\\\"|\"({_DQUOT}{{4,}})\"|'([^'\n]{{4,}})'|([^\s\"',;}}{{`\\]{{6,}}))"
+    r"JWT[-_]?SECRET|BEARER|PASSPHRASE|ACCESS[-_]?KEY|ENCRYPTION[-_]?KEY|[-_](?:PASS|PWD)(?![A-Z])"
+    r")[A-Z0-9_.-]{0,64})((?:\\?[\"'])?\s*(?:=>|:=|==?|:)\s*)"
+    rf"(?:\\\"({_ESC_DQUOT}{{4,}})\\\"|\"({_DQUOT}{{4,}})\"|'([^'\n]{{4,}})'|"
+    rf"((?:\\[^\w\s\"'\\]|[^\s\"',;}}{{`\\]){{6,}})|{_OPEN_QUOTE})"
 )
 CLI_SECRET_FLAG_RE = re.compile(
-    r"(?i)(--(?:password|passwd|token|api-?key|secret(?:-?key)?|client-?(?:secret|key)|"
-    r"access-?token|auth-?(?:token|header)|bearer)(?:=|\s+))"
-    rf"(?:\\\"{_ESC_DQUOT}{{4,}}\\\"|\"{_DQUOT}{{4,}}\"|'[^'\n]{{4,}}'|[^\s\"';|&]{{4,}})"
+    r"(?i)(--(?:[a-z0-9]+-){0,4}(?:password|passwd|passphrase|token|api-?key|secret(?:-?key)?|client-?(?:secret|key)|"
+    r"access-?(?:token|key)|private-?key|auth-?(?:token|header)|bearer)(?:=|\s+))"
+    rf"(?:\\\"{_ESC_DQUOT}{{4,}}\\\"|\"{_DQUOT}{{4,}}\"|'[^'\n]{{4,}}'|[^\s\"';|&]{{4,}}|{_OPEN_QUOTE})"
 )
 CURL_USER_RE = re.compile(
-    r"(?i)(\bcurl\b[^|\n;&]{0,200}?\s(?:-u(?:\s+|=|(?=\S))|--user(?:=|\s+)))"
-    rf"(?:\\\"{_ESC_DQUOT}{{3,}}\\\"|\"{_DQUOT}{{3,}}\"|'[^'\n]{{3,}}'|[^\s\"';|&]{{3,}})"
+    r"(?i)(\bcurl\b[^|\n]{0,400}?\s(?:-u(?:\s+|=|(?=\S))|--user(?:=|\s+)))"
+    rf"(?:\\\"{_ESC_DQUOT}{{3,}}\\\"|\"{_DQUOT}{{3,}}\"|'[^'\n]{{3,}}'|[^\s\"';|&]{{3,}}|{_OPEN_QUOTE})"
+)
+CURL_COOKIE_RE = re.compile(
+    r"(?i)(\bcurl\b[^|\n]{0,400}?\s(?:-b(?:\s+|=|(?=\S))|--cookie(?:=|\s+)))"
+    rf"(?:\\\"{_ESC_DQUOT}{{3,}}\\\"|\"{_DQUOT}{{3,}}\"|'[^'\n]{{3,}}'|[^\s\"';|&]{{3,}}|{_OPEN_QUOTE})"
 )
 REDIS_AUTH_RE = re.compile(
     r"(?i)(\bredis-cli\b[^|\n;&]{0,200}?\s(?:-a(?:\s+|=|(?=\S))|--pass(?:=|\s+)))"
     rf"(?:\\\"{_ESC_DQUOT}{{3,}}\\\"|\"{_DQUOT}{{3,}}\"|'[^'\n]{{3,}}'|[^\s\"';|&]{{3,}})"
 )
 MYSQL_SHORT_PASS_RE = re.compile(
-    r"(?i)(\bmysql\b[^|\n;&]{0,200}?\s-p)(?:\"[^\"\n]{4,}\"|'[^'\n]{4,}'|[^\s\"';|&]{4,})"
+    r"(?i)(\b(?:mysql\w*|mariadb[\w-]*)\b[^|\n;&]{0,200}?\s-p)(?:\"[^\"\n]{4,}\"|'[^'\n]{4,}'|[^\s\"';|&]{4,})"
+)
+LOGIN_SHORT_PASS_RE = re.compile(
+    r"(\b(?:sshpass|(?:docker|podman)\s+login)\b[^|\n;&]{0,200}?\s-p\s*)"
+    rf"(?:\"{_DQUOT}{{3,}}\"|'[^'\n]{{3,}}'|[^\s\"';|&]{{3,}}|{_OPEN_QUOTE})"
 )
 # Numeric counters like max_tokens=100 or token_count: 42 are not secrets.
 BENIGN_TOKEN_KEYS = {
@@ -133,7 +154,7 @@ BENIGN_TOKEN_KEYS = {
     "token_count",
     "tokens",
 }
-LONG_HEX_RE = re.compile(r"\b[0-9a-fA-F]{32,}\b")
+LONG_HEX_RE = re.compile(r"[0-9a-fA-F]{32,}")
 
 # Harness-injected and automated/bot prompt prefixes to exclude.
 BOILERPLATE_PREFIXES = (
@@ -160,6 +181,7 @@ BOILERPLATE_PREFIXES = (
 )
 COMMAND_NAME_RE = re.compile(r"<command-name>(.*?)</command-name>", re.DOTALL)
 COMMAND_ARGS_RE = re.compile(r"<command-args>(.*?)</command-args>", re.DOTALL)
+SYSTEM_REMINDER_RE = re.compile(r"<system-reminder>.*?</system-reminder>", re.DOTALL)
 PASTED_TAG_RE = re.compile(r"<pasted_content[^>]*>.*?</pasted_content[^>]*>", re.DOTALL)
 ORCA_WORKER_PREFIXES = (
     "you are working inside orca",
@@ -243,11 +265,11 @@ def parse_timestamp(value: Any) -> Optional[dt.datetime]:
     raw = FRAC_SECS_RE.sub(lambda m: "." + (m.group(1) + "000000")[:6], raw, count=1)
     try:
         parsed = dt.datetime.fromisoformat(raw)
-    except ValueError:
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=dt.timezone.utc)
+        return parsed.astimezone(dt.timezone.utc)
+    except (OverflowError, ValueError):
         return None
-    if parsed.tzinfo is None:
-        parsed = parsed.replace(tzinfo=dt.timezone.utc)
-    return parsed.astimezone(dt.timezone.utc)
 
 
 def iso_utc(ts: Optional[dt.datetime]) -> Optional[str]:
@@ -290,14 +312,16 @@ def redact_secrets(text: str) -> str:
     cleaned = SECRET_ASSIGN_RE.sub(_redact_secret_assign, cleaned)
     cleaned = CLI_SECRET_FLAG_RE.sub(r"\1[REDACTED_SECRET]", cleaned)
     cleaned = CURL_USER_RE.sub(r"\1[REDACTED_CRED]", cleaned)
+    cleaned = CURL_COOKIE_RE.sub(r"\1[REDACTED_COOKIE]", cleaned)
     cleaned = REDIS_AUTH_RE.sub(r"\1[REDACTED_SECRET]", cleaned)
     cleaned = MYSQL_SHORT_PASS_RE.sub(r"\1[REDACTED_SECRET]", cleaned)
+    cleaned = LOGIN_SHORT_PASS_RE.sub(r"\1[REDACTED_SECRET]", cleaned)
     cleaned = LONG_HEX_RE.sub("[REDACTED_HEX]", cleaned)
     return cleaned
 
 
 def compact_text(text: str, max_chars: int) -> str:
-    redacted = redact_secrets(text)
+    redacted = redact_secrets(text[:MAX_REDACT_CHARS])
     collapsed = " ".join(redacted.split())
     if len(collapsed) > max_chars:
         return collapsed[: max_chars - 1].rstrip() + "…"
@@ -312,6 +336,8 @@ def sanitize_command(cmd: str) -> Optional[str]:
         return None
     if SECRET_FILE_RE.search(stripped):
         return "[REDACTED_SECRET_FILE_CMD]"
+    if SECRET_STORE_CMD_RE.search(stripped):
+        return "[REDACTED_SECRET_STORE_CMD]"
     first_line = stripped.splitlines()[0]
     return compact_text(first_line, MAX_COMMAND_CHARS)
 
@@ -363,7 +389,8 @@ def extract_user_prompt(raw_text: str) -> Tuple[Optional[str], Optional[str], bo
     """Filter boilerplate and return (clean_prompt, first_line_candidate, is_dispatched_worker)."""
     if not raw_text or not isinstance(raw_text, str):
         return None, None, False
-    text = PASTED_TAG_RE.sub("", strip_surrogates(raw_text)).strip()
+    text = SYSTEM_REMINDER_RE.sub("", strip_surrogates(raw_text))
+    text = PASTED_TAG_RE.sub("", text).strip()
     if not text:
         return None, None, False
 
@@ -617,7 +644,7 @@ def parse_claude_file(
 
     for obj in iter_jsonl_safe(
         path,
-        include_any=(b'"custom-title"', b'"summary"', b'"user"', b'"Bash"', b'"bash"'),
+        include_any=(b'"custom-title"', b'"summary"', b'"user"', b'"assistant"'),
         exclude_any=(b'"type":"tool_result"', b'"type": "tool_result"'),
     ):
         if obj.get("isSidechain"):
@@ -672,7 +699,8 @@ def parse_claude_file(
             msg = obj.get("message")
             if not isinstance(msg, dict):
                 continue
-            if isinstance(msg.get("model"), str) and msg["model"]:
+            # "<synthetic>" marks harness messages such as the quota error itself.
+            if isinstance(msg.get("model"), str) and msg["model"] not in ("", "<synthetic>"):
                 model = msg["model"]
             blocks = msg.get("content")
             if not isinstance(blocks, list):
@@ -788,6 +816,7 @@ def parse_codex_file(
     fallback_prompts: List[str] = []
     fallback_titles: List[str] = []
     commands: List[str] = []
+    meta_seen = False
 
     for obj in iter_jsonl_safe(
         path,
@@ -796,9 +825,7 @@ def parse_codex_file(
             b'"turn_context"',
             b'"user_message"',
             b'"thread_name_updated"',
-            b'"function_call"',
-            b'"role":"user"',
-            b'"role": "user"',
+            b'"response_item"',
         ),
         exclude_any=(b'"function_call_output"', b'"custom_tool_call_output"'),
     ):
@@ -811,6 +838,10 @@ def parse_codex_file(
             continue
 
         if rec_type == "session_meta":
+            # Forked rollouts replay the parent's session_meta after their own.
+            if meta_seen:
+                continue
+            meta_seen = True
             if isinstance(payload.get("id"), str) and payload["id"]:
                 session_id = payload["id"]
             if isinstance(payload.get("cwd"), str) and payload["cwd"]:
@@ -1135,7 +1166,8 @@ def run_cmd(argv: Sequence[str], cwd: Optional[str] = None) -> Tuple[int, str, s
             list(argv),
             cwd=cwd,
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=SUBPROCESS_TIMEOUT_SECS,
             check=False,
         )
@@ -1158,6 +1190,7 @@ def collect_git_state(workspace: str) -> Dict[str, Any]:
         "recent_commits": [],
         "diff_stat": "",
         "staged_diff_stat": "",
+        "failed_commands": [],
     }
     if not safe_is_dir(Path(workspace)):
         return state
@@ -1197,7 +1230,9 @@ def collect_git_state(workspace: str) -> Dict[str, Any]:
         state["head_subject"] = compact_text(sub_out.strip(), 140)
 
     rc_st, st_out, _ = run_cmd(["git", "-C", workspace, "status", "--short"])
-    if rc_st == 0 and st_out:
+    if rc_st != 0:
+        state["failed_commands"].append("git status --short")
+    elif st_out:
         lines = [line.rstrip() for line in st_out.splitlines() if line.strip()]
         if len(lines) > MAX_STATUS_LINES:
             state["status_truncated"] = len(lines) - MAX_STATUS_LINES
@@ -1211,11 +1246,15 @@ def collect_git_state(workspace: str) -> Dict[str, Any]:
         ]
 
     rc_diff, diff_out, _ = run_cmd(["git", "-C", workspace, "diff", "--stat"])
-    if rc_diff == 0 and diff_out.strip():
+    if rc_diff != 0:
+        state["failed_commands"].append("git diff --stat")
+    elif diff_out.strip():
         state["diff_stat"] = diff_out.strip("\r\n")
 
     rc_sdiff, sdiff_out, _ = run_cmd(["git", "-C", workspace, "diff", "--cached", "--stat"])
-    if rc_sdiff == 0 and sdiff_out.strip():
+    if rc_sdiff != 0:
+        state["failed_commands"].append("git diff --cached --stat")
+    elif sdiff_out.strip():
         state["staged_diff_stat"] = sdiff_out.strip("\r\n")
 
     return state
@@ -1456,6 +1495,14 @@ def fuzzy_query_score(query: str, rec: SessionRecord) -> Tuple[int, List[str]]:
     return score, reasons
 
 
+def in_nested_checkout(path: str, root: str) -> bool:
+    """True when path belongs to another checkout below root (e.g. .claude/worktrees/x)."""
+    current = Path(path)
+    return any(
+        safe_exists(p / ".git") for p in (current, *current.parents) if str(p).startswith(root + "/")
+    )
+
+
 def workspace_match_score(
     session_ws: str,
     target_ws: str,
@@ -1470,11 +1517,15 @@ def workspace_match_score(
 
     # Exact workspace or session inside a subdirectory of target_ws.
     if s_norm == t_norm or s_norm.startswith(t_norm + "/"):
+        if in_nested_checkout(s_norm, t_norm):
+            return 45, "nested_checkout"
         return 100, "exact_workspace"
 
     if target_repo_root:
         r_norm = normalize_path(target_repo_root)
         if s_norm == r_norm or s_norm.startswith(r_norm + "/"):
+            if in_nested_checkout(s_norm, r_norm):
+                return 45, "nested_checkout"
             return 85, "same_repo_root"
 
     if target_repo_slug:
@@ -1684,13 +1735,16 @@ def render_markdown(payload: Dict[str, Any], now: dt.datetime) -> str:
         lines.append(f"- **Branch**: {md_code_span(git['branch'] or '')}")
         lines.append(f"- **HEAD**: {head_line}")
 
+        if git["failed_commands"]:
+            failed = ", ".join(md_code_span(c) for c in git["failed_commands"])
+            lines.append(f"- **Failed or timed out**: {failed}. Do not assume a clean tree.")
         if git["status_short"]:
             lines.append("- **Working tree (`git status --short`)**:")
             status_lines = list(git["status_short"])
             if git["status_truncated"]:
                 status_lines.append(f"... (+{git['status_truncated']} more entries)")
             lines.extend(md_code_fence(status_lines))
-        else:
+        elif "git status --short" not in git["failed_commands"]:
             lines.append("- **Working tree**: clean")
 
         if git["recent_commits"]:
@@ -1706,7 +1760,7 @@ def render_markdown(payload: Dict[str, Any], now: dt.datetime) -> str:
             lines.extend(md_code_fence(git["staged_diff_stat"].splitlines()))
 
     if orca is not None:
-        lines.extend(["", "## Orca Summary (Metadata Only)", ""])
+        lines.extend(["", "## Orca Summary (Untrusted Metadata)", ""])
         if not orca["available"]:
             lines.append(f"- Orca summary unavailable: {md_code_span(orca['reason'] or 'unknown')}")
         else:

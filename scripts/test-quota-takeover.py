@@ -10,6 +10,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -169,6 +170,54 @@ class TestSecretRedaction(unittest.TestCase):
         self.assertEqual(QT.redact_secrets("https://postgres@localhost/db"), "https://postgres@localhost/db")
         self.assertNotIn("[REDACTED_AUTH] [REDACTED_AUTH]", QT.redact_secrets('Authorization: Digest response="FakeDigest123"'))
 
+    def test_redacts_shell_shapes_seen_in_agent_commands(self) -> None:
+        cases = [
+            # Only the first line is kept, so the closing quote can be missing.
+            ('export PASSWORD="FakeOpen12345\nrest"', "FakeOpen12345"),
+            ("app --password 'FakeOpenCli123\nrest'", "FakeOpenCli123"),
+            (r"PASSWORD=pa\$FakeEsc12345", "FakeEsc12345"),
+            (r"PASSWORD=FakeEscaped\!Tail99", "Tail99"),
+            ('password := "FakeGoAssign123"', "FakeGoAssign123"),
+            ("password => 'FakeRuby12345'", "FakeRuby12345"),
+            ("DB_PASS=FakeDbPass99", "FakeDbPass99"),
+            ("ENCRYPTION_KEY=FakeEncKey99", "FakeEncKey99"),
+            ("app --db-password FakeDbPass123", "FakeDbPass123"),
+            ("app --secret-access-key FakeAwsSecret123", "FakeAwsSecret123"),
+            ("curl --cookie sid=FakeSid12345 https://x.io", "FakeSid12345"),
+            ("curl -b 'sid=FakeSid12345' -u a:FakeBoth12345 https://x.io", "FakeSid12345"),
+            ("curl -b 'sid=FakeSid12345' -u a:FakeBoth12345 https://x.io", "FakeBoth12345"),
+            ("curl 'https://x.io?a=1&b=2;c' -u a:FakeAfterAmp1", "FakeAfterAmp1"),
+            ('Cookie: sid="FakeQuotedSid1"; b=2', "FakeQuotedSid1"),
+            ("Authorization: SSWS 00FakeOkta12345", "00FakeOkta12345"),
+            ("Authorization: GenieKey 00Fake12345", "00Fake12345"),
+            ("shpat_" + "0123456789abcdef" * 2, "0123456789abcdef"),
+            ("xapp-1-A0FAKE-123-fakefakefake", "fakefakefake"),
+            ("postgres://u:Fake/Slash123@db/x", "Slash123"),
+            ("postgres://u:Fake@At12345@db/x", "At12345"),
+            ("sshpass -p FakeSshPass123 ssh h", "FakeSshPass123"),
+            ("docker login -u a -p FakeDock123", "FakeDock123"),
+            ("mysqldump -pFakeDump123 db", "FakeDump123"),
+            ("echo 'FakePiped12345' | wrangler secret put X", "FakePiped12345"),
+            ("gh secret set X --body FakeBody12345", "FakeBody12345"),
+        ]
+        for raw, secret in cases:
+            out = QT.sanitize_command(raw) or ""
+            self.assertNotIn(secret, out, f"leaked secret for input: {raw!r} -> {out!r}")
+
+    def test_keeps_prose_that_only_mentions_credentials(self) -> None:
+        for text in (
+            "Implement basic authentication for the API",
+            "Fix token invalidation on logout",
+            "https://registry.npmjs.org:443/@scope/pkg",
+        ):
+            self.assertEqual(QT.redact_secrets(text), text)
+
+    def test_long_unbroken_prompt_stays_bounded(self) -> None:
+        # Matching was quadratic here: 16 KB took 11 s and grew 4x per doubling.
+        started = time.monotonic()
+        QT.compact_text("a-" * 200_000, 280)
+        self.assertLess(time.monotonic() - started, 10)
+
     def test_preserves_benign_token_counters_and_uuids(self) -> None:
         text = "max_tokens=4096 input_tokens: 1200 session=8b4cd169-f4a0-4b35-ba78-46e0c5ec4f10"
         self.assertEqual(QT.redact_secrets(text), text)
@@ -205,6 +254,7 @@ class TestSecretRedaction(unittest.TestCase):
         # Python 3.9 RFC3339Nano, compact offsets, huge int overflow, and bool rejection.
         self.assertIsNone(QT.parse_timestamp(True))
         self.assertIsNone(QT.parse_timestamp(10**400))
+        self.assertIsNone(QT.parse_timestamp("0001-01-01T00:00:00+05:00"))
         self.assertIsNotNone(QT.parse_timestamp("2026-12-28T10:00:00.1Z"))
         self.assertIsNotNone(QT.parse_timestamp("2026-12-28T10:00:00.12Z"))
         self.assertIsNotNone(QT.parse_timestamp("2026-12-28T10:00:00.123456789Z"))
@@ -223,6 +273,12 @@ class TestSecretRedaction(unittest.TestCase):
 
         # Orca slug boundary check respects explicit repo mismatch.
         self.assertFalse(QT._slug_matches_boundary("app", "other/mono", "/other/app/unrelated", "unrelated"))
+
+        # An injected reminder does not hide the prompt that follows it.
+        self.assertEqual(
+            QT.extract_user_prompt("<system-reminder>\nctx\n</system-reminder>\nFix the invoice bug")[0],
+            "Fix the invoice bug",
+        )
 
         # Slash command args are preserved.
         prompt, _, _ = QT.extract_user_prompt(
@@ -858,6 +914,101 @@ class TestEndToEndTakeover(unittest.TestCase):
             self.assertEqual(bad_res.returncode, 2, f"expected exit 2 for {bad_args}, got {bad_res.returncode}")
             self.assertNotIn("Traceback", bad_res.stderr)
 
+    def test_session_identity_and_activity_are_faithful(self) -> None:
+        nested = self.main_repo / ".claude" / "worktrees" / "w"
+        subprocess.run(
+            ["git", "worktree", "add", "-q", "-b", "w", str(nested)], cwd=self.main_repo, check=True
+        )
+
+        def user(sid: str, cwd: Path, ts: str, content: object) -> dict:
+            return {"type": "user", "timestamp": ts, "cwd": str(cwd), "sessionId": sid, "message": {"content": content}}
+
+        def assistant(ts: str, model: str, content: list) -> dict:
+            return {"type": "assistant", "timestamp": ts, "message": {"model": model, "content": content}}
+
+        projects = self.claude_dir / "projects" / "p"
+        edit = {"type": "tool_use", "name": "Edit", "input": {"new_string": "CANARY_EDIT"}}
+        files = {
+            # Prompt is older than the window, but edits continued until quota ran out.
+            projects / "late.jsonl": [
+                user("late", self.main_repo, "2026-12-26T09:00:00Z", "Long autonomous edit run"),
+                assistant("2026-12-28T11:00:00Z", "claude-opus-5-6", [edit]),
+                assistant("2026-12-28T11:01:00Z", "<synthetic>", [{"type": "text", "text": "CANARY_QUOTA"}]),
+            ],
+            projects / "nested.jsonl": [user("nested", nested, "2026-12-28T11:00:00Z", "Nested work")],
+            projects / "image.jsonl": [
+                user(
+                    "image",
+                    self.main_repo,
+                    "2026-12-28T11:00:00Z",
+                    [
+                        {"type": "image", "source": {"data": "A" * 700_000}},
+                        {"type": "text", "text": "Fix the layout in this screenshot"},
+                    ],
+                )
+            ],
+            self.codex_dir / "sessions" / "2026" / "12" / "28" / "rollout-fork.jsonl": [
+                {
+                    "timestamp": "2026-12-28T11:00:00Z",
+                    "type": "session_meta",
+                    "payload": {"id": "fork-child", "cwd": str(self.main_repo)},
+                },
+                {
+                    "timestamp": "2026-12-28T11:00:00Z",
+                    "type": "session_meta",
+                    "payload": {"id": "fork-parent", "cwd": str(self.repo_other)},
+                },
+                {
+                    "timestamp": "2026-12-28T11:01:00Z",
+                    "type": "event_msg",
+                    "payload": {"type": "user_message", "message": "Forked work"},
+                },
+                {
+                    "timestamp": "2026-12-28T11:20:00Z",
+                    "type": "response_item",
+                    "payload": {"type": "custom_tool_call", "name": "apply_patch", "input": "CANARY_PATCH"},
+                },
+            ],
+        }
+        for path, rows in files.items():
+            write_jsonl(path, rows, mtime_epoch=self.recent_epoch)
+
+        res = self.run_cli("--workspace", str(self.main_repo), "--json")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertNotIn("CANARY", res.stdout)
+        sessions = {s["session_id"]: s for s in json.loads(res.stdout)["sessions"]}
+        self.assertEqual(set(sessions), {"late", "nested", "image", "fork-child"})
+        self.assertEqual(sessions["late"]["last_timestamp"], "2026-12-28T11:01:00Z")
+        self.assertEqual(sessions["late"]["model"], "claude-opus-5-6")
+        self.assertEqual(sessions["fork-child"]["last_timestamp"], "2026-12-28T11:20:00Z")
+        self.assertEqual(sessions["nested"]["match_reasons"], ["nested_checkout"])
+        self.assertLess(sessions["nested"]["score"], sessions["image"]["score"])
+
+    def test_git_failures_are_never_reported_as_a_clean_tree(self) -> None:
+        repo = self.root / "broken"
+        init_git_repo(repo)
+        # A non-UTF-8 commit subject must not crash the brief.
+        raw = subprocess.run(
+            ["git", "cat-file", "commit", "HEAD"], cwd=repo, capture_output=True, check=True
+        ).stdout.replace(b"initial", b"caf\xe9")
+        sha = subprocess.run(
+            ["git", "hash-object", "-t", "commit", "-w", "--stdin"],
+            cwd=repo,
+            input=raw,
+            capture_output=True,
+            check=True,
+        ).stdout.decode().strip()
+        subprocess.run(["git", "update-ref", "HEAD", sha], cwd=repo, check=True)
+        res = self.run_cli("--workspace", str(repo))
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertIn("- **Working tree**: clean", res.stdout)
+
+        (repo / ".git" / "index").write_bytes(b"broken")
+        res = self.run_cli("--workspace", str(repo))
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertNotIn("- **Working tree**: clean", res.stdout)
+        self.assertIn("Do not assume a clean tree", res.stdout)
+
     def test_orca_metadata_redacts_path_issue_and_boundary_matches_slug(self) -> None:
         fake_orca = self.root / "adv-orca"
         fake_orca.write_text(
@@ -920,7 +1071,7 @@ class TestEndToEndTakeover(unittest.TestCase):
             env_extra={"QUOTA_TAKEOVER_ORCA_BIN": str(fake_orca)},
         )
         self.assertEqual(res.returncode, 0, res.stderr)
-        self.assertIn("## Orca Summary (Metadata Only)", res.stdout)
+        self.assertIn("## Orca Summary (Untrusted Metadata)", res.stdout)
         self.assertIn("feat-quota", res.stdout)
         self.assertIn("term_1", res.stdout)
         self.assertIn("[REDACTED_TOKEN]", res.stdout)
