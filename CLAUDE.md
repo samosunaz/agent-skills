@@ -18,7 +18,7 @@ One shared skill source conforms to [**Agent Plugins 1.0.0**](https://github.com
 | Agents | `agents/*.md` per plugin | `spawn_agent` (`model` + `reasoning_effort`) | `~/.gemini/config/agents/*.md` + `invoke_subagent` |
 | Instructions | `CLAUDE.md` | `AGENTS.md` (symlink → `CLAUDE.md`) | `AGENTS.md` (symlink → `CLAUDE.md`, `< 24 KB`) |
 
-Adding or renaming a skill needs no sync step. Adding a plugin touches both marketplaces, both manifests, and `release-please-config.json` `extra-files`. The six local checks are `check:plugins`, `check:portability`, `check:context`, `check:autonomy`, `check:run-metadata`, and `check:records`. Full manifest/Codex/eval details: `docs/authoring-and-evals.md`. Run `bash scripts/test-record.sh` to verify the resolver and process records offline.
+Adding or renaming a skill needs no sync step. Adding a plugin touches both marketplaces, both manifests, and `release-please-config.json` `extra-files`. The six local checks are `check:plugins`, `check:portability`, `check:context`, `check:autonomy`, `check:run-metadata`, and `check:records`. `.github/workflows/checks.yml` runs all six on every pull request. Full manifest/Codex/eval details: `docs/authoring-and-evals.md`. Run `bash scripts/test-record.sh` to verify the resolver and process records offline.
 
 ## Repository Structure
 
