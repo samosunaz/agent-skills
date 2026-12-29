@@ -1,0 +1,1 @@
+../../tldr-rewrite/graders/plain-language.md

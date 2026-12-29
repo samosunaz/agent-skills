@@ -24,7 +24,7 @@ The rule holds when the surrounding text is in another language. Writing in Span
 
 ### Replace or delete
 
-These name nothing. Each one hides the fact the reader wants.
+Use only details the source supplies. Keep any qualifier that changes the meaning.
 
 | Jargon | Use instead |
 |---|---|
@@ -35,17 +35,17 @@ These name nothing. Each one hides the fact the reader wants.
 | architected | designed |
 | delve into, deep dive | review |
 | align on | agree on |
-| circle back | return to X on {date} |
+| circle back | revisit X |
 | bandwidth | time |
 | low-hanging fruit | name the task |
 | best practices | name the practice |
 | robust, solid, powerful | say what it withstands, or delete |
 | seamless, elegant, clean | delete |
-| comprehensive | give the scope ("covers all 12 endpoints") |
-| significant, substantial | give the number |
-| performant | give the metric ("200 ms p95") |
-| scalable | say up to what load |
-| production-ready | say what is missing |
+| comprehensive | name the stated scope |
+| significant, substantial | use the reported change |
+| performant | give the reported metric |
+| scalable | give the stated load limit |
+| production-ready | keep the readiness assessment and its limits |
 | properly, correctly | delete |
 | in order to | to |
 | basically, essentially | delete |
@@ -62,42 +62,42 @@ These name nothing. Each one hides the fact the reader wants.
 |---|---|---|
 | Opener | "Let me look at the file to understand…" | Delete. Show the result. |
 | Closer | "Want me to update the tests too?" | Delete, unless it is a real blocking question. |
-| Self-narration | "Now that I've read `auth.ts`, I can see that…" | Delete the clause, keep the finding. |
-| Recap | Prose describing the diff shown above it | Delete. |
-| Empty hedge | "I think this could probably…" | Delete the hedge, state the fact. |
+| Self-narration | "Now that I've read `auth.ts`, I can see that…" | Keep `auth.ts` with the finding. Cut the narration. |
+| Recap | Prose describing the diff shown above it | Cut only what the reader already has. |
+| Empty hedge | "I think it is safe to say the build failed." | "The build failed." |
 | Filler adjective | "a robust and elegant solution" | Delete both adjectives. |
-| Motivational closer | "Production-ready!" | Delete. |
-| Tricolon | "fast, simple and reliable" | Keep the one item that carries a fact. |
-| Em dash | "The hook fails — the path does not exist" | "The hook fails because the path does not exist." |
+| Motivational closer | "Great work!" | Delete. |
+| Tricolon | Three claims in a row | Split the sentence. Keep every distinct claim. |
+| Em dash | "The hook fails — the path does not exist" | "The hook fails. The path does not exist." |
 
-A real hedge survives, with its cause attached. "I did not run the tests, so I do not know if it passes" is precise. "I think it should work" is not.
+Keep the reason for uncertainty when given. "I did not run the tests, so I do not know if they pass." Sequence alone does not establish cause.
 
 ## 3. Sentence surgery
 
 **Split a subordinated chain.**
 
-- Before: "Given that the worktree already exists and the branch is created, the next step would be to run the implement, although it would first be advisable to check that the context is loaded."
-- After: "The worktree and the branch already exist. Verify that the context is loaded. Then run the implement."
+- Before: "Given that the worktree already exists and the branch is created, the next step is to check that the context is loaded before starting implementation."
+- After: "The worktree and branch already exist. Check that the context is loaded before starting implementation."
 
 **Name the referent.**
 
-- Before: "That breaks the earlier one."
-- After: "The `parseUser` rename breaks the import at `auth.ts:14`."
+- Before: "We renamed `parseUser`. That change breaks the import at `auth.ts:14`."
+- After: "Our `parseUser` rename breaks the import at `auth.ts:14`."
 
-**Put the condition first.**
+**Keep every consequence attached to its condition.**
 
-- Before: "Open a new PR if the previous one is already merged."
-- After: "If the previous PR is already merged, open a new one."
+- Before: "A lock on a branch prevents new pushes to that branch and leaves existing builds running."
+- After: "If a branch is locked, existing builds continue. The lock blocks new pushes to that branch."
 
 **Break the noun stack.**
 
 - Before: "GitHub issue pipeline label sync workflow"
-- After: "the workflow that syncs the `pipeline:*` labels on issues"
+- After: "the workflow that syncs pipeline labels on GitHub issues"
 
-**Give the number.**
+**Keep an unknown count unknown.**
 
-- Before: "Several tests failed."
-- After: "3 of 41 tests failed."
+- Before: "It is worth mentioning that several tests failed."
+- After: "Several tests failed."
 
 ## 4. Before/after pairs
 
@@ -105,11 +105,11 @@ A real hedge survives, with its cause attached. "I did not run the tests, so I d
 
 Before:
 
-> Perfect, I've gone ahead and implemented the requested changes. Basically what I did was refactor the authentication module to make it more robust and maintainable, leveraging the repository pattern that already existed in the codebase. This should significantly improve testability. It's worth noting that I also updated a few tests that were failing. Would you like me to look at anything else?
+> Perfect, I've gone ahead and refactored the authentication module, leveraging the existing repository pattern. This should significantly improve testability. It's worth noting that I also updated a few tests that were failing. Would you like me to look at anything else?
 
 After:
 
-> I refactored `auth/` to the repository pattern `orders/` already used. I fixed 4 failing tests. I did not run the full suite.
+> I refactored the authentication module to use the existing repository pattern. I expect the change to make the module much easier to test. I also updated a few failing tests.
 
 ### Pair B: instructions
 
@@ -119,36 +119,36 @@ Before:
 
 After:
 
-> Verify that CI passed. If there are conflicts, resolve them first. Then merge the PR.
+> Before deploying, you should check that CI passed. If CI passed, you can consider merging the PR. Resolve any conflicts before merging.
 
 ### Pair C: diagnosis
 
 Before:
 
-> After a comprehensive investigation of the codebase, it appears that the root cause is likely related to a race condition that surfaces when multiple concurrent requests attempt to leverage the same cache instance, which is not particularly robust under load.
+> After investigating the code, we think the most likely explanation is a race condition that occurs when multiple concurrent requests attempt to leverage the same cache instance.
 
 After:
 
-> `CacheStore.get` has a race condition at `cache.ts:88`. Two concurrent requests write the same key. The second write wins and drops the first result.
+> Our code review suggests the likely cause is a race condition when concurrent requests share the same cache.
 
 ### Pair D: protected span
 
 Before:
 
-> Basically you'll want to run the following command in order to properly reset things:
+> The following command should reset the worktree to a clean state.
 > ```bash
 > git reset --hard origin/main
 > ```
-> This should essentially get you back to a clean state.
+> Be aware that the command discards local changes to tracked files.
 
 After:
 
+> This command discards local changes to tracked files. It should reset the worktree to a clean state.
 > ```bash
 > git reset --hard origin/main
 > ```
-> This command deletes your local changes.
 
-The command block is identical in both. The prose around it changed. That is the rule.
+The warning moves ahead of the command. The command stays identical.
 
 ### Pair E: the TL;DR block of a PR
 
@@ -156,27 +156,22 @@ Structure and chips: `../../../reference/github-operations.md` § TL;DR. This pa
 
 Before:
 
-> **What:** This PR implements the plan from #47, adding comprehensive support for a robust new caching layer.
-> **Why:** To significantly improve performance.
-> **Caveat:** There are a few things that could potentially be affected, and it's worth noting the migration should probably be run first.
+> **What:** This PR implements the Redis read-through cache from #47 for `GET /events/:id`.
+> **Why:** It is worth noting that the event page calls this endpoint, whose p95 response time was 340 ms.
+> **Caveat:** In order for the cache key to include the tenant ID, you must run migration `0031` before deploying.
 
 After:
 
-> **What:** Adds a Redis read-through cache to `GET /events/:id`.
-> **Why:** That endpoint was 340 ms p95 and it fronts the event page.
-> **Caveat:** Run migration `0031` before deploying. The cache key includes the tenant id.
-
-`What` restates neither the title nor the issue number. `Why` carries the number the word "performance" was hiding. The vague `Caveat` became two facts a reviewer can act on.
+> **What:** Adds the Redis read-through cache from #47 to `GET /events/:id`.
+> **Why:** The event page calls this endpoint, whose p95 response time was 340 ms.
+> **Caveat:** Run migration `0031` before deployment so the cache key includes the tenant ID.
 
 ## 5. Self-check
 
-Run these 6 questions over the rewrite before printing it.
+Check silently before printing.
 
-1. Does any sentence admit two readings?
-2. Does every term appear with the same word every time?
-3. Is any fact from the source missing?
-4. Did I add a claim the source did not make?
-5. Are all code blocks, commands, and paths byte-identical to the source?
-6. Is the rewrite in the same language as the source?
-
-A "yes" on 1, 3, or 4, or a "no" on 2, 5, or 6, means the rewrite is not done.
+1. Is it clear what changes and what stays unchanged?
+2. Does each condition still lead to every stated consequence?
+3. Does the source support each claim at the same level of certainty?
+4. Is every protected span byte-identical?
+5. Does the rewrite use the source language and consistent terms, with one reading per sentence?
