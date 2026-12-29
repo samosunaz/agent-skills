@@ -1,0 +1,1 @@
+../../tldr-rewrite/graders/skill-fired.md
