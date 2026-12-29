@@ -40,8 +40,6 @@ Cited by **section**, never by line: this table's own arrival shifted every line
 
 | Skill | Gate | `attended-auto` |
 |---|---|---|
-| `api-contract` | § Step 4 — review and storage | deliver inline unless saving was explicitly authorized |
-| `api-request` | § Step 4 — review and storage | deliver inline unless saving was explicitly authorized |
 | `coordinate` | § Process — dispatch plan | announce and dispatch within the authorized scope |
 | `feature-dossier` | § Phase 1 — scope | draft for an unambiguous target |
 | `iaas` | § The round ceiling — CONFIRM | announce the derived ceiling after the barrier passes |
@@ -64,15 +62,12 @@ Cited by **section**, never by line: this table's own arrival shifted every line
 | `start-task` | § Spec requirement | follow the Issue, default `false` |
 | `start-task` | § Dirty working tree | **waits** — uncommitted work |
 | `session-handoff` | § Step 3 — resume options (resume mode) | option 1, continue the task |
-| `create-atomic-commit` | § Process (2) — the commit plan | commit as planned; the `main` guard in § Process (0) still asks |
 | `address-pr-comments` | § Step 2 — branch / worktree setup | option 1, isolated worktree |
 | `address-pr-comments` | § Step 6 — triage and outward pass | **waits** — outward: commit, push, and replies; stages verified mechanical/bot fixes in an isolated worktree first |
 
 `implement` § Step 2 (c) is deliberately **not** in this table: flipping an AC checkbox on the current Issue has no checkpoint at any level. § Hard stops covers the outward actions that leave the current Issue.
 
 **A full `implement` → `done` cycle under `attended-auto` still costs acks, by design — the two `done` rows above.** § Step 2 is the last stop before § Step 3 runs `git push` and `gh pr create`, and § Step 4 proposes edits to `CLAUDE.md` / `README.md` / `REVIEW.md` that are never auto-applied. Both were considered for auto-advance and rejected: a level built to remove acks that removes the one in front of publishing has inverted the guarantee it was supposed to preserve. Every other **soft** ack in the cycle is gone — the `**waits**` rows above (plan-reality mismatch, blast-radius cross-post, dirty working tree) bind at every level and this paragraph does not touch them.
-
-`/samuel:create-atomic-commit` is in the table for the direct invocation only. `implement` § Step 2 (f) cites it for the message convention and commits inline, so that path never renders its confirmation; the row moves the ack a user meets when they invoke the skill themselves. A local commit is reversible with `git reset` and is not an outward action, which is what qualifies it. The `main` branch guard stays a question: the branch name is the user's call.
 
 Two of these reverse a rule that was written deliberately, so they are flagged rather than silently folded in:
 
@@ -105,7 +100,7 @@ What separates `attended-auto` from `autonomous` is *where the record goes*, and
 
 The chat line is the review surface. It names the gate and the value taken, in one line, at the moment it happens — not batched into a summary at the end, which is a report nobody reads against a decision nobody can still change cheaply.
 
-The journal row is narrower than it looks, and deliberately so. Taking the obvious default at a gate is not a decision — that is the premise the whole level rests on — so thirteen of the fifteen gates above write nothing: five resolve before any journal exists (`next`, both `start-task` gates, `session-handoff`, `create-atomic-commit`), and the rest merely continue work already agreed. The exceptions are `done` § Step 1, which journals when the branch did not identify the item: there the default picked *which issue the PR closes*, and that is an ambiguity with a wrong answer; and `implement` § Step 2 (a), where the default picks a testing seam the plan never named. Under `autonomous` the column is `always` because the chat line has no reader — the journal is the only surface left.
+The journal row is narrower than it looks, and deliberately so. Taking the obvious default at a gate is not a decision — that is the premise the whole level rests on — so routine continuation gates write nothing: four resolve before any journal exists (`next`, both `start-task` gates, `session-handoff`), and the rest merely continue work already agreed. The exceptions are `done` § Step 1, which journals when the branch did not identify the item: there the default picked *which issue the PR closes*, and that is an ambiguity with a wrong answer; and `implement` § Step 2 (a), where the default picks a testing seam the plan never named. Under `autonomous` the column is `always` because the chat line has no reader — the journal is the only surface left.
 
 A run that writes a `D-NNN` per phase boundary is not being thorough; it is burying the entries that record real choices under a log of the level working as designed.
 

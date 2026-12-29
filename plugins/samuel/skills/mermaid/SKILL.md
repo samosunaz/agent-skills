@@ -34,7 +34,7 @@ Diagrams earn their place: flows >3 steps, branching logic, lifecycles, multi-se
 
 ## Consumers
 
-Skills that emit diagrams reference this standard instead of embedding style rules: `/samuel:feature-dossier` (dossier diagrams) · `/samuel:api-request` / `/samuel:api-contract` (contract flows). A new skill that emits Mermaid MUST point at `reference/mermaid-style.md` rather than defining its own conventions.
+Skills that emit diagrams reference this standard instead of embedding style rules: `/samuel:feature-dossier` (dossier diagrams). A new skill that emits Mermaid MUST point at `reference/mermaid-style.md` rather than defining its own conventions.
 
 ## Gotchas
 

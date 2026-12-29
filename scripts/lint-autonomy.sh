@@ -18,9 +18,7 @@ else
 fi
 
 # G2 — every skill that reads the key also points at the spoke, and vice versa.
-targets="plugins/samuel/skills/api-contract/SKILL.md
-plugins/samuel/skills/api-request/SKILL.md
-plugins/samuel/skills/coordinate/SKILL.md
+targets="plugins/samuel/skills/coordinate/SKILL.md
 plugins/samuel/skills/feature-dossier/SKILL.md
 plugins/samuel/skills/iaas/SKILL.md
 plugins/samuel/skills/plan/SKILL.md
@@ -30,7 +28,6 @@ plugins/samuel/skills/done/SKILL.md
 plugins/samuel/skills/next/SKILL.md
 plugins/samuel/skills/start-task/SKILL.md
 plugins/samuel/skills/session-handoff/SKILL.md
-plugins/samuel/skills/create-atomic-commit/SKILL.md
 plugins/samuel/skills/address-pr-comments/SKILL.md"
 target_count=$(printf '%s\n' "$targets" | wc -l | tr -d ' ')
 missing=0

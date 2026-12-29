@@ -29,7 +29,7 @@ agent-skills/
 ├── .claude-plugin/marketplace.json
 ├── .agents/plugins/marketplace.json
 ├── plugins/
-│   ├── samuel/                   # Personal dev workflow skills (39 flat skills, agents/, hooks/, reference/, evals/)
+│   ├── samuel/                   # Personal dev workflow skills (34 flat skills, agents/, hooks/, reference/, evals/)
 │   └── shunt/                    # Token plane: PreToolUse gates on large reads/searches + bulk-read (ADR 0007/0008)
 ├── template/                     # SKILL.md + CONSTITUTION.md templates
 └── docs/
@@ -43,11 +43,9 @@ Skills are flat under `skills/` (§7.1 discovers only immediate children). Group
 | Group | Skills |
 |---|---|
 | pipeline | spec, plan, analyze, implement, tdd, validate |
-| git | create-atomic-commit, remove-slop, interrogate, polish, pr-self-audit, address-pr-comments, session-handoff |
-| workflow | roadmap, kickoff, next, start-task, conductor, iaas, coordinate, cascade, waves, wave-prep, land, done, debrief |
+| git | remove-slop, interrogate, polish, pr-self-audit, address-pr-comments, session-handoff |
+| workflow | roadmap, next, start-task, conductor, iaas, coordinate, cascade, waves, wave-prep, land, done, debrief |
 | product | feature-dossier, mermaid, tldr, biz-tldr |
-| design | motion-brief |
-| contract | api-request, api-contract |
 | meta | find-unknowns, repo-audit, create-review-md, premise, create-constitution, update-constitution |
 
 ## Skill Anatomy
@@ -72,7 +70,7 @@ The pipeline has two optional gates, spec and analysis. `plugins/samuel/scripts/
 - **`/samuel:cascade`** — Single-issue tiered run down and back up the model ladder (`--profile claude-default|codex-only|antigravity-only`).
 - **`/samuel:coordinate`** / **`/samuel:waves`** / **`/samuel:wave-prep`** — Orca worker orchestration (recipes in `plugins/samuel/reference/orca-substrate.md`).
 - **`shunt:`** — Orthogonal token plane (`PreToolUse` gates on whole-file reads >350 lines and unbounded searches; ADR 0007/0008, `plugins/shunt/reference/cross-client.md`).
-- Full descriptions of every workflow, product, contract, git, meta, and governance skill: `docs/skill-catalog.md`.
+- Full descriptions of every workflow, product, git, meta, and governance skill: `docs/skill-catalog.md`.
 
 ## Sub-Agent Architecture
 
