@@ -95,7 +95,7 @@ An `INVALIDATED` issue labelled `pipeline:in-progress` has a session executing t
 
 No parent and no dependents → note "blast radius: none" on the journal entry and move on. (Conductor: **never post to other issues unattended** — fold the impact map into the handoff/stop report; the human posts after review.)
 
-**f. Commit the step** (when the run has commit authority — interactive user-approved, `attended-auto`, or autonomous; a local commit is not an outward action). `../create-atomic-commit` is cited for the message convention, not dispatched as a gate — commit inline here with `git add`/`git commit`, so that skill's own confirmation is never rendered from this path: an atomic conventional commit (`../create-atomic-commit`). The journal is never staged: it is posted at the phase close below. Never push / open a PR here.
+**f. Commit the step** (when the run has commit authority — interactive user-approved, `attended-auto`, or autonomous; a local commit is not an outward action). Commit inline with `git add`/`git commit` as an atomic conventional commit with no AI attribution. The journal is never staged: it is posted at the phase close below. Never push / open a PR here.
 
 **g. Sync the journal, then PAUSE** at each phase boundary: `record.sh journal sync --phase implement` plus the run flags (`samuel:run`) and `--on-fail` (`../../reference/process-records.md` § Journal and drafts, § Authority to publish). It publishes only when the draft changed, keeps `living`, and reads the record back. Without authority to publish, keep the draft and report it as unposted. A non-zero exit or an unposted draft is a hard stop: the next session would resume from an older record. Then pause for human verification:
 

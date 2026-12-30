@@ -41,7 +41,7 @@ Chips differ by surface, everything above them doesn't:
 
 | Surface | Chips | Written by |
 |---|---|---|
-| Issue (`pipeline:*`) | `` `{S\|M\|L}` [· `direct`] · `risk {low\|medium\|high}` · `~{estimate}` `` | `/samuel:plan`; `kickoff` and `repo-audit` at capture |
+| Issue (`pipeline:*`) | `` `{S\|M\|L}` [· `direct`] · `risk {low\|medium\|high}` · `~{estimate}` `` | `/samuel:plan`; `repo-audit` at capture |
 | Roadmap bet (`roadmap:*`) | `` `{S\|M\|L}` · `confidence {high\|medium\|low}` · `{now\|next\|later}` `` | `/samuel:roadmap` |
 | PR | `` `{n} files · +{a}/-{b}` · `risk {low\|medium\|high}` · `review ~{n} min` `` | `/samuel:done` |
 
@@ -619,7 +619,7 @@ Append the metadata as an HTML comment:
 phase: audit
 round: 2
 agent: claude
-model: claude-opus-5-5
+model: claude-opus-5-6
 effort: xhigh
 sha: f917ba48
 run: run_6876fb2702f7
@@ -627,7 +627,7 @@ worker: audit codex gpt-6.3-astra xhigh
 -->
 ```
 
-- **`phase`** (required): one of `spec | plan | implement | audit | address | simplify | validate | done | conductor | waves | coordinate | cascade | kickoff | next | roadmap | premise | repo-audit | api-contract | api-request | tldr | biz-tldr | create-review-md | find-unknowns | session-handoff`. Extend only when a posting skill needs another value.
+- **`phase`** (required): one of `spec | plan | implement | audit | address | simplify | validate | done | conductor | waves | coordinate | cascade | next | roadmap | premise | repo-audit | tldr | biz-tldr | create-review-md | find-unknowns | session-handoff`. Extend only when a posting skill needs another value.
 - **`agent`** (required): `claude | codex | opencode | antigravity`. Use the posting engine here and each worker’s own engine in its `worker:` line.
 - **`model`** and **`effort`** (required) follow the field resolution below.
 - **`sha`** (required): the short HEAD SHA at the moment of posting.

@@ -1,6 +1,6 @@
 # README Guidelines — Structure, Philosophy & What to Promote
 
-The README is the project's **front door for humans** — users and contributors. Not for agents (that's `CLAUDE.md`), not the product catalog (that's a dossier in `docs/product/`), not the reasoning (that's an ADR). `/samuel:done` checks at close whether a change altered how a human installs, runs, or understands the project, and proposes a surgical README update. `/samuel:kickoff` uses this structure to seed a new project's README.
+The README is the project's **front door for humans** — users and contributors. Not for agents (that's `CLAUDE.md`), not the product catalog (that's a dossier in `docs/product/`), not the reasoning (that's an ADR). `/samuel:done` checks at close whether a change altered how a human installs, runs, or understands the project, and proposes a surgical README update.
 
 ## Philosophy
 

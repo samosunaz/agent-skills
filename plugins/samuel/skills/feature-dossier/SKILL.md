@@ -135,7 +135,7 @@ Pending:
 - [ ] Commit the dossier + docs (rides the task PR)
 ```
 
-> This skill does **not** commit or PR — it leaves the files ready for the user to version (or run `/samuel:create-atomic-commit`). The dossier rides the task's PR.
+> This skill does **not** commit or PR — it leaves the files ready for the user to version. The dossier rides the task's PR.
 
 ---
 

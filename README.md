@@ -61,7 +61,7 @@ Add to `.claude/settings.json` in the target project repo:
 }
 ```
 
-Skills are namespaced by plugin: `/samuel:plan`, `/samuel:implement`, `/samuel:create-atomic-commit`, etc.
+Skills are namespaced by plugin: `/samuel:plan`, `/samuel:implement`, `/samuel:cascade`, etc.
 
 ### OpenAI Codex
 
@@ -95,7 +95,7 @@ repo: owner/name           # explicit owner/name for gh
 
 **Auto mode:** the skills read the `autonomy` key with an `awk` one-liner injected at load. Claude Code's auto-mode classifier can deny that read even though every skill declares `Bash(awk *)` in `allowed-tools`, and the skill then aborts before it runs. Add `"Bash(awk *)"` to `permissions.allow` in `~/.claude/settings.json`: an explicit allow rule bypasses the classifier.
 
-Also run once: `gh repo set-default owner/name` (works behind SSH-alias / multi-account remotes — owner/repo is never parsed from origin). `/samuel:kickoff` and `/samuel:start-task` write this for you. Full model: [`reference/tracker.md`](plugins/samuel/reference/tracker.md).
+Also run once: `gh repo set-default owner/name` (works behind SSH-alias / multi-account remotes — owner/repo is never parsed from origin). `/samuel:start-task` verifies this for you. Full model: [`reference/tracker.md`](plugins/samuel/reference/tracker.md).
 
 ## Usage
 
@@ -103,7 +103,6 @@ The pipeline runs **work item → plan → implement → validate → PR**:
 
 ```
 /samuel:roadmap          # decide what to build next: propose bets (roadmap:* issues)
-/samuel:kickoff          # new project: config + vision, seed work items
 /samuel:next             # pull the next ready item (promote a roadmap bet if none)
 /samuel:start-task 42    # branch/worktree + context for issue 42
 /samuel:plan             # write the Brief + self-contained Executor Plan
@@ -142,7 +141,7 @@ agent-skills/
 │   │   ├── agents/               # Sub-agent definitions (7)
 │   │   ├── reference/            # Shared reference docs (tracker, github-operations, pipeline-context, plan-templates, ...)
 │   │   ├── evals/                # plugin-eval cases (`bun run eval:samuel`)
-│   │   └── skills/               # 39 skills, one directory each
+│   │   └── skills/               # 34 skills, one directory each
 │   └── shunt/                    # Token plane plugin (ADR 0007, ADR 0008)
 │       ├── hooks/hooks.json      # PreToolUse gates on Read / Grep / Bash
 │       ├── scripts/              # check-read.sh, check-search.sh (fail open), install-codex.sh
@@ -178,7 +177,6 @@ A spec-driven pipeline with two optional gates (`[S]`pec and `[A]`nalyze) — br
 | Skill | Purpose |
 |-------|---------|
 | [`/samuel:roadmap`](plugins/samuel/skills/roadmap/SKILL.md) | Product Ownership / discovery: read the product's state, propose prioritized **bets** (`roadmap:now/next/later` issues) — what to build next and why. Upstream of `plan`. |
-| [`/samuel:kickoff`](plugins/samuel/skills/kickoff/SKILL.md) | Initialize a new project: vision, MVP scope, tech decisions, initial task breakdown. |
 | [`/samuel:next`](plugins/samuel/skills/next/SKILL.md) | Pull the next prioritized work item (GitHub Issues). |
 | [`/samuel:start-task`](plugins/samuel/skills/start-task/SKILL.md) | Pick an item, create branch/worktree, verify the branch and Issue. |
 | [`/samuel:conductor`](plugins/samuel/skills/conductor/SKILL.md) | Drive the pipeline unattended (cloud/overnight); `--ship` opens a draft PR. Safety gate: isolated worktree or a CI runner on a non-main branch. Budget caps + a run report per run. |
@@ -200,32 +198,16 @@ A spec-driven pipeline with two optional gates (`[S]`pec and `[A]`nalyze) — br
 | [`/samuel:tldr`](plugins/samuel/skills/tldr/SKILL.md) | The prose standard (Simplified Technical English): rewrite text so each sentence admits one reading. Single home for how every Issue/PR TL;DR, brief, and chat answer is written. |
 | [`/samuel:biz-tldr`](plugins/samuel/skills/biz-tldr/SKILL.md) | Retell a technical text for the person who owns the product: a headline, the flow as who-does-what steps, what can go wrong and what it costs someone, internal-only fixes in one line, and the decisions with a recommendation. Prints only. |
 
-### Design
-
-| Skill | Purpose |
-|-------|---------|
-| [`/samuel:motion-brief`](plugins/samuel/skills/motion-brief/SKILL.md) | Refine a natural-language animation/transition description (+ screenshots, diagrams, references) into an implementation-ready Motion Brief with canonical motion nomenclature and a paste-ready agent prompt. |
-
 ### Git & Dev
 
 | Skill | Purpose |
 |-------|---------|
-| [`/samuel:create-atomic-commit`](plugins/samuel/skills/create-atomic-commit/SKILL.md) | Atomic conventional commits, no AI attribution, requires approval. |
 | [`/samuel:pr-self-audit`](plugins/samuel/skills/pr-self-audit/SKILL.md) | High-signal PR review: bugs, security, logic errors. |
 | [`/samuel:address-pr-comments`](plugins/samuel/skills/address-pr-comments/SKILL.md) | Author side of the review gate: triage, verify, fix, reply, resolve PR comments in incremental passes. |
 | [`/samuel:session-handoff`](plugins/samuel/skills/session-handoff/SKILL.md) | Context compaction (FIC) for long sessions. |
 | [`/samuel:interrogate`](plugins/samuel/skills/interrogate/SKILL.md) | The agent's own first-principles pass before it reports done (self-invoked at every pipeline close-out): restate the purpose, challenge every piece (unnecessary? weak assumption? deletable? simpler without it?), apply cuts delete > simplify > optimize > automate — or report the work is already right and change nothing. |
 | [`/samuel:remove-slop`](plugins/samuel/skills/remove-slop/SKILL.md) | Remove AI-generated code slop from the current branch. |
 | [`/samuel:polish`](plugins/samuel/skills/polish/SKILL.md) | The simplification chain as ONE run over a finished branch or a blast of PRs: `interrogate` → native `/simplify` → `remove-slop`, real checks re-run, one report, one push approval. |
-
-### Contract
-
-The backend ↔ client API handoff, in both directions. Agent-to-agent output, inline by default (a fenced block to paste into the other agent's session). Client axis is `web` or `mobile`.
-
-| Skill | Purpose |
-|-------|---------|
-| [`/samuel:api-request`](plugins/samuel/skills/api-request/SKILL.md) | `web \| mobile → backend`: spec an endpoint a client needs — flow diagram, data requirements, proposed endpoints, error→UI mapping, open questions. |
-| [`/samuel:api-contract`](plugins/samuel/skills/api-contract/SKILL.md) | `backend → web \| mobile`: document an endpoint you built — routes, validations, response shapes, native types (TypeScript + Swift/Kotlin), breaking-change notes. |
 
 ### Meta
 

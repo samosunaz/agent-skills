@@ -13,8 +13,6 @@
 
 # Read-only reporting. Reconstructs state and presents it; the user decides
 # afterwards, in their own turn, with no option list to answer.
-plugins/ops/skills/catchup/SKILL.md
-plugins/ops/skills/pr-radar/SKILL.md
 plugins/samuel/skills/debrief/SKILL.md
 
 # Read-only analysis. Severity-tagged findings, no auto-edits, nothing to approve.

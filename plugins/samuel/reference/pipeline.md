@@ -13,12 +13,10 @@ On an item branch, `record.sh context` resolves the pipeline position. Standalon
 ```mermaid
 flowchart TD
     Start{"Where do I start?"}:::decision
-    Start -->|"New project, empty repo"| Kickoff["⚙️ /samuel:kickoff<br/>tracker + vision + MVP + seed items"]:::svc
     Start -->|"Not sure what to build next"| Roadmap["⚙️ /samuel:roadmap<br/>product ownership: propose bets<br/>→ roadmap:now/next/later issues"]:::svc
     Start -->|"Concrete work to build"| Create[("🗂️ capture an item<br/>gh issue create")]:::db
 
-    Kickoff --> Next["⚙️ /samuel:next"]:::svc
-    Roadmap -->|"commit a bet → promote to pipeline:triage"| Next
+    Roadmap -->|"commit a bet → promote to pipeline:triage"| Next["⚙️ /samuel:next"]:::svc
     Create --> StartTask["⚙️ /samuel:start-task {item}"]:::svc
     Next --> StartTask
 
@@ -31,7 +29,7 @@ flowchart TD
 
 > A TL;DR block and a one-line Brief are enough to capture an item — the plan fills the rest later. The TL;DR is the floor, not extra ceremony: an item too vague to state as *what / why / caveat* isn't captured, it's a note to self.
 
-> **Discovery vs delivery.** `/samuel:roadmap` is upstream of everything else: it decides *what* to build (bets as `roadmap:*` issues). Committing a bet promotes it to `pipeline:triage`, where delivery begins. `/samuel:kickoff` seeds the first bets at project start; `/samuel:roadmap` keeps the direction fresh after.
+> **Discovery vs delivery.** `/samuel:roadmap` is upstream of everything else: it decides *what* to build (bets as `roadmap:*` issues). Committing a bet promotes it to `pipeline:triage`, where delivery begins.
 
 > Anti-pattern: researching and planning at length in standalone mode, then trying to fold it into the pipeline. You end up reconciling loose notes against the Issue. A one-line task up front avoids it.
 
