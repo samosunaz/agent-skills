@@ -10,10 +10,12 @@
 #   3. Every binary declared in the skill's own allowed-tools.
 #   4. Permit Claude's skill-directory substitution only in the canonical
 #      context command, with a matching permission for that exact script.
+# Also rejects Agy worker examples whose prompt flag would consume another flag.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 python3 - <<'PY'
-import re, glob, sys
+import re, glob, shlex, sys
+from pathlib import Path
 
 inj = re.compile(r'!`([^`]+)`')
 # Shell builtins never reach the permission engine, so they need no declaration.
@@ -70,8 +72,30 @@ for path in sorted(glob.glob('plugins/**/SKILL.md', recursive=True) + glob.glob(
                 if not any(d == b or d.startswith(b + ' ') for d in declared):
                     errors.append(f'{path}:{i}: `{b}` not in allowed-tools: {c[:70]}')
 
+# Agy takes the token after a bare prompt flag as the prompt and errors if it is a flag.
+for name in ('model-routing.md', 'antigravity-workers.md'):
+    path = Path('plugins/samuel/reference') / name
+    source = path.read_text()
+    joined = re.sub(r'\\\r?\n', lambda m: ' ' * len(m[0]), source)
+    for command in re.finditer(r'(?m)(?:^[ \t]*|`|&&[ \t]*)(agy[ \t]+[^`\r\n]+)', joined):
+        line = source.count('\n', 0, command.start()) + 1
+        try:
+            argv = shlex.split(command[1], comments=True)
+        except ValueError as exc:
+            errors.append(f'{path}:{line}: {exc}')
+            continue
+        for i, arg in enumerate(argv):
+            flag, eq, prompt = arg.partition('=')
+            if flag not in ('-p', '--print', '--prompt'):
+                continue
+            if not eq and i + 1 < len(argv):
+                prompt = argv[i + 1]
+            if re.fullmatch(r'--?[a-zA-Z][\w-]*(?:=.*)?', prompt):
+                errors.append(f'{path}:{line}: agy {flag} consumes {prompt} as the prompt')
+            break
+
 if errors:
-    print('Injected context commands violating CLAUDE.md rules:\n')
+    print('Invalid skill or worker commands:\n')
     print('\n'.join(errors))
     sys.exit(1)
 print('Context commands OK')

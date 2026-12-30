@@ -119,17 +119,17 @@ Select `codex-only` explicitly in Cascade. Use these rows for the whole run, inc
 
 ## Antigravity-only Cascade profile (Gemini 4)
 
-Select `--profile antigravity-only` explicitly in Antigravity. A quota failure stops the selected route. Use `antigravity-workers.md` for dispatch and evidence. Custom agent `.md` frontmatter supports only coarse tiers (`inherit`, `flash`, `pro`), so roles requiring exact effort (`xhigh`) or a second Gemini variant (`Carbon`) launch in a fresh context via `agy -p --model <id>` or `orca agent launch --agent antigravity --model <id>`.
+Select `--profile antigravity-only` explicitly in Antigravity. A quota failure stops the selected route. Use `antigravity-workers.md` for dispatch and evidence. Custom agent `.md` frontmatter supports only coarse tiers (`inherit`, `flash`, `pro`), so roles requiring exact effort (`xhigh`) or a second Gemini variant (`Carbon`) launch in a fresh context via `agy --model <id> -p="<brief>"` or `orca agent launch --agent antigravity --model <id>`.
 
 | Role | Model | Effort & launch |
 |---|---|---|
 | Coordinator (frame, ratify, final read, verdict) | `gemini-4-neon-high` | `high` in the main session; escalate to `xhigh` only on unresolved design conflict. |
-| Planner (fresh context, read-only) | `gemini-4-neon-high` | `high` via `cascade-planner` (`pro`) or `agy -p --agent cascade-planner --model gemini-4-neon-high --mode=auto --sandbox`. |
+| Planner (fresh context, read-only) | `gemini-4-neon-high` | `high` via `cascade-planner` (`pro`) or `agy --agent cascade-planner --model gemini-4-neon-high --mode=auto --sandbox -p="<brief>"`. |
 | Daily multi-file work (single session) | `gemini-pro-orchestrator-neon` | Planner `Neon (High)` + Executor `Hydrogen (High)` configured in `settings.json`. |
-| Implement a closed plan (S/M) | `gemini-4-hydrogen-high` | `high` (`medium` for 1-file changes) in an isolated worktree (`workspace: "branch"` or `agy -p --agent cascade-implementer --mode=auto --sandbox` inside the worktree without `--add-dir <main-repo>`). |
+| Implement a closed plan (S/M) | `gemini-4-hydrogen-high` | `high` (`medium` for 1-file changes) in an isolated worktree (`workspace: "branch"` or `agy --agent cascade-implementer --mode=auto --sandbox -p="<brief>"` inside the worktree without `--add-dir <main-repo>`). |
 | Implement original UI, large cross-layer work, or escalated step | `gemini-4-neon-high` | `high` in an isolated worktree. |
-| Primary adversarial audit (with execution, fresh context) | `gemini-4-neon-xhigh` | `xhigh` via fresh `agy -p --agent adversarial-reviewer --model gemini-4-neon-xhigh --mode=auto --sandbox --add-dir <main-repo>/.git` on the frozen SHA. |
-| Second independent audit (write paths / persisted state) | `gemini-4-carbon-high` | `high` via fresh `agy -p --agent adversarial-reviewer --model gemini-4-carbon-high --mode=auto --sandbox --add-dir <main-repo>/.git` on the same SHA. |
+| Primary adversarial audit (with execution, fresh context) | `gemini-4-neon-xhigh` | `xhigh` via fresh `agy --agent adversarial-reviewer --model gemini-4-neon-xhigh --mode=auto --sandbox --add-dir <main-repo>/.git -p="<brief>"` on the frozen SHA. |
+| Second independent audit (write paths / persisted state) | `gemini-4-carbon-high` | `high` via fresh `agy --agent adversarial-reviewer --model gemini-4-carbon-high --mode=auto --sandbox --add-dir <main-repo>/.git -p="<brief>"` on the same SHA. |
 | Retrieval / codebase lookup / mechanical extraction | `gemini-4-hydrogen-low` | `low`/`medium` via `codebase-explorer` (`flash`) or `research` subagent. |
 
 ## GPT-6.1 Terra routing
