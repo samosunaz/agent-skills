@@ -1,0 +1,30 @@
+name: Checks
+
+on: pull_request
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    # check:records needs BSD stat and bash newer than the 3.2 macOS ships.
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: brew install bash
+      # check:plugins skips manifest validation when the claude CLI is missing.
+      - run: npm install -g @anthropic-ai/claude-code@2.1.358 && claude --version
+      - run: npm run check:plugins
+      - run: npm run check:portability
+        if: ${{ !cancelled() }}
+      - run: npm run check:context
+        if: ${{ !cancelled() }}
+      - run: npm run check:autonomy
+        if: ${{ !cancelled() }}
+      - run: npm run check:run-metadata
+        if: ${{ !cancelled() }}
+      - run: npm run check:records
+        if: ${{ !cancelled() }}
