@@ -173,7 +173,7 @@ pub() { # kind status on-fail [extra...]
 printf '### Overall: PASS\n\nFinding with `code` and $dollar.\n' > "$work/body.md"
 printf '### Overall: FAIL\n\nAnother report.\n' > "$work/other.md"
 HEAD_SHA=$(git rev-parse HEAD)
-legacy() { # kind item sha status → a comment body as PR #130 wrote it
+legacy() { # kind item sha status → a comment body in the legacy format
   printf '<!-- samuel:%s -->\n### %s record · #%s\n- **Item**: #%s\n- **Base**: `origin/main` @ `abc1234`\n- **Reviewed SHA**: `%s`\n- **Status**: %s\n\nLegacy body %s.\n\n<!-- samuel:run\nphase: validate\nagent: claude\nmodel: m\neffort: e\nsha: %s\n-->\n' \
     "$1" "$1" "$2" "$2" "$3" "$4" "$4" "${3:0:8}"
 }
@@ -264,7 +264,7 @@ BODY_FILE="$work/withrun.md" check "usage: the body carries no run block of its 
 check "missing before anything" 3 rd spec
 eq "missing: nothing written" "$(arts):$(ncomments)" 0:0
 
-# --- legacy comments stay readable (PR #130 behavior) ---------------------------
+# --- legacy comments stay readable ---------------------------
 fresh legacy
 legacy validation 7 "$HEAD_SHA" PASS > "$work/l1.md"; seed_comment owner OWNER "$work/l1.md"
 legacy validation 7 "$HEAD_SHA" FAIL > "$work/l2.md"; seed_comment stranger NONE "$work/l2.md"
