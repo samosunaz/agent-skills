@@ -1,5 +1,21 @@
 # Changelog
 
+## [6.0.0](https://github.com/samosunaz/agent-skills/compare/v5.6.0...v6.0.0) (2026-12-30)
+
+
+### ⚠ BREAKING CHANGES
+
+* **samuel:** /samuel:motion-brief, /samuel:kickoff,
+
+### 🚀 Features
+
+* **samuel:** retire five unused skills and prune stale routing references ([#148](https://github.com/samosunaz/agent-skills/issues/148)) ([14dd8e4](https://github.com/samosunaz/agent-skills/commit/14dd8e4f5899d241d04c3d3950ca527d3f3460e3))
+
+
+### 🩹 Fixes
+
+* **samuel:** preserve facts in tldr rewrites ([#149](https://github.com/samosunaz/agent-skills/issues/149)) ([d169c9b](https://github.com/samosunaz/agent-skills/commit/d169c9bc7d5567a9a76d6c829fc012c3a9fa606d))
+
 ## [5.6.0](https://github.com/samosunaz/agent-skills/compare/v5.5.1...v5.6.0) (2026-12-27)
 
 
